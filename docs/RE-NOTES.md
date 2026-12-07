@@ -565,6 +565,12 @@ the same, 30 changed or went, 77 are new or changed. Same bootloader and app-are
 (`0x01E42AB6`), its ioctl (`0x01E42228`) and the VM init (`0x01E56BD0`). So it is the `nrfb` variant. The shipped file
 has no loader. MM9PDY's V0.05 loader (15,848 bytes) is NRF's but for 10 bytes, and unlike V0.04's.
 
+ABOUT names the base (`VERSION_Radio`, `src/app/version.c`): on NRFB it reads the installed `app.bin` length at
+`0x01E00028` (the app area's directory is at the start of the mapped flash) and shows `NRFB V0.05 HW V1.7` for
+0x77D4C, else the variant's own text. Proven on a V0.05 radio (Clear, 2026-12-07, build `423b53f`): the mapped flash
+returns the directory. `tests/version_host.py` checks the decision. The flasher's `kind_of_flash` and the page's
+`baseKind` tell the two NRFB bases apart by the same length, since their VM entry is the same.
+
 ## NRF (V0.27) and NRFB (V0.04)
 
 Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`), lifting both

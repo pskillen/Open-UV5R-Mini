@@ -2,6 +2,7 @@
 // the radio, at most 60 characters (the radio shows 21 a row). Newest first. at: UTC, when it was written; it counts as
 // new for a radio whose build is older than that and a version that is newer. The apps' own are in appinfo.js (news).
 export const SYSTEM_NEWS = [
+  { at: '2026-12-07T22:00:00Z', text: 'ABOUT says which stock base an NRFB radio has' },
   { at: '2026-12-07T21:00:00Z', text: 'A sharply weaker signal is no longer left muted' },
   { at: '2026-12-07T20:59:00Z', text: 'NRFB radios with stock V0.05 can be flashed' },
   { at: '2026-12-07T14:40:01Z', text: 'MORSE paddles respond faster' },
