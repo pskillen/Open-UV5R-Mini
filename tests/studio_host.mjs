@@ -15,7 +15,7 @@
 //
 // Checks: Read equals the flash; model and stock detection; an unchanged Write erases and changes nothing; an
 // edited Write lands in flash and nothing at or past 0xB000 (calibration 0xF000) changes; a second Read returns what
-// was written; and the re-handshake timing of docs/TESTING.md ("S2": Studio re-handshakes 2.5 s after its last
+// was written; and the re-handshake timing of docs/TESTING.md (Studio re-handshakes 2.5 s after its last
 // frame, Open ends its session after 3 s of quiet).
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -161,7 +161,7 @@ function startFlash() {
   const f = Buffer.alloc(FLASH, 0xff);
   f.set(prior.subarray(0, 0x8000), 0);                 // channels; the VFO and settings logs come from the seeding
   f.set(prior.subarray(DTMF.packed, DTMF.packed + DTMF.size), DTMF.start);
-  for (let a = 0xf000; a < 0x10000; a++) f[a] = (a * 7) & 0xff;   // stand-in for the calibration
+  for (let a = 0xf000; a < 0x10000; a++) f[a] = ((a * 7) % 253) + 1;   // stand-in for the calibration: 1..253, never 0x00 or 0xFF, so a leaked program or erase at any byte shows
   return f;
 }
 
@@ -273,7 +273,7 @@ async function readWrite() {
   }
 }
 
-// ---------------------------------------------------------------------------------------------- S2
+// ---------------------------------------------------------------------------------------------- re-handshake after 2.5 s
 /** Read, hold the session idle for holdMs, then Write: Studio re-handshakes (after sessionEndedAfterMs) if it has to. */
 async function s2(holdMs) {
   const radio = new Radio(startFlash());
@@ -314,19 +314,19 @@ async function s2(holdMs) {
 }
 
 async function s2all() {
-  console.log('--- S2: Studio re-handshake against Open\'s 3 s session (real time, cases side by side)');
+  console.log('--- Studio's re-handshake after 2.5 s against Open\'s 3 s session (real time, cases side by side)');
   console.log(`    Studio: sessionIdleMs ${layout.sessionIdleMs}, sessionEndedAfterMs ${layout.sessionEndedAfterMs}, identTimeoutMs ${layout.identTimeoutMs}; Open: 3000 ms`);
   const [a, b, c] = await Promise.all([s2(1700), s2(2800), s2(3200)]);
   for (const r of [a, b]) {
     const when = r.holdMs === 1700 ? 'idle 1.7 s (Studio waits, ident at 2.5 s)' : 'idle 2.8 s (ident at 2.8 s)';
     console.log(`    ${when}: ${r.ok ? 'Write ok' : r.error}; after ${r.secs.toFixed(1)} s; radio sent ${r.replyBytes} bytes; ` +
       `flash ${r.unchanged ? 'unchanged' : 'CHANGED'}; reconnect afterwards ${r.recovered ? 'works' : 'FAILS'}`);
-    check(`S2 ${when}: ident gets no ACK, Write stops`, !r.ok && /ident failed/.test(r.error));
-    check(`S2 ${when}: no flash write, no reply bytes`, r.unchanged && r.replyBytes === 0 && r.refused === 0);
-    check(`S2 ${when}: a new connection works afterwards`, r.recovered);
+    check(`re-handshake ${when}: ident gets no ACK, Write stops`, !r.ok && /ident failed/.test(r.error));
+    check(`re-handshake ${when}: no flash write, no reply bytes`, r.unchanged && r.replyBytes === 0 && r.refused === 0);
+    check(`re-handshake ${when}: a new connection works afterwards`, r.recovered);
   }
   console.log(`    idle 3.2 s (ident at 3.2 s): ${c.ok ? 'Write ok' : c.error}; ${c.secs.toFixed(1)} s`);
-  check('S2 idle 3.2 s: re-handshake accepted, Write completes', c.ok && c.unchanged);
+  check('re-handshake idle 3.2 s: re-handshake accepted, Write completes', c.ok && c.unchanged);
 }
 
 // ---------------------------------------------------------------------------------------------- run
