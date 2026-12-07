@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Open UV-5R Mini flasher: GUI (and CLI) for flashing a UV-5R Mini over the USB programming cable, for either kind
-of radio (NRF, stock V0.27, and NRFB, stock V0.04). The kind follows your stock file (KINDS below), and a file of
+of radio (NRF, stock V0.27, and NRFB, stock V0.04 or V0.05). The kind follows your stock file (KINDS below), and a file of
 one kind never passes the checks for the other. Built-in emulated radio to rehearse on first.
 
   python tools/uv5r_flasher.py                       # GUI
@@ -71,7 +71,21 @@ KINDS = {
         'writes': [(0x1000, 0x7C000), (0xF9000, 0xFD000)],
         'patchResult': '9b6aa8a777c0c64540592db3b059ab67befbe73182b4277a5c173487dcb4c890',
     },
+    # NRFB on stock V0.05 (the Mini 5): the same kind of radio, VM and loader slot as V0.04; its stock app.bin is 0x30
+    # bytes longer, which is what tells the two bases apart (kind_of_flash). Its loader is MM9PDY's 1.1.x one (L1).
+    'nrfb-v005': {
+        'label': 'NRFB V0.05', 'stockName': 'V0.05', 'stockFile': 'stock-nrfb-v0.05.ufw', 'base': 'nrfb-v0.05',
+        'vm': 0x95000, 'stockSha': '054bddccd181b615b6f367179fada95f67b4f1b8611153e4f3d2836b86222772',
+        'windows': [(0x4100, 0x7BE4C), (0x4000, 0x4004), (0x4020, 0x4024)],
+        'loaders': {'bb3e038cde0412127992206cb1461b6ce7bc5e21273c1f2b0d2a09a46ca649da': 'L1 (1.1.x)'},
+        'writes': [(0x1000, 0x7C000), (0xF9000, 0xFD000)],
+        'patchResult': '6d5e478d4aa6ff80324d766289d5f9ba4e1377404cfc8665abf13d5f1fad0322',
+    },
 }
+
+# make's reference file and target for each kind's base (Makefile)
+REF_NAMES = {'nrfb': 'stock-nrfb-flashable-reference.ufw', 'nrfb-v005': 'stock-nrfb-v005-flashable-reference.ufw'}
+MAKE_TARGETS = {'nrfb': 'ufw-nrfb', 'nrfb-v005': 'ufw-nrfb-v005'}
 
 # Roadmap 1.9: the cable update mode the image's app must keep, or the radio can only be recovered with the case open.
 # Stock v0.27 app code that the update mode runs (entry, screen, UART, parser, record, reset, loader store, and the
@@ -246,16 +260,25 @@ def kind_of_stock(stock):
 
 
 def kind_of_flash(flash):
-    """'nrf' | 'nrfb' | None from a flash.bin's app-area directory: the address of its VM entry (tools/mkufw.py
-    base_vm, web/lib/ufw.js baseKind). 0x94000 on NRF (stock V0.27), 0x95000 on NRFB (stock V0.04)."""
+    """'nrf' | 'nrfb' | 'nrfb-v005' | None from a flash.bin's app-area directory: the address of its VM entry
+    (tools/mkufw.py base_vm, web/lib/ufw.js baseKind), and where the VM entry does not settle it (the two NRFB bases
+    have the same one) the length of the app.bin entry, which is the stock app's. 0x94000 on NRF (stock V0.27), 0x95000
+    on NRFB (stock V0.04, app.bin 0x77D1C bytes, or V0.05, 0x77D4C)."""
     try:
         d = app_area_crypt(bytes(flash[APP_AREA:APP_AREA + 0x400]), 0)
     except (struct.error, IndexError, AssertionError):
         return None
+    app_len = None
+    for e in range(32, 0x400, 32):
+        if d[e + 16:e + 23] == b'app.bin':
+            app_len = struct.unpack_from('<I', d, e + 8)[0]
     for e in range(32, 0x400, 32):
         if d[e + 16:e + 19] == b'VM\0':
             vm = struct.unpack_from('<I', d, e + 4)[0]
-            return next((k for k, v in KINDS.items() if v['vm'] == vm), None)
+            same = [k for k, v in KINDS.items() if v['vm'] == vm]
+            if len(same) > 1:
+                same = [k for k in same if KINDS[k]['windows'][0][1] - KINDS[k]['windows'][0][0] == app_len]
+            return same[0] if same else None
     return None
 
 
@@ -333,7 +356,7 @@ def load_firmware(stock_path, fw_path, kind=None):
         raise ValueError('%s is not a stock UV-5R Mini .ufw (neither %s); see the README, "Which radio"'
                          % (os.path.basename(stock_path), ' nor '.join(v['stockFile'] for v in KINDS.values())))
     if kind and kind not in KINDS:
-        raise ValueError('kind %r: expected nrf or nrfb' % (kind,))
+        raise ValueError('kind %r: expected one of %s' % (kind, ', '.join(KINDS)))
     if kind and kind != k:
         raise ValueError('%s is the stock file of %s radios (stock %s), not %s'
                          % (os.path.basename(stock_path), KINDS[k]['label'], KINDS[k]['stockName'], KINDS[kind]['label']))
@@ -690,7 +713,7 @@ RESULT_TEXT = {
     0x8A: 'Nothing was written: the image is for another stock version.',
     0x8F: 'The radio refused it: its flash layout isn\'t the one this file is for. Nothing was installed. Switch it off and on; '
           'it should start as before (if the screen stays dark, its loader waits for the right file). Most likely it is the other kind: hold 8 while you switch it on and check whether it says '
-          '5RMINI NRF or NRFB. If it says the kind the file is for, its stock firmware is another version.',
+          '5RMINI NRF or NRFB (the VER line says V0.04 or V0.05). If it says the kind the file is for, its stock firmware is another version.',
     0x90: 'The image runs past the area the radio can install. Nothing was erased.',
 }
 RECOVER = ('The update did not finish. Leave the cable in, switch the radio off and on with NO keys held '
@@ -706,7 +729,7 @@ NO_PING_ANSWER = ('No radio in update mode answered. Nothing was sent that the r
 NOTHING_WRITTEN = ('The radio restarted without writing anything: the loader refused the file, or never ran, so the '
                    'flash was not touched and the radio starts as before. Check that it is the kind you gave the tool: '
                    'switch it off, hold 8, switch it on, and see whether it says 5RMINI NRF or 5RMINI NRFB; then give '
-                   'that kind\'s stock file (stock-nrf-v0.27.ufw or stock-nrfb-v0.04.ufw). If it is the right kind, its '
+                   'that kind\'s stock file (stock-nrf-v0.27.ufw, stock-nrfb-v0.04.ufw or stock-nrfb-v0.05.ufw). If it is the right kind, its '
                    'stock firmware is another version than the file\'s.')
 # The radio read the image and stopped before its loader took over: nothing was written.
 APP_STAGE_STOPPED = ('The radio\'s own stage fetched the image and then stopped before its loader took over, so nothing was '
@@ -951,7 +974,7 @@ def cli(a):
         print('%-12s %s %s' % (c, 'ok ' if ok else 'BAD', d))
     if not all(ok for _, ok, _ in checks):
         raise SystemExit('FAILED: not flashing')
-    if k == 'nrfb':
+    if KINDS[k]['vm'] == 0x95000:
         print('NRFB: our firmware has run on one radio so far. Charge the battery and keep the cable in until it '
               'restarts. Never put this file on an NRF radio: their settings and calibration sit 4 KB apart.')
     if a.port == 'emu':
@@ -1107,11 +1130,10 @@ def gui():
                     k = kind_of_stock(open(v_stock.get(), 'rb').read())
                 except OSError:
                     k = None
-                ref = os.path.join(os.path.dirname(HERE), 'build', 'stock-nrfb-flashable-reference.ufw' if k == 'nrfb'
-                                   else 'stock-flashable-reference.ufw')
+                ref = os.path.join(os.path.dirname(HERE), 'build', REF_NAMES.get(k, 'stock-flashable-reference.ufw'))
                 if not os.path.exists(ref):
                     raise ValueError('%s is missing. Make it once: make %s TOOLCHAIN=... (docs/BUILDING.md).'
-                                     % (ref, 'ufw-nrfb' if k == 'nrfb' else 'ufw'))
+                                     % (ref, MAKE_TARGETS.get(k, 'ufw')))
                 fw = ref
             elif not fw:
                 raise ValueError('Pick a firmware file, or choose Stock.')
@@ -1244,8 +1266,8 @@ def main():
     ap.add_argument('--cli', action='store_true')
     ap.add_argument('--stock', default=os.path.join(os.path.dirname(HERE), 'firmware', 'stock-nrf-v0.27.ufw'))
     ap.add_argument('--firmware')
-    ap.add_argument('--radio', choices=('nrf', 'nrfb'),
-                    help='which kind of radio: nrf (stock V0.27) or nrfb (stock V0.04). Default: whatever the stock '
+    ap.add_argument('--radio', choices=tuple(KINDS),
+                    help='which radio: nrf (stock V0.27), nrfb (stock V0.04) or nrfb-v005 (stock V0.05). Default: whatever the stock '
                          'file is, by its SHA-256. The wrong one is refused')
     ap.add_argument('--port', default='emu', help='emu (built-in emulated radio), COMn, or a pyserial URL')
     ap.add_argument('--cut', type=float, help='emu only: cut the power at this fraction of the write, then resume')
