@@ -31,7 +31,7 @@
 #define UPDATE_PIN_TX         62u           /* USB D- */
 
 /* Where the loader goes (src/variant.h). NRF V0.27: VM area 0x94000 + 0x6A000, settings banks 0x94000..0xA4000;
- * NRFB V0.04: VM 0x95000 + 0x68000, banks 0x95000..0xA5000, loader header 0xF91BC, record 0xFCF00 (the same rule).
+ * NRFB V0.04 and V0.05: VM 0x95000 + 0x68000, banks 0x95000..0xA5000, loader header 0xF91BC (V0.04's 15,648-byte loader) or 0xF90F4 (V0.05's 15,848 bytes), record 0xFCF00 (the same rule).
  * Learnt by running the stock allocator sub_01E42AF2 in the emulator (emu/loader_store.py, docs/UPDATE-MODE.md):
  * the loader sits at the top of the VM area, its 32-byte LOADER.BIN header 4 bytes below it, and a flash copy of
  * the hand-over record in the last 256 bytes before BTIF (0xFE000). */

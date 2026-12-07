@@ -6,8 +6,10 @@
 //   tools/uv5r_flasher.py   updateModeStatus, checkImage (what must pass before anything is sent to a radio)
 // Runs in the browser and in Node (tests). Nothing here talks to a radio.
 
-// The two kinds of radio. Everything that differs between them on the page is in here; no file of one kind passes for
-// the other (its stock file, loader, app window and the update mode's marker are all checked against its own kind).
+// The kinds of radio, as the page sees them: NRF, NRFB on stock V0.04, and NRFB on stock V0.05 (the Mini 5; the same
+// kind of radio as the V0.04 one, `kind: 2` and `goal: 'nrfb'` for the same system image, but its stock base has its
+// own file, app length and loader). Everything that differs between them on the page is in here; no file of one passes
+// for another (its stock file, loader, app window and the update mode's marker are all checked against its own).
 export const KINDS = {
   nrf: {
     kind: 1, label: 'NRF', stockName: 'V0.27', stockFile: 'stock-nrf-v0.27.ufw', base: 'nrf-v0.27', vm: 0x94000,
@@ -25,6 +27,13 @@ export const KINDS = {
     windows: [[0x4100, 0x7BE1C], [0x4000, 0x4004], [0x4020, 0x4024]],
     loaders: { 'b314ace5106ed3b5ec67846b38d7bf8e65415824343b24650622efb8bdc604dd': 'L1-v2 (1.0.0)' },
     writes: [[0x1000, 0x7C000], [0xF9000, 0xFD000]], goal: 'nrfb', loaderText: 'L1-v2 1.0.0',
+  },
+  'nrfb-v005': {
+    kind: 2, label: 'NRFB V0.05', stockName: 'V0.05', stockFile: 'stock-nrfb-v0.05.ufw', base: 'nrfb-v0.05', vm: 0x95000,
+    stockSha: '054bddccd181b615b6f367179fada95f67b4f1b8611153e4f3d2836b86222772',
+    windows: [[0x4100, 0x7BE4C], [0x4000, 0x4004], [0x4020, 0x4024]],
+    loaders: { 'bb3e038cde0412127992206cb1461b6ce7bc5e21273c1f2b0d2a09a46ca649da': 'L1 (1.1.x)' },
+    writes: [[0x1000, 0x7C000], [0xF9000, 0xFD000]], goal: 'nrfb', loaderText: 'L1 1.1.2',
   },
 };
 export const FLASH_SOC = 0x1000;
@@ -174,13 +183,17 @@ function hasLoader(ufw, files) {
   return false;
 }
 
-// which kind a base is for: its settings area's address, in the app area's directory (tools/mkufw.py base_vm)
+// which kind a base is for: its settings area's address, in the app area's directory (tools/mkufw.py base_vm); the two
+// NRFB bases have the same one, so the length of the app.bin entry, which is the stock app's, settles it
 function baseKind(ufw, fr) {
   const dir = appAreaCrypt(ufw.subarray(fr.off + APP_AREA, fr.off + APP_AREA + 0x100), 0);
+  let appLen = -1;
+  for (let o = 32; o < 0x100; o += 32) if (cstr(dir.subarray(o + 16, o + 32)) === 'app.bin') appLen = u32(dir, o + 8);
   for (let o = 0; o < 0x100; o += 32) {
     if (cstr(dir.subarray(o + 16, o + 32)) !== 'VM') continue;
-    const k = Object.keys(KINDS).find(x => KINDS[x].vm === u32(dir, o + 4));
-    if (k) return k;
+    let same = Object.keys(KINDS).filter(x => KINDS[x].vm === u32(dir, o + 4));
+    if (same.length > 1) same = same.filter(x => KINDS[x].windows[0][1] - KINDS[x].windows[0][0] === appLen);
+    if (same.length) return same[0];
   }
   throw new UfwError('base .ufw: unknown kind of radio');
 }

@@ -2,6 +2,7 @@
 // the radio, at most 60 characters (the radio shows 21 a row). Newest first. at: UTC, when it was written; it counts as
 // new for a radio whose build is older than that and a version that is newer. The apps' own are in appinfo.js (news).
 export const SYSTEM_NEWS = [
+  { at: '2026-12-07T21:00:49Z', text: 'ABOUT names the NRFB stock base: V0.04 or V0.05' },
   { at: '2026-12-07T14:40:01Z', text: 'MORSE paddles respond faster' },
   { at: '2026-12-06T01:50:00Z', text: 'Menu pages no longer flicker when you change them' },
   { at: '2026-12-05T04:00:00Z', text: 'MORSE: CW RADIO, PTT-A/PTT-B paddles' },

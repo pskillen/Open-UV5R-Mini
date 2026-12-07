@@ -108,6 +108,7 @@ function showNews(n) {
   $('a-news').append(...n.map(t => el('li', null, t)));
   $('a-newsbox').hidden = !n.length;
 }
+// the two NRFB bases are one kind of radio to the system (kind 2, the same build goal); the first, nrfb, stands for both
 const kindOf = () => Object.keys(KINDS).find(k => KINDS[k].kind === have?.kind);
 
 // --- the shelf

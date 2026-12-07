@@ -71,6 +71,7 @@ Other targets:
 | `make check` | the host tests with gcc and node; no pi32v2 compiler needed, but `python web/tools/mksite.py` must have made `build/site` (the RF marker check fails loudly without its toolchain) |
 | `make clean` | deletes `build/fw` |
 | `make ufw-nrfb TOOLCHAIN=...` | an **NRFB (stock V0.04)** build, `build/open-uv5r-mini-nrfb.ufw` (below) |
+| `make ufw-nrfb-v005 TOOLCHAIN=...` | an **NRFB (stock V0.05, the Mini 5)** build, `build/open-uv5r-mini-nrfb-v005.ufw` (below) |
 
 ### NRFB radios (stock V0.04)
 
@@ -82,7 +83,19 @@ writes `build/open-uv5r-mini-nrfb.ufw` (`make nrfb`: only `build/fw/firmware-nrf
 compiled once; the linker picks `src/variant/nrf.c` or `src/variant/nrfb.c`, which hold all that differs
 (`src/variant.h`).
 **It has run on one NRFB radio**: someone flashed it from the web page, and it starts with its calibration read ([issue 1](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/1), 2026-12-03). Nobody on this project has one. The web page builds and flashes both
-kinds; `tools/uv5r_flasher.py` stays NRF-only and refuses it. Never put an NRFB file on an NRF radio or the other way round.
+kinds; `tools/uv5r_flasher.py` takes both. Never put an NRFB file on an NRF radio or the other way round.
+
+### NRFB radios on stock V0.05 (the Mini 5)
+
+V0.05 is a second stock base of the NRFB kind, not a third kind: the system image, system patches and apps are the
+NRFB ones (`make nrfb` makes the same `build/fw/firmware-nrfb.bin` for both). Only the base around the app differs:
+the stock `app.bin` is 0x30 bytes longer, and its loader is MM9PDY's 1.1.x one (L1). `make ufw-nrfb-v005` needs
+`firmware/stock-nrfb-v0.05.ufw` (`python tools/setup.py` names the link and checks the SHA-256) and
+`firmware/uv5rmini-fw-to-stock-nrfb-v0.05-hw1.7-1.1.2.patch.json` (the same folder of MM9PDY's repo as the others) and
+writes `build/open-uv5r-mini-nrfb-v005.ufw`. A V0.04 file never passes as a V0.05 one or the reverse: the stock
+file, loader and app length are each checked (`KINDS` in `tools/uv5r_flasher.py`, `web/lib/ufw.js`).
+`python tests/update_host.py --radio nrfb-v005` runs our update mode against the flasher host on this base.
+**Not tried on a radio.**
 
 ## 5. Choose features (optional)
 

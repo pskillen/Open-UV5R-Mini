@@ -1,5 +1,7 @@
-/* Open-UV5R-Mini: the values of NRFB radios (stock V0.04; src/variant.h). Linked into NRFB images only. The stock
- * V0.04 allocator, run in the emulator, puts the loader header at 0xF91BC and the record at 0xFCF00 (RE-NOTES). */
+/* Open-UV5R-Mini: the values of NRFB radios (stock V0.04 and V0.05; src/variant.h). Linked into NRFB images only. The
+ * stock V0.04 allocator, run in the emulator, puts the loader header at 0xF91BC (for its 15,648-byte loader) and the
+ * record at 0xFCF00; V0.05's puts it at 0xF90F4 for its 15,848-byte loader, by the same rule (RE-NOTES). Both stock
+ * bases have these values: ABOUT says which one a radio is on (VERSION_Radio, app/version.c); .target is V0.04's text. */
 #include "variant.h"
 #include "module/map.h"
 

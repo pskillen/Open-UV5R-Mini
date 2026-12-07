@@ -7,6 +7,7 @@ the ones it finds:
 
     firmware/stock-nrf-v0.27.ufw   ->  build/stock/unpacked/        (NRF radios, firmware V0.27)
     firmware/stock-nrfb-v0.04.ufw  ->  build/stock-nrfb/unpacked/   (NRFB radios, firmware V0.04)
+    firmware/stock-nrfb-v0.05.ufw  ->  build/stock-nrfb-v005/unpacked/   (NRFB radios, firmware V0.05, the Mini 5)
 
 Then, for NRF: python tools/disasm.py and python tools/lift/lift.py (see docs/LIFTER.md).
 """
@@ -25,6 +26,9 @@ STOCK = [
     {'name': 'NRFB, firmware V0.04', 'file': 'stock-nrfb-v0.04.ufw', 'size': 520192,
      'sha256': '02419efb44081227faeccf1525bca0e6b0340c9d988ab80b2141c2ee48a7f74e', 'out': 'build/stock-nrfb/unpacked',
      'url': 'https://mega.nz/file/NgFkWZTS#l4b9-Z6dSISLWBNc8OWMHYUfmzyFV_WT9f268APxnt0'},
+    {'name': 'NRFB, firmware V0.05', 'file': 'stock-nrfb-v0.05.ufw', 'size': 504832,
+     'sha256': '054bddccd181b615b6f367179fada95f67b4f1b8611153e4f3d2836b86222772', 'out': 'build/stock-nrfb-v005/unpacked',
+     'url': 'https://mega.nz/file/RlNzWSRL#QL3ljcDdDuRnRi1a9hWwPLThwAUftjXgWS6pbFAkMgg'},
 ]
 
 

@@ -200,7 +200,7 @@ static int verify(uint32_t addr, const uint8_t *p, uint32_t len)
 	return 0;
 }
 
-/* Store the loader as the stock app does (NRF V0.27; NRFB V0.04 the same from its VM end). Returns its header address (ota_addr), 0 on error.
+/* Store the loader as the stock app does (NRF V0.27; NRFB V0.04 and V0.05 the same from their VM end). Returns its header address (ota_addr), 0 on error.
  * Layout (matches what the stock allocator writes, checked by tests/update_host.py):
  *   hdr  = REC_FLASH - (len + 32) - 4, 4-aligned     0xFA0F4 for the 15,848-byte L2 loader (NRF), 0xF91BC for L1-v2 (NRFB)
  *   hdr  : 00 00 FF FF | addr u32 | len+32 u32 | 00 FF FF FF | "LOADER.BIN" NUL-padded to 16

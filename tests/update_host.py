@@ -3,6 +3,7 @@
 
     python tests/update_host.py [--firmware build/open-uv5r-mini-nrf-v0.27.patch.json]
     python tests/update_host.py --radio nrfb      # an NRFB (V0.04) build: build/open-uv5r-mini-nrfb.ufw (make ufw-nrfb)
+    python tests/update_host.py --radio nrfb-v005 # an NRFB V0.05 build: build/open-uv5r-mini-nrfb-v005.ufw (make ufw-nrfb-v005)
 
 The C code is built into a DLL with the host gcc and driven through UPDATE_Port callbacks. The other end of the
 emulated cable is flash_radio(), the same code that flashes real radios. When the C code hands over, the loader
@@ -58,6 +59,10 @@ LAYOUT = {
             'stock_hdr': '0000fffff4a00f00083e000000ffffff4c4f414445522e42494e000000000000'},
     'nrfb': {'vm': 0x95000, 'vm_end': 0xFD000, 'hdr': 0xF91BC,
              'stock_hdr': '0000ffffbc910f00403d000000ffffff4c4f414445522e42494e000000000000'},
+    # V0.05: the same VM and slot as V0.04, a 15,848-byte loader (MM9PDY's 1.1.x one), so the header is 0xF90F4
+    # (V0.05's allocator, run in the emulator: 0x01E42AB6, the same rule as V0.04's)
+    'nrfb-v005': {'vm': 0x95000, 'vm_end': 0xFD000, 'hdr': 0xF90F4,
+                  'stock_hdr': '0000fffff4900f00083e000000ffffff4c4f414445522e42494e000000000000'},
 }
 L = LAYOUT['nrf']
 LOADER_HDR = L['hdr']
@@ -148,7 +153,7 @@ def run_case(lib, stock, image, expect_ok):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--radio', choices=('nrf', 'nrfb'), default='nrf')
+    ap.add_argument('--radio', choices=tuple(LAYOUT), default='nrf')
     ap.add_argument('--stock')
     ap.add_argument('--firmware')
     a = ap.parse_args()
@@ -156,7 +161,12 @@ def main():
     L = LAYOUT[a.radio]
     LOADER_HDR, STOCK_HDR = L['hdr'], bytes.fromhex(L['stock_hdr'])
     no_loader = None
-    if a.radio == 'nrfb':
+    if a.radio == 'nrfb-v005':
+        a.stock = a.stock or os.path.join(ROOT, 'firmware', 'stock-nrfb-v0.05.ufw')
+        a.firmware = a.firmware or os.path.join(ROOT, 'build', 'open-uv5r-mini-nrfb-v005.ufw')
+        # V0.05's stock ota.bin has no loader (512 bytes), so the stock file as shipped is the file without one
+        no_loader = open(a.stock, 'rb').read() if os.path.exists(a.stock) else None
+    elif a.radio == 'nrfb':
         a.stock = a.stock or os.path.join(ROOT, 'firmware', 'stock-nrfb-v0.04.ufw')
         a.firmware = a.firmware or os.path.join(ROOT, 'build', 'open-uv5r-mini-nrfb.ufw')
         # NRFB's stock file and MM9PDY's NRFB layout loader (L1-v2) live in tools/uv5r_flasher.py's KINDS now: the
@@ -168,7 +178,7 @@ def main():
     else:
         a.stock = a.stock or os.path.join(ROOT, 'firmware', 'stock-nrf-v0.27.ufw')
         a.firmware = a.firmware or os.path.join(ROOT, 'build', 'open-uv5r-mini-nrf-v0.27.patch.json')
-    lib = build_dll(a.radio == 'nrfb')
+    lib = build_dll(a.radio != 'nrf')
     lib.UPDATE_Run.argtypes = [ctypes.POINTER(Port)]
     stock = open(a.stock, 'rb').read()
     image, name, _ = F.load_firmware(a.stock, a.firmware)
@@ -209,9 +219,37 @@ def main():
     check('emulated flash equals the image, boots', same and bok, str(F.boot_info(app)) if app else '')
 
     # 2. an image whose ota.bin holds no loader (the stock .ufw as shipped): refused, nothing handed over
-    ok2, msg2, st2, _, _ = run_case(lib, stock, no_loader if a.radio == 'nrfb' else stock, False)
+    ok2, msg2, st2, _, _ = run_case(lib, stock, no_loader if a.radio != 'nrf' else stock, False)
     check('file without a loader refused (0x83)', not ok2 and st2['result'] == 0x83 and st2['record'] is None,
           msg2)
+
+    # 3. the two NRFB bases are never taken for each other: each one's image fails the other's checks, and the
+    # flasher names the stock file's own base (their stock files, loaders and app lengths differ)
+    if a.radio != 'nrf':
+        mine, other = a.radio, 'nrfb' if a.radio == 'nrfb-v005' else 'nrfb-v005'
+        o_stock = os.path.join(ROOT, 'firmware', F.KINDS[other]['stockFile'])
+        o_img = os.path.join(ROOT, 'build', 'open-uv5r-mini-nrfb.ufw' if other == 'nrfb'
+                             else 'open-uv5r-mini-nrfb-v005.ufw')
+        if os.path.exists(o_stock) and os.path.exists(o_img):
+            oimg = open(o_img, 'rb').read()
+            ostock = open(o_stock, 'rb').read()
+            def flash_of(u):
+                o, n, _ = F.ufw_files(u)[1]['flash.bin']
+                return u[o:o + n]
+            check('image kind read from its app.bin length',
+                  F.kind_of_flash(flash_of(image)) == mine and F.kind_of_flash(flash_of(oimg)) == other)
+            res = F.check_image(oimg, stock, mine)
+            check('the other base\'s image refused for %s' % mine, not all(x[1] for x in res),
+                  ', '.join(c for c, g, _ in res if not g))
+            res = F.check_image(image, ostock, other)
+            check('this image refused for %s' % other, not all(x[1] for x in res), ', '.join(c for c, g, _ in res if not g))
+            try:
+                F.load_firmware(o_stock, a.firmware, mine)
+                check('the other base\'s stock file refused with --radio %s' % mine, False)
+            except ValueError as e:
+                check('the other base\'s stock file refused with --radio %s' % mine, True, str(e)[:60])
+        else:
+            print('(no other NRFB base here: the crossing checks skipped)')
     print('ALL OK' if not bad else '%d FAILED' % bad)
     sys.exit(1 if bad else 0)
 

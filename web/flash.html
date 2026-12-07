@@ -68,12 +68,16 @@
   <section class="step" aria-labelledby="h-radio">
     <h2 id="h-radio" class="label"><span class="n">1</span> Radio</h2>
     <div class="body">
-      <p>Switch the radio off, hold <kbd>8</kbd> and switch it on. For a second the screen shows its kind:</p>
+      <p>Switch the radio off, hold <kbd>8</kbd> and switch it on. For a second the screen shows its kind and, on the
+        <span class="lcd sm">VER</span> line, its stock version. Both NRFB choices show <span class="lcd sm">5RMINI NRFB</span>:
+        the version tells them apart.</p>
       <div class="choice" role="radiogroup" aria-label="Radio kind">
         <label class="opt"><input type="radio" name="variant" value="nrf" autocomplete="off">
           <span class="lcd">5RMINI NRF</span><span class="sub">stock V0.27</span></label>
         <label class="opt"><input type="radio" name="variant" value="nrfb" autocomplete="off">
           <span class="lcd">5RMINI NRFB</span><span class="sub">stock V0.04 · tried on one radio</span></label>
+        <label class="opt"><input type="radio" name="variant" value="nrfb-v005" autocomplete="off">
+          <span class="lcd">5RMINI NRFB</span><span class="sub">stock V0.05 (Mini 5) · not tried on a radio</span></label>
       </div>
       <p id="variant-msg" class="msg"></p>
       <div id="files" hidden>
@@ -188,11 +192,15 @@
           the ROM rescue mode, and I have a full flash backup of it.</label>
       </div>
       <div id="nrfb-risk" class="rescue" hidden>
-        <p><b>NRFB has been tried on one radio.</b> Someone flashed it from this page and it started with its calibration
+        <p id="nrfb-risk-v004"><b>NRFB has been tried on one radio.</b> Someone flashed it from this page and it started with its calibration
           read. That is one radio. If it doesn't start on yours, or its update mode doesn't work there, the cable can't bring
           the radio back.</p>
+        <p id="nrfb-risk-v005"><b>NRFB with stock V0.05 has not been tried on a radio.</b> The same system is used as on V0.04, and
+          the update was only run against an emulated radio. If it doesn't start on yours, or its update mode doesn't work
+          there, the cable can't bring the radio back. Pick the V0.05 choice only when the <span class="lcd sm">VER</span> line says
+          <span class="lcd sm">v0.05</span>; a V0.04 file on a V0.05 radio, or the other way round, can leave it without an app.</p>
         <label class="ack"><input type="checkbox" id="ack-nrfb" autocomplete="off"> My radio shows <span class="lcd sm">5RMINI
-          NRFB</span> and I accept that very few have tried this.</label>
+          NRFB</span> and the stock version I picked, and I accept that very few have tried this.</label>
       </div>
       <label class="ack"><input type="checkbox" id="ack" autocomplete="off"> I have read the risks above. This build is untested and I
         flash it at my own risk.</label>

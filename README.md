@@ -24,18 +24,23 @@ reference for how the hardware works; none of it is in this repo or in our build
 
 ## Which radio
 
-There are two kinds of UV-5R Mini with `Hardware:V1.7`: the same radio with two builds of the stock firmware. To see
-which one you have:
+There are two kinds of UV-5R Mini with `Hardware:V1.7`: the same radio with two builds of the stock firmware. The NRFB
+kind has had two stock versions, V0.04 and V0.05 (the Mini 5). To see which one you have:
 - **MENU › Radio Info** shows the Firmware line.
-- Switch the radio off, then hold **8** while you switch it on. For about a second the screen shows the suffix.
+- Switch the radio off, then hold **8** while you switch it on. For about a second the screen shows the suffix and,
+  on the `VER` line, the stock version.
 
 | Suffix | Firmware | Stock file | Status here |
 | --- | --- | --- | --- |
 | `5RMINI NRF` | `V0.27` | [stock-nrf-v0.27.ufw](https://mega.nz/file/U5NSDIhZ#DqRVur6RPVay1ylKZFQsz2zrXnR3ZrAMBToPHgPnPvQ) | the kind our firmware is tried on |
+| `5RMINI NRFB` | `V0.05` (Mini 5) | [stock-nrfb-v0.05.ufw](https://mega.nz/file/RlNzWSRL#QL3ljcDdDuRnRi1a9hWwPLThwAUftjXgWS6pbFAkMgg) | builds (`make ufw-nrfb-v005`, and on the web page) and passes the PC checks, including our update mode against the flasher host. Not tried on a radio |
 | `5RMINI NRFB` | `V0.04` | [stock-nrfb-v0.04.ufw](https://mega.nz/file/NgFkWZTS#l4b9-Z6dSISLWBNc8OWMHYUfmzyFV_WT9f268APxnt0) | builds (`make ufw-nrfb`, and on the web page), runs on one radio: someone flashed it from the web page, it starts and its calibration reads OK ([issue 1](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/1), 2026-12-03) |
 
-NRFB's settings area sits 4 KB further on, so **never flash a file made for one kind onto the other**. The web
-flasher (both kinds) and `tools/setup.py` accept only the stock file whose SHA-256 they know.
+NRFB's settings area sits 4 KB further on, so **never flash a file made for one kind onto the other**. The two NRFB
+versions are not interchangeable either: V0.05's stock app is 0x30 bytes longer, and an update file made on one base is
+not for a radio on the other. The web flasher and `tools/setup.py` accept only the stock file whose SHA-256 they know,
+and the flasher names the base of an image from its app length. ABOUT shows `NRFB V0.04` or `NRFB V0.05` on a radio
+running our firmware.
 
 The stock files are unofficial copies shared by a third party, the same ones
 [Codeplug Studio](https://codeplug.mm9pdy.net) links to. This repo only links to them.

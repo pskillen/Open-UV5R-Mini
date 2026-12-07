@@ -186,6 +186,8 @@ $(NRFB_TARGET).bin: $(BUILD)/image-nrfb.elf
 #   MM9PDY's to-stock patch        firmware/uv5rmini-fw-to-stock-nrf-v0.27-hw1.7-1.1.0.patch.json (adds the loader)
 # NRFB (make ufw-nrfb): firmware/stock-nrfb-v0.04.ufw and MM9PDY's NRFB to-stock patch 1.0.0 (his NRFB layout loader,
 # L1-v2), giving build/open-uv5r-mini-nrfb.ufw.
+# NRFB V0.05 (make ufw-nrfb-v005): firmware/stock-nrfb-v0.05.ufw and MM9PDY's V0.05 to-stock patch 1.1.2, giving
+# build/open-uv5r-mini-nrfb-v005.ufw.
 PYTHON ?= python
 STOCK_UFW ?= firmware/stock-nrf-v0.27.ufw
 TO_STOCK_PATCH ?= firmware/uv5rmini-fw-to-stock-nrf-v0.27-hw1.7-1.1.0.patch.json
@@ -196,6 +198,12 @@ NRFB_STOCK_UFW ?= firmware/stock-nrfb-v0.04.ufw
 NRFB_TO_STOCK_PATCH ?= firmware/uv5rmini-fw-to-stock-nrfb-v0.04-hw1.7-1.0.0.patch.json
 NRFB_REF_UFW := build/stock-nrfb-flashable-reference.ufw
 NRFB_UFW := build/open-uv5r-mini-nrfb.ufw
+# NRFB stock V0.05 (the Mini 5): the same kind of radio and the same image as NRFB, on a stock base whose app.bin is 0x30
+# bytes longer. MM9PDY's 1.1.x to-stock patch for it (loader L1); the V0.04 files above are not changed (docs/BUILDING.md).
+NRFB_V005_STOCK_UFW ?= firmware/stock-nrfb-v0.05.ufw
+NRFB_V005_TO_STOCK_PATCH ?= firmware/uv5rmini-fw-to-stock-nrfb-v0.05-hw1.7-1.1.2.patch.json
+NRFB_V005_REF_UFW := build/stock-nrfb-v005-flashable-reference.ufw
+NRFB_V005_UFW := build/open-uv5r-mini-nrfb-v005.ufw
 
 # Icons: assets/icons/*.txt -> src/ui/icons.c / icons.h (generated, committed; docs/LAYOUT.md).
 assets:
@@ -216,6 +224,14 @@ $(NRFB_REF_UFW): $(NRFB_STOCK_UFW) $(NRFB_TO_STOCK_PATCH)
 ufw-nrfb: $(NRFB_TARGET).bin $(NRFB_REF_UFW)
 	$(PYTHON) tools/mkufw.py --base $(NRFB_REF_UFW) --app $(NRFB_TARGET).bin -o $(NRFB_UFW)
 	$(PYTHON) tools/ufwcheck.py $(NRFB_UFW) --app $(NRFB_TARGET).bin
+
+$(NRFB_V005_REF_UFW): $(NRFB_V005_STOCK_UFW) $(NRFB_V005_TO_STOCK_PATCH)
+	@mkdir -p build
+	$(PYTHON) tools/ufwpatch.py apply $(NRFB_V005_TO_STOCK_PATCH) $(NRFB_V005_STOCK_UFW) -o $@
+
+ufw-nrfb-v005: $(NRFB_TARGET).bin $(NRFB_V005_REF_UFW)
+	$(PYTHON) tools/mkufw.py --base $(NRFB_V005_REF_UFW) --app $(NRFB_TARGET).bin -o $(NRFB_V005_UFW)
+	$(PYTHON) tools/ufwcheck.py $(NRFB_V005_UFW) --app $(NRFB_TARGET).bin
 
 # The whole-flash image for the rescue route (uv5r_flash_ours.ps1): your own backup with our app put in.
 #   make flashimg BACKUP=firmware/backups/internal-....bin TOOLCHAIN=...
@@ -250,6 +266,7 @@ check:
 	python tests/pin_host.py
 	python tests/analog_host.py
 	python tests/adc_host.py
+	$(PYTHON) tests/version_host.py
 	$(PYTHON) tests/ui_preview.py
 	$(PYTHON) tests/flasher_guard.py
 	gcc -fsyntax-only -std=c11 -Wall -Wextra -Isrc $(FEATURE_FLAGS) $(SRC)
@@ -266,4 +283,4 @@ ISA ?= ../pi32v2-isa
 matching:
 	$(PYTHON) tools/build_matching.py --toolchain $(TOOLCHAIN) --isa $(ISA)
 
-.PHONY: all nrfb assets check clean ufw ufw-nrfb flashimg matching FORCE
+.PHONY: all nrfb assets check clean ufw ufw-nrfb ufw-nrfb-v005 flashimg matching FORCE

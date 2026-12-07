@@ -480,6 +480,11 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - \[-\] NRFB radio (stock V0.04): flash from the page with NRFB picked, then the same list from section 1. A user did: it starts, CALIB OK ([issue 1](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/1), 2026-12-03); the rest of the list not reported yet
 - \[ \] NRFB: the microphone is as loud as on stock V0.04 (the 6-bit gain), and the V0.04-only init registers did not make receive or transmit worse
 - \[ \] NRFB: back to stock V0.04 from the page
+- \[ \] NRFB V0.05 (the Mini 5; hold `8`: `5RMINI NRFB`, VER `v0.05`): flash from the page with the V0.05 choice (or `make ufw-nrfb-v005`), it starts, CALIB OK, then the list from section 1. Never tried on a radio
+- \[ \] NRFB V0.05: MENU, ABOUT shows `NRFB V0.05 HW V1.7` (and `NRFB V0.04 HW V1.7` on a V0.04 radio)
+- \[ \] NRFB V0.05: our firmware to our firmware again from the page (the update mode of an installed build)
+- \[ \] NRFB V0.05: back to stock V0.05 from the page
+- \[ \] NRFB: with the V0.05 choice the page refuses the V0.04 stock file, and with the V0.04 choice the V0.05 one, before anything is built. Do not try a crossed update on a radio
 
 ## 8. Menu pages (the flicker when a page changes)
 
@@ -489,5 +494,5 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 
 ## 9. Flasher, either kind
 
-- \[ \] `python tools/uv5r_flasher.py --radio nrf` and `--radio nrfb` on a radio of each kind: the kind is named before anything is sent, and a file of the other kind is refused
+- \[ \] `python tools/uv5r_flasher.py --radio nrf`, `--radio nrfb` and `--radio nrfb-v005` on a radio of each kind: the kind is named before anything is sent, and a file of the other kind is refused
 - \[ \] The same for a `.json` patch: an image that is not MM9PDY's to-stock one is refused for its update mode
