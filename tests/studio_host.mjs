@@ -314,7 +314,7 @@ async function s2(holdMs) {
 }
 
 async function s2all() {
-  console.log('--- Studio's re-handshake after 2.5 s against Open\'s 3 s session (real time, cases side by side)');
+  console.log('--- Studio re-handshake after 2.5 s against Open\'s 3 s session (real time, cases side by side)');
   console.log(`    Studio: sessionIdleMs ${layout.sessionIdleMs}, sessionEndedAfterMs ${layout.sessionEndedAfterMs}, identTimeoutMs ${layout.identTimeoutMs}; Open: 3000 ms`);
   const [a, b, c] = await Promise.all([s2(1700), s2(2800), s2(3200)]);
   for (const r of [a, b]) {
