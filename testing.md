@@ -297,6 +297,7 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - \[ \] The site on a phone: the bar at the bottom, the apps list, the remote's screen and keys in one view, the Tools settings
 - \[ \] On an Android phone by Bluetooth: connect, keys, hold a key, install an app
 - \[ \] CHIRP read and write by cable, then by Bluetooth
+- \[ \] Codeplug Studio (stock target, UV-5R Mini) by cable: Read, edit a channel, Write, Read again; then a Write left idle on its Review step for 2 to 3 s before it starts (the re-handshake case, `docs/TESTING.md`, "Studio against our programming mode")
 - \[ \] Power-on picture from the flash page (the older way, cable only): send, read back, remove
 - \[ \] Flash stock V0.27 from the page, and your own `.ufw`
 - \[ \] BT SCAN, BT BEACON, BT INFO after the move to modules
