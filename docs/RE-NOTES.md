@@ -609,7 +609,7 @@ Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`)
 ### NRFB on stock V0.05 (the Mini 5)
 
 Found 2026-12-07 by unpacking `stock-nrfb-v0.05.ufw` (`tools/setup.py`) and comparing it with V0.04's and V0.27's
-(code and layout), with the owner's findings on the board and the loader. V0.05 is the same kind of radio as NRFB V0.04
+(code and layout), plus an emulator run of the stock loader and reports on the V0.05 board. V0.05 is the same kind of radio as NRFB V0.04
 (`Hardware:V1.7`), so our code treats it as a second stock base of the NRFB kind, not a third kind. Nothing in this
 section was run on a radio.
 
@@ -625,18 +625,18 @@ section was run on a radio.
 | update stage: entry, parser, hand-over, UART ISR, loader store | `0x01E49432`, `0x01E431D4`, `0x01E42EB2`, `0x01E595C4`, `0x01E6916E` | `0x01E49428`, `0x01E431CA`, `0x01E42EA8`, `0x01E595F2`, `0x01E6919E`; no code change found in any of them (the entry by an 8-byte match only) |
 | BK4819 init | `sub_01E4701C`, 63 writes | `sub_01E47012`, the same 63 writes in the same order and values |
 | clone identity | `5RMINI  +L00000` | the same |
-| board | V1.8 | V2.1, the same ICs (FD6818B RF chip reads ID 0x4829; the owner's notes) |
+| board | V1.8 | V2.1, the same ICs (FD6818B RF chip, whose ID reads 0x4829; from a report on the V0.05 board, not repeated here) |
 
-- **Code changes in the stock app** (from the owner's comparison): the backlight timer runs only in idle, FM and NOAA;
+- **Code changes in the stock app** (seen by comparing the two stock apps' code; the pins and the calibration reads are unchanged): the backlight timer runs only in idle, FM and NOAA;
   the DTMF UART echo is gone; the clone reply sender is merged; the 300-390 MHz sweep is gated on calibration
   `0xF255`; an FM screen icon; one DTMF branch reordered. None changes what our code needs from the hardware.
 - **Why it is the same kind:** everything in `src/variant/nrfb.c` (VM, loader slot from `vm_end`, REG_37, the init
   extras, the mic mask) is the same. A system patch only touches our own map below flash 0x7B000, inside both bases'
   app slot, so patches and apps are shared.
 - **What differs for a person:** the full cable update. A V0.04 file on a V0.05 radio, or the reverse, passes the
-  loader's layout check (the same VM, PRCT and BTIF) and is not refused up front; per the owner's emulator it fails
-  part-way, after the app area is erased, and the loader (kept) installs the radio's own image at the next power-on.
-  Not tried on a radio. Our host checks catch an image that does not match the stock file the user gave; nothing
+  loader's layout check (the same VM, PRCT and BTIF) and is not refused up front; in an emulator run of the stock
+  V0.05 loader (not repeated here) it fails part-way, after the app area is erased, and the loader (kept) installs the
+  radio's own image at the next power-on. Not tried on a radio. Our host checks catch an image that does not match the stock file the user gave; nothing
   catches a stock file that does not match the radio, so the user picks the base: hold `8` at power-on and read the `VER`
   line.
 - **How our tools tell the bases apart:** the stock file by its SHA-256, an image by the length in its app area's
@@ -644,7 +644,13 @@ section was run on a radio.
   The update mode's marker cannot tell them apart (`writes=A000-7B000,F9000-FD000` is right for both).
 - **ABOUT on a running radio:** `VERSION_Radio` (`src/app/version.c`) reads the installed `app.bin` length at
   `0x01E00028` (the directory is at the start of the mapped flash, `src/module/map.h`) and shows `NRFB V0.05` for
-  0x77D4C, else the variant's own text. The read is not proven on a radio.
+  0x77D4C, else the variant's own text. The read is unproven: no emulator or radio run has shown that the mapped flash
+  at `0x01E00000` returns the directory sector (it is encrypted in flash). If it does not, ABOUT shows V0.04 on a
+  V0.05 radio. `tests/version_host.py` checks the decision only (V0.05 and V0.04 lengths, 0, 0xFFFFFFFF, and NRF never
+  reading), not the hardware read.
+- **After a flash:** the flasher's boot check (`boot_info` in `tools/uv5r_flasher.py`) prints the version text baked
+  into the image, which is V0.04's on a V0.05 image. It does not say which stock base the radio is on; the stock
+  file's SHA-256 and the `VER` line on the radio do.
 - **Not done:** the update mode refusing an image whose `app.bin` length differs from the installed one (it would stop
   every crossing before anything is erased; it changes the core, so only a full cable update installs it).
 
