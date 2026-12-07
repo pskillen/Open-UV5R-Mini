@@ -57,7 +57,7 @@ make check                                             # host tests; needs build
 make TOOLCHAIN=<path>/pi32v2-llvm/bin                  # firmware.bin
 make ufw TOOLCHAIN=...                                 # build/open-uv5r-mini.ufw, with the stock loader
 make ufw-nrfb-v005 TOOLCHAIN=...                       # the same for the Mini 5 (stock V0.05), a second base of the NRFB kind
-make ufw-nrfb TOOLCHAIN=... ENABLE_DEBUGGING=1         # the debug build, the tightest one: it must link (about 600 bytes left in its flash)
+make ufw-nrfb TOOLCHAIN=... ENABLE_DEBUGGING=1         # the debug build, the tightest one: it must link (about 400 bytes left in its flash: 436 after the V0.05 base)
 ```
 
 Features are switched in `features.mk` (CHIRP, the start-up screen test, saving, transmit): 1 in, 0 out, as in
