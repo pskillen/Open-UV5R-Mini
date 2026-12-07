@@ -3,7 +3,7 @@
 
   python tests/web_ufw_host.py [--app build/fw/firmware.bin]
 
-Needs node, firmware/stock-nrf-v0.27.ufw, firmware/stock-nrfb-v0.04.ufw and MM9PDY's two to-stock patches in
+Needs node, firmware/stock-nrf-v0.27.ufw, stock-nrfb-v0.04.ufw, stock-nrfb-v0.05.ufw and MM9PDY's three to-stock patches in
 firmware/, and both built apps (make, make nrfb). Checks, for each kind of radio: the JS result is byte for byte what tools/mkufw.py makes, tools/ufwcheck.py passes it, the
 JS patch result equals tools/ufwpatch.py's, and the JS refuses the other kind's files and an app without an update mode.
 """
@@ -30,16 +30,21 @@ def main():
     b = os.path.join(a.root, 'build', 'fw')
     nrf = (stock, fws('uv5rmini-fw-to-stock-nrf-v0.27-hw1.7-1.1.0.patch.json'), a.app or os.path.join(b, 'firmware.bin'))
     nrfb = (fws('stock-nrfb-v0.04.ufw'), fws('uv5rmini-fw-to-stock-nrfb-v0.04-hw1.7-1.0.0.patch.json'), os.path.join(b, 'firmware-nrfb.bin'))
+    nrfb5 = (fws('stock-nrfb-v0.05.ufw'), fws('uv5rmini-fw-to-stock-nrfb-v0.05-hw1.7-1.1.2.patch.json'),
+             os.path.join(b, 'firmware-nrfb.bin'))
     ok = one('nrf', nrf, nrfb, a.root) & one('nrfb', nrfb, nrf, a.root)
+    # the two NRFB bases: each refuses the other's stock file, patch, loader and base (they share the system image)
+    ok &= one('nrfb-v005', nrfb5, nrfb, a.root, 'nrfb') & one('nrfb', nrfb, nrfb5, a.root, 'nrfb-v005')
     print('ALL OK' if ok else 'FAILED')
     sys.exit(0 if ok else 1)
 
 
-def one(kind, mine, other, root):
+def one(kind, mine, other, root, other_kind=None):
     stock, patch, app = mine
     print('--- ' + kind)
     out = os.path.join(root, 'build', 'web-test.ufw')
-    r = subprocess.run(['node', os.path.join(ROOT, 'tests', 'web_ufw.mjs'), kind, stock, other[0], patch, other[1], app, other[2], out])
+    r = subprocess.run(['node', os.path.join(ROOT, 'tests', 'web_ufw.mjs'), kind, stock, other[0], patch, other[1], app, other[2], out,
+                        other_kind or ('nrfb' if kind == 'nrf' else 'nrf')])
     ok = r.returncode == 0
     sb = open(stock, 'rb').read()
     base = apply_patch(json.load(open(patch, encoding='utf-8')), sb)

@@ -7,7 +7,7 @@ import { KINDS, sha256 } from './ufw.js';
 
 const PATCH_LOCAL = 'vendor/mm9pdy/';
 const PATCH_URL = 'https://raw.githubusercontent.com/pskillen/mm9pdy-firmware/' +
-  '6f23730a1edbcbce603252edcfa84ebb44760330/releases/baofeng-uv5rmini/to-stock/';
+  '78b1b4fe0794bfc6eff68a5fefe6fea48465db67/releases/baofeng-uv5rmini/to-stock/';
 export const SOURCES = {
   nrf: {
     stock: 'https://mega.nz/file/U5NSDIhZ#DqRVur6RPVay1ylKZFQsz2zrXnR3ZrAMBToPHgPnPvQ',
@@ -18,6 +18,11 @@ export const SOURCES = {
     stock: 'https://mega.nz/file/NgFkWZTS#l4b9-Z6dSISLWBNc8OWMHYUfmzyFV_WT9f268APxnt0',
     patch: 'uv5rmini-fw-to-stock-nrfb-v0.04-hw1.7-1.0.0.patch.json',
     patchSha: '55de01669b514a17eeee4062024ca5a5dccc8fc625e892b671298fa7e9c3fefe',
+  },
+  'nrfb-v005': {
+    stock: 'https://mega.nz/file/RlNzWSRL#QL3ljcDdDuRnRi1a9hWwPLThwAUftjXgWS6pbFAkMgg',
+    patch: 'uv5rmini-fw-to-stock-nrfb-v0.05-hw1.7-1.1.2.patch.json',
+    patchSha: 'bbc7b4afcaa76a688af016cdd76fb7ce68de532ec89a4f1e6c3347cf4cffc016',
   },
 };
 

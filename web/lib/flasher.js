@@ -19,7 +19,7 @@ export const RESULT_TEXT = {
   0x8A: 'Nothing was written: the image is for another stock version.',
   0x8F: "The radio refused it: its flash layout isn't the one this file is for. Nothing was installed. Switch it off and on; " +
     "it should start as before (if the screen stays dark, its loader waits for the right file). Most likely it is the other kind: hold 8 while you switch it on and check whether it says " +
-    "5RMINI NRF or NRFB, then pick that kind above. If it says the kind you picked, its stock firmware is another version.",
+    "5RMINI NRF or NRFB (and on NRFB the VER line says v0.04 or v0.05), then pick that choice above. If it says the one you picked, its stock firmware is another version.",
   0x90: 'The image runs past the area the radio can install. Nothing was erased.',
 };
 export const RECOVER = 'The update did not finish. Leave the cable in, switch the radio off and on with NO keys held ' +

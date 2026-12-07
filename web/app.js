@@ -37,10 +37,14 @@ document.querySelectorAll('input[name=variant]').forEach(r => r.addEventListener
     $('ack').checked = $('confirm').checked = $('ack-nrfb').checked = false;
   }
   const k = kind();
-  msg($('variant-msg'), k.label === 'NRF' ? 'NRF (V0.27): the kind our firmware runs on.'
-    : 'NRFB (V0.04): it builds, but nobody has run our firmware on an NRFB radio. You would be the first.', k.label === 'NRF' ? 'good' : 'warn');
+  msg($('variant-msg'), r.value === 'nrf' ? 'NRF (V0.27): the kind our firmware runs on.'
+    : r.value === 'nrfb' ? 'NRFB (V0.04): it builds, but nobody has run our firmware on an NRFB radio. You would be the first.'
+    : 'NRFB with stock V0.05 (the Mini 5): it builds and passes the PC checks, but nobody has run our firmware on one. You would be the first.',
+  r.value === 'nrf' ? 'good' : 'warn');
   $('files').hidden = false;
-  $('nrfb-risk').hidden = k.label === 'NRF';
+  $('nrfb-risk').hidden = r.value === 'nrf';
+  $('nrfb-risk-v005').hidden = r.value !== 'nrfb-v005';
+  $('nrfb-risk-v004').hidden = r.value !== 'nrfb';
   $('stock-text').textContent = `Baofeng's ${k.stockName} update file (an unofficial copy on MEGA).`;
   $('n-stock').textContent = k.stockFile;
   $('n-patch').textContent = SOURCES[r.value].patch;
@@ -54,7 +58,7 @@ document.querySelectorAll('input[name=variant]').forEach(r => r.addEventListener
   showChecks(); refresh();
 }));
 const kind = () => KINDS[state.variant];
-const buildsKind = v => state.variant !== 'nrfb' || /^nrfb:/m.test(v.files.Makefile);   // the Makefile's nrfb target
+const buildsKind = v => state.variant === 'nrf' || /^nrfb:/m.test(v.files.Makefile);   // the Makefile's nrfb target
 
 // both outside files, fetched by this browser from where the README links them, then checked like loaded ones
 async function fetchBoth() {
@@ -305,7 +309,7 @@ function featureHints() {
   }
   appRoom();
   $('make-cmd').textContent = (version ? `git checkout ${version.sha.slice(0, 7)} && ` : '') +
-    [`make ${state.variant === 'nrfb' ? 'ufw-nrfb' : 'ufw'} TOOLCHAIN=…`, ...Object.entries(changed()).map(([k, v]) => `${k}=${v}`)].join(' ');
+    [`make ${{ nrf: 'ufw', nrfb: 'ufw-nrfb', 'nrfb-v005': 'ufw-nrfb-v005' }[state.variant] || 'ufw'} TOOLCHAIN=…`, ...Object.entries(changed()).map(([k, v]) => `${k}=${v}`)].join(' ');
 }
 $('b-defaults').addEventListener('click', () => {
   const saved = savedFeatures();
@@ -423,7 +427,7 @@ function showChecks() {
   $('rescue-text').textContent = RESCUE_WARNING;
 }
 
-const suffix = () => (state.variant === 'nrfb' ? '-nrfb' : '');
+const suffix = () => ({ nrfb: '-nrfb', 'nrfb-v005': '-nrfb-v005' }[state.variant] || '');
 $('b-dl-bin').addEventListener('click', () => download(state.bin, `firmware${suffix()}.bin`));
 $('b-dl-ufw').addEventListener('click', () => download(state.img, `open-uv5r-mini${suffix()}-${state.build}.ufw`));
 
@@ -432,7 +436,7 @@ function flashAllowed() {
   if (!state.img || !state.variant || state.flashing || !('serial' in navigator)) return false;
   if (!state.checks.every(c => c[1]) || !state.crcs.ok || !ufwcheck(state.img, state.appCheck).ok) return false;
   if (needsRescueWarning(state.checks) && !$('confirm').checked) return false;
-  if (state.variant === 'nrfb' && !$('ack-nrfb').checked) return false;
+  if (state.variant !== 'nrf' && !$('ack-nrfb').checked) return false;
   return $('ack').checked;
 }
 $('ack-nrfb').addEventListener('change', refresh);

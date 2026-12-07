@@ -65,9 +65,11 @@
         C, and an emulator that runs the stock app on a PC. JieLi's own libraries for the FM receiver and Bluetooth
         are Apache-2.0, so those are linked in as they are.</p>
       <p>There are two kinds of UV-5R Mini. Hold <kbd>8</kbd> at power-on and it says
-        <span class="lcd sm">5RMINI NRF</span> (stock V0.27) or <span class="lcd sm">5RMINI NRFB</span> (stock V0.04).
-        This site builds for both. All our time on a real radio has been on NRF; nobody has tried NRFB yet. The two lay
-        out their flash differently, so the page won't let a file for one go onto the other.</p>
+        <span class="lcd sm">5RMINI NRF</span> (stock V0.27) or <span class="lcd sm">5RMINI NRFB</span> (stock V0.04, or V0.05 on the Mini 5: the
+        <span class="lcd sm">VER</span> line says which).
+        This site builds for all three. All our time on a real radio has been on NRF; nobody has tried NRFB on V0.05, and
+        one radio on V0.04. NRF and NRFB lay out their flash differently, so the page won't let a file for one go onto the
+        other, and the two NRFB stock versions each have their own files.</p>
     </div>
   </section>
 
@@ -130,7 +132,7 @@
           <tr><td>FM broadcast</td><td>FM radio app, RDS (weak), broadcast FM in the VFO, FM transmit into a dummy load (off by default)</td><td></td></tr>
           <tr><td>Apps</td><td>spectrum, signal meter, channels, snake, system info, Breakout, Bitchat's public chat</td><td>most of the others</td></tr>
           <tr><td>Adding and updating apps</td><td>apps and the system, over the cable and Bluetooth</td><td>apps in the external flash</td></tr>
-          <tr><td>NRFB radios</td><td>nothing yet</td><td>builds, and passes the same checks as NRF</td></tr>
+          <tr><td>NRFB radios</td><td>nothing yet</td><td>builds for stock V0.04 and V0.05, and passes the same checks as NRF</td></tr>
           <tr><td>Bluetooth</td><td>scanner, beacon, info; pairing, remote control and installs with a PC</td><td>the same with a phone, CHIRP over Bluetooth, Bitchat's private chats</td></tr>
           <tr><td>Settings from this site</td><td></td><td>all menu settings, APRS and FM settings, power-on picture</td></tr>
           <tr><td>Remote control</td><td>over the cable, and over Bluetooth from a PC</td><td>from a phone</td></tr>
