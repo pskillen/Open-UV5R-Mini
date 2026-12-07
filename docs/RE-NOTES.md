@@ -565,6 +565,8 @@ the same, 30 changed or went, 77 are new or changed. Same bootloader and app-are
 (`0x01E42AB6`), its ioctl (`0x01E42228`) and the VM init (`0x01E56BD0`). So it is the `nrfb` variant. The shipped file
 has no loader. MM9PDY's V0.05 loader (15,848 bytes) is NRF's but for 10 bytes, and unlike V0.04's.
 
+Open's update mode refuses an image whose `app.bin` length differs from the installed one (V0.04 against V0.05, or NRF against NRFB), before the loader is read: a crossed L1 loader erases the app (F324). See [UPDATE-MODE](UPDATE-MODE.md), "The file checks".
+
 ## NRF (V0.27) and NRFB (V0.04)
 
 Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`), lifting both

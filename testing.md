@@ -483,6 +483,7 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - \[ \] Receive (1.0.22): a station that gets much weaker mid-transmission but keeps the squelch open is still heard
 - \[ \] NRFB V0.05: flash from the page with stock V0.05 picked: it starts, CALIB OK, receive and transmit
 - \[ \] NRFB V0.05: update mode again (PTT-A + `=`), a second flash works, and back to stock V0.05 from the page
+- \[ \] An Open radio refuses a file for the other base (V0.04 file on a V0.05 radio or the reverse) with nothing erased: host test only (`tests/update_host.py`); never try a crossed file on a radio
 
 ## 8. Menu pages (the flicker when a page changes)
 

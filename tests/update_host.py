@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the C update mode (src/update/update.c) on the PC against the real flasher host (tools/uv5r_flasher.py).
 
-    python tests/update_host.py [--firmware build/open-uv5r-mini-nrf-v0.27.patch.json]
+    python tests/update_host.py [--firmware build/open-uv5r-mini.ufw]
     python tests/update_host.py --radio nrfb      # an NRFB (V0.04) build: build/open-uv5r-mini-nrfb.ufw (make ufw-nrfb)
 
 The C code is built into a DLL with the host gcc and driven through UPDATE_Port callbacks. The other end of the
@@ -216,7 +216,7 @@ def main():
         no_loader = open(p, 'rb').read() if os.path.exists(p) else None
     else:
         a.stock = a.stock or os.path.join(ROOT, 'firmware', 'stock-nrf-v0.27.ufw')
-        a.firmware = a.firmware or os.path.join(ROOT, 'build', 'open-uv5r-mini-nrf-v0.27.patch.json')
+        a.firmware = a.firmware or os.path.join(ROOT, 'build', 'open-uv5r-mini.ufw')
     lib = build_dll(a.radio != 'nrf')
     lib.UPDATE_Run.argtypes = [ctypes.POINTER(Port)]
     stock = open(a.stock, 'rb').read()
