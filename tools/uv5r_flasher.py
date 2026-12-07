@@ -45,6 +45,7 @@ AREA_START, AREA_END = 0x4000, 0x7C000
 # The two kinds of radio, the same numbers as web/lib/ufw.js (tests/flasher_guard.py checks that the two agree).
 # The kind follows your stock file: its SHA-256 names it, so a file of one kind can never pass the checks for the
 # other (AGENTS.md rule 4).
+#   name     the radio as a person says it: kind and stock version, the words every message uses (label is the web page's)
 #   windows  what may differ from the stock file inside flash.bin: the app slot (stock's app.bin length, so NRFB's
 #            is 596 bytes longer) and the two length fields of the app area's directory
 #   loaders  SHA-256 of the packed uart_user.bin in ota.bin, from Codeplug Studio's pins
@@ -55,7 +56,7 @@ AREA_START, AREA_END = 0x4000, 0x7C000
 #            result)
 KINDS = {
     'nrf': {
-        'label': 'NRF', 'stockName': 'V0.27', 'stockFile': 'stock-nrf-v0.27.ufw', 'base': 'nrf-v0.27',
+        'label': 'NRF', 'name': 'NRF V0.27', 'stockName': 'V0.27', 'stockFile': 'stock-nrf-v0.27.ufw', 'base': 'nrf-v0.27',
         'vm': 0x94000, 'stockSha': '811b4b37253e0685c7efbd3ff0a24aac2bcad223e5453d95b5bfc3f42c089128',
         'windows': [(0x4100, 0x7BBC8), (0x4000, 0x4004), (0x4020, 0x4024)],
         'loaders': {'957bb486bb1d8cb5c971e366cd5c45a6da3c64fe611203096b56bb799ab02372': 'L2 (1.1.0)',
@@ -64,7 +65,7 @@ KINDS = {
         'patchResult': 'adaef30b2dc7d9e1126b25e50ae0123ee5323b21bd46dd7cdf07d9e707415670',
     },
     'nrfb': {
-        'label': 'NRFB', 'stockName': 'V0.04', 'stockFile': 'stock-nrfb-v0.04.ufw', 'base': 'nrfb-v0.04',
+        'label': 'NRFB', 'name': 'NRFB V0.04', 'stockName': 'V0.04', 'stockFile': 'stock-nrfb-v0.04.ufw', 'base': 'nrfb-v0.04',
         'vm': 0x95000, 'stockSha': '02419efb44081227faeccf1525bca0e6b0340c9d988ab80b2141c2ee48a7f74e',
         'windows': [(0x4100, 0x7BE1C), (0x4000, 0x4004), (0x4020, 0x4024)],
         'loaders': {'b314ace5106ed3b5ec67846b38d7bf8e65415824343b24650622efb8bdc604dd': 'L1-v2 (1.0.0)'},
@@ -74,7 +75,7 @@ KINDS = {
     # NRFB on stock V0.05 (the Mini 5): the same kind of radio, VM and loader slot as V0.04; its stock app.bin is 0x30
     # bytes longer, which is what tells the two bases apart (kind_of_flash). Its loader is MM9PDY's 1.1.x one (L1).
     'nrfb-v005': {
-        'label': 'NRFB V0.05', 'stockName': 'V0.05', 'stockFile': 'stock-nrfb-v0.05.ufw', 'base': 'nrfb-v0.05',
+        'label': 'NRFB V0.05', 'name': 'NRFB V0.05', 'stockName': 'V0.05', 'stockFile': 'stock-nrfb-v0.05.ufw', 'base': 'nrfb-v0.05',
         'vm': 0x95000, 'stockSha': '054bddccd181b615b6f367179fada95f67b4f1b8611153e4f3d2836b86222772',
         'windows': [(0x4100, 0x7BE4C), (0x4000, 0x4004), (0x4020, 0x4024)],
         'loaders': {'bb3e038cde0412127992206cb1461b6ce7bc5e21273c1f2b0d2a09a46ca649da': 'L1 (1.1.x)'},
@@ -85,6 +86,12 @@ KINDS = {
 
 # make's reference file and target for each kind's base (Makefile)
 REF_NAMES = {'nrfb': 'stock-nrfb-flashable-reference.ufw', 'nrfb-v005': 'stock-nrfb-v005-flashable-reference.ufw'}
+# what the flash prompts tell the user about each base, and how to check the radio is on it before flashing
+TRIED = {'nrf': 'NRF V0.27: our firmware has run on one radio.',
+         'nrfb': 'NRFB V0.04: our firmware has run on one radio.',
+         'nrfb-v005': 'NRFB V0.05: our firmware has not been tried on a radio.'}
+VERIFY_BASE = 'switch it off, hold 8, switch it on and read the VER line on its screen (it shows the kind and V0.xx).'
+# After a flash of a V0.05 image, boot_info() prints the version text baked into the image, which says V0.04.
 MAKE_TARGETS = {'nrfb': 'ufw-nrfb', 'nrfb-v005': 'ufw-nrfb-v005'}
 
 # Roadmap 1.9: the cable update mode the image's app must keep, or the radio can only be recovered with the case open.
@@ -330,8 +337,8 @@ def check_image(img, stock, kind=None, pinned_patch=False):
     res.append(('Stock bytes', len(fl) == len(sfl) and not out,
                 'only the app window differs' if not out else 'differs at SoC 0x%X' % (FLASH_SOC + out[0])))
     ik = kind_of_flash(fl)
-    res.append(('Kind', ik == k, K['label'] if ik == k else
-                'not an %s image%s' % (K['label'], '' if ik is None else ' (that is ' + KINDS[ik]['label'] + ')')))
+    res.append(('Kind', ik == k, K['name'] if ik == k else
+                'not an %s image%s' % (K['name'], '' if ik is None else ' (that is ' + KINDS[ik]['name'] + ')')))
     _, sapp, _ = area_report(sfl)
     mode, detail = update_mode_status(app, sapp, kind=k)
     if mode == 'none' and pinned_patch:
@@ -342,7 +349,7 @@ def check_image(img, stock, kind=None, pinned_patch=False):
         if got == K['patchResult']:
             mode, detail = 'stock', "Baofeng's update mode in MM9PDY's to-stock image (sha256 %s)" % got[:16]
         else:
-            mode, detail = 'none', 'not MM9PDY\'s to-stock image for %s (sha256 %s)' % (K['label'], got[:16])
+            mode, detail = 'none', 'not MM9PDY\'s to-stock image for %s (sha256 %s)' % (K['name'], got[:16])
     res.append(('Update mode', mode != 'none', detail))
     return res
 
@@ -358,13 +365,13 @@ def load_firmware(stock_path, fw_path, kind=None):
     if kind and kind not in KINDS:
         raise ValueError('kind %r: expected one of %s' % (kind, ', '.join(KINDS)))
     if kind and kind != k:
-        raise ValueError('%s is the stock file of %s radios (stock %s), not %s'
-                         % (os.path.basename(stock_path), KINDS[k]['label'], KINDS[k]['stockName'], KINDS[kind]['label']))
+        raise ValueError('%s is the stock file of %s radios, not %s'
+                         % (os.path.basename(stock_path), KINDS[k]['name'], KINDS[kind]['name']))
     if fw_path.lower().endswith('.json'):
         p = json.load(open(fw_path, encoding='utf-8'))
         if p.get('base') != KINDS[k]['base']:
             raise ValueError('patch is for base %r, not %r (%s radios)'
-                             % (p.get('base'), KINDS[k]['base'], KINDS[k]['label']))
+                             % (p.get('base'), KINDS[k]['base'], KINDS[k]['name']))
         try:
             img = apply_patch(p, stock)
         except SystemExit as e:
@@ -376,7 +383,8 @@ def load_firmware(stock_path, fw_path, kind=None):
 
 
 def boot_info(app):
-    """What the radio would show: the hold-8 start-up string and the version, read from the app's strings."""
+    """What the radio would show: the hold-8 start-up string and the version, read from the app's strings.
+    On a V0.05 image the version text is the one baked into the image, which says V0.04: it is not the stock base."""
     info = {}
     for s in (b'5RMINI', b'OPENUV'):
         i = app.find(s)
@@ -968,15 +976,14 @@ def cli(a):
         img, name, checks = load_firmware(a.stock, a.firmware, k)
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as e:
         raise SystemExit('FAILED: %s' % e)
-    print('Radio: %s, stock %s.  Image: %s.  Loader asked for %d baud.' % (
-        KINDS[k]['label'], KINDS[k]['stockName'], name, LOADER_BAUD))
+    print('Radio: %s.  Image: %s.  Loader asked for %d baud.' % (KINDS[k]['name'], name, LOADER_BAUD))
     for c, ok, d in checks:
         print('%-12s %s %s' % (c, 'ok ' if ok else 'BAD', d))
     if not all(ok for _, ok, _ in checks):
         raise SystemExit('FAILED: not flashing')
-    if KINDS[k]['vm'] == 0x95000:
-        print('NRFB: our firmware has run on one radio so far. Charge the battery and keep the cable in until it '
-              'restarts. Never put this file on an NRF radio: their settings and calibration sit 4 KB apart.')
+    print(TRIED[k])
+    print('Charge the battery and keep the cable in until it restarts. Never put this file on a radio of another kind '
+          'or stock version: their settings and calibration sit in different places.')
     if a.port == 'emu':
         radio = EmuRadio(stock, k)
         radio.log = log
@@ -1001,8 +1008,9 @@ def cli(a):
         print('\n' + '!' * 78 + '\n' + RESCUE_WARNING + '\n' + '!' * 78)
         if input('To go on anyway, type %s: ' % CONFIRM_PHRASE).strip() != CONFIRM_PHRASE:
             raise SystemExit('not flashed')
-    if input('Flash %s to the radio on %s? Charge it first. Put the radio in update mode: switch off, hold PTT-A '
-             'and =, switch on, let go at UPDATE... Type yes: ' % (name, a.port)).strip() != 'yes':
+    if input('Flash %s to the radio on %s? It must be on stock %s: %s Charge it first. Put the radio in update mode: '
+             'switch off, hold PTT-A and =, switch on, let go at UPDATE... Type yes: '
+             % (name, a.port, KINDS[k]['name'], VERIFY_BASE)).strip() != 'yes':
         raise SystemExit('not flashed')
     link = SerialLink(a.port)
     trace, path = open_trace()
@@ -1153,7 +1161,7 @@ def gui():
         if state['radio'] is None:
             state['radio'] = EmuRadio(open(v_stock.get(), 'rb').read())
             state['radio'].log = log
-            log('Emulated radio created with the stock file in its flash: %s.' % KINDS[state['radio'].kind]['label'])
+            log('Emulated radio created with the stock file in its flash: %s.' % KINDS[state['radio'].kind]['name'])
         return state['radio']
 
     def run_bg(fn):
@@ -1191,11 +1199,13 @@ def gui():
                     'Not recoverable over the cable', RESCUE_WARNING + '\n\nContinue anyway?', icon='warning',
                     default='no'):
                 return
+            fk = kind_of_stock(open(v_stock.get(), 'rb').read())  # load_firmware has already checked the image is of it
             if not messagebox.askyesno('Flash a real radio', (
                     'Flash "%s" to the radio on %s?\n\n'
+                    'The radio must be on stock %s. %s\n\n'
                     'Charge the battery first. Put the radio in update mode: switch off, hold PTT-A and =, switch on, '
-                    'release at UPDATE..., then press Yes. Keep the cable in until it restarts.') % (name, dev),
-                    icon='warning'):
+                    'release at UPDATE..., then press Yes. Keep the cable in until it restarts.\n\n%s')
+                    % (name, dev, KINDS[fk]['name'], VERIFY_BASE, TRIED[fk]), icon='warning'):
                 return
             try:
                 link = SerialLink(dev)
