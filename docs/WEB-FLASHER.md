@@ -8,7 +8,8 @@ the page. **No build is known to be safe to flash** (read [TESTING.md](TESTING.m
 
 1. Open the page (`flash.html` on the site; the front page, `index.html`, is the about page) in **Chrome or Edge** on a desktop computer (other browsers can build but not flash).
 2. **Your radio**: hold `8` while switching on. Pick the kind it shows, `5RMINI NRF` (stock V0.27) or
-   `5RMINI NRFB` (stock V0.04). NRFB has run on one radio so far and asks for one more tick. Picking the other kind
+   `5RMINI NRFB` with stock V0.04 or V0.05 (the Mini 5): both show `5RMINI NRFB`, and the `VER` line says `v0.04` or
+   `v0.05`, so there are three choices. NRFB V0.04 has run on one radio so far, V0.05 on none; both ask for one more tick. Picking the other kind
    throws away the files, the build and the ticks; a file of one kind is refused for the other (stock file, patch,
    loader, settings address and the update mode's marker are each checked: `KINDS` in `web/lib/ufw.js`).
 3. The page downloads the two outside files into your browser by itself: that kind's stock file from its MEGA link
@@ -38,7 +39,7 @@ the page. **No build is known to be safe to flash** (read [TESTING.md](TESTING.m
 | The page (`web/`), and the firmware sources (Makefile, `*.mk`, `src/`) of every tag, every branch's newest commit and the 40 newest commits that changed the build (`versions/`) | ours |
 | `llvm.wasm.gz`: pi32v2-llvm's clang, ld.lld and llvm-objcopy as one WebAssembly program, the compiler's C headers and compiler-rt's builtins. Older compilers kept for rebuilding old radios sit in `toolchain/<id>/` (the same files; `--toolchain-keep`) | Apache-2.0 with LLVM Exceptions |
 | The apps of the newest commit and of each release that has app modules, built from those sources (`market/`) | ours |
-| MM9PDY's to-stock patches (NRF 1.1.0, NRFB 1.0.0), unmodified, with his `LICENSE.md` (`web/vendor/mm9pdy/`) | his release-patch terms: redistribute unmodified with the notice |
+| MM9PDY's to-stock patches (NRF 1.1.0, NRFB V0.04 1.0.0, NRFB V0.05 1.1.2), unmodified, with his `LICENSE.md` (`web/vendor/mm9pdy/`) | his release-patch terms: redistribute unmodified with the notice |
 | JieLi's `cpu.a`, `media.a`, `btctrler.a` with their `LICENSE` | Apache-2.0 ([THIRD-PARTY.md](THIRD-PARTY.md)) |
 
 Never on the site: the stock `.ufw` or anything made from it. Each visitor's browser fetches
@@ -91,6 +92,7 @@ CHIRP, `uv5r_flasher.py`): close it first.
 
 ## Limits
 
+- NRFB V0.05 (the Mini 5): the same system as V0.04 on its own stock file, loader and app length (`nrfb-v005` in `KINDS`); builds, and `tests/web_ufw_host.py` checks the JS result byte for byte against our Python tools and that each NRFB base refuses the other's files. Never tried on a radio.
 - NRFB: builds and passes the checks on the PC; flashed from this page onto one radio by a user, which starts with its calibration OK ([issue 1](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/1), 2026-12-03). The emulated radio of `web_flasher_host.py` is NRF.
 - The toolchain version is the one `llvm.wasm` was built from (`LLVM_TAG` in `build-wasm.sh`, now
   pi32v2-23.1.6-2); the native release you build with may differ.

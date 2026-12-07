@@ -3,7 +3,7 @@
  * All the code is the same and compiled once. Each kind is one small file of values, and the linker puts exactly one
  * of them in an image (Makefile):
  *   src/variant/nrf.c    NRF  (stock V0.27): `make`, the only kind tried on a radio
- *   src/variant/nrfb.c   NRFB (stock V0.04): `make nrfb`, `make ufw-nrfb`
+ *   src/variant/nrfb.c   NRFB (stock V0.04 and V0.05): `make nrfb`, `make ufw-nrfb`, `make ufw-nrfb-v005`
  *
  * The board is the same (docs/RE-NOTES.md, "NRF (V0.27) and NRFB (V0.04)"); calibration, channels and settings sit
  * at the same external-flash addresses (Codeplug Studio traced them on V0.04). What differs:

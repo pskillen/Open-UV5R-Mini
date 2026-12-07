@@ -606,6 +606,48 @@ Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`)
 - **Version numbers are two separate lines**, not one sequence: there's no evidence which is newer, and neither
   image holds a build date.
 
+### NRFB on stock V0.05 (the Mini 5)
+
+Found 2026-12-07 by unpacking `stock-nrfb-v0.05.ufw` (`tools/setup.py`) and comparing it with V0.04's and V0.27's
+(code and layout), with the owner's findings on the board and the loader. V0.05 is the same kind of radio as NRFB V0.04
+(`Hardware:V1.7`), so our code treats it as a second stock base of the NRFB kind, not a third kind. Nothing in this
+section was run on a radio.
+
+| | NRFB V0.04 | NRFB V0.05 |
+| --- | --- | --- |
+| `.ufw` size, SHA-256 | 520,192, `02419efb…f74e` | 504,832, `054bddcc…2772` |
+| `app.bin` | flash 0x4100 to 0x7BE1C, length 0x77D1C | to 0x7BE4C, length 0x77D4C (0x30 longer), CRC 0x6848 |
+| tone tables, resources | from 0x7BE1C | 0x30 higher; contents equal |
+| `VM`, `PRCT`, `BTIF`, `key_mac`, record at 0x94FE0 | VM @0x95000 len 0x68000, BTIF 0xFE000, key_mac 0xFF000 | the same |
+| `ota.bin` | a loader, 15,655 bytes | blank, 512 bytes (like V0.27's) |
+| MM9PDY to-stock patch | 1.0.0 (loader L1-v2, `b314ace5…`), or 1.1.x | 1.1.0 to 1.1.2, one file (SHA-256 `bbc7b4af…`), loader L1 `bb3e038c…`, 15,848 bytes; result 520,704 bytes, `6d5e478d…` |
+| Loader allocator | `sub_01E42AC0` | `0x01E42AB6`; run in the emulator it puts the header at **0xF90F4** for the 15,848-byte loader (0xF91BC for 15,648 bytes), record 0xFCF00: the V0.04 rule |
+| update stage: entry, parser, hand-over, UART ISR, loader store | `0x01E49432`, `0x01E431D4`, `0x01E42EB2`, `0x01E595C4`, `0x01E6916E` | `0x01E49428`, `0x01E431CA`, `0x01E42EA8`, `0x01E595F2`, `0x01E6919E`; no code change found in any of them (the entry by an 8-byte match only) |
+| BK4819 init | `sub_01E4701C`, 63 writes | `sub_01E47012`, the same 63 writes in the same order and values |
+| clone identity | `5RMINI  +L00000` | the same |
+| board | V1.8 | V2.1, the same ICs (FD6818B RF chip reads ID 0x4829; the owner's notes) |
+
+- **Code changes in the stock app** (from the owner's comparison): the backlight timer runs only in idle, FM and NOAA;
+  the DTMF UART echo is gone; the clone reply sender is merged; the 300-390 MHz sweep is gated on calibration
+  `0xF255`; an FM screen icon; one DTMF branch reordered. None changes what our code needs from the hardware.
+- **Why it is the same kind:** everything in `src/variant/nrfb.c` (VM, loader slot from `vm_end`, REG_37, the init
+  extras, the mic mask) is the same. A system patch only touches our own map below flash 0x7B000, inside both bases'
+  app slot, so patches and apps are shared.
+- **What differs for a person:** the full cable update. A V0.04 file on a V0.05 radio, or the reverse, passes the
+  loader's layout check (the same VM, PRCT and BTIF) and is not refused up front; per the owner's emulator it fails
+  part-way, after the app area is erased, and the loader (kept) installs the radio's own image at the next power-on.
+  Not tried on a radio. Our host checks catch an image that does not match the stock file the user gave; nothing
+  catches a stock file that does not match the radio, so the user picks the base: hold `8` at power-on and read the `VER`
+  line.
+- **How our tools tell the bases apart:** the stock file by its SHA-256, an image by the length in its app area's
+  directory (entry 1, `app.bin`, +8): `kind_of_flash` in `tools/uv5r_flasher.py`, `baseKind` in `web/lib/ufw.js`.
+  The update mode's marker cannot tell them apart (`writes=A000-7B000,F9000-FD000` is right for both).
+- **ABOUT on a running radio:** `VERSION_Radio` (`src/app/version.c`) reads the installed `app.bin` length at
+  `0x01E00028` (the directory is at the start of the mapped flash, `src/module/map.h`) and shows `NRFB V0.05` for
+  0x77D4C, else the variant's own text. The read is not proven on a radio.
+- **Not done:** the update mode refusing an image whose `app.bin` length differs from the installed one (it would stop
+  every crossing before anything is erased; it changes the core, so only a full cable update installs it).
+
 ## How MM9PDY's patches make room (1.1.0, NRF)
 
 [MM9PDY's mod](https://github.com/pskillen/mm9pdy-firmware) patches the stock app. Applying its NRF 1.1.0 patch to
