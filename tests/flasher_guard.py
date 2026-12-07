@@ -11,6 +11,7 @@ also checks that the stock app passes as the stock update mode and that a change
 import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -86,26 +87,56 @@ def main():
     else:
         print('(no firmware/stock-nrf-v0.27.ufw: stock checks skipped)')
 
-    stn = os.path.join(ROOT, 'firmware', 'stock-nrfb-v0.04.ufw')
-    pn = os.path.join(ROOT, 'firmware', 'uv5rmini-fw-to-stock-nrfb-v0.04-hw1.7-1.0.0.patch.json')
-    if os.path.exists(stn) and os.path.exists(pn):
+    # each NRFB base: its stock file with MM9PDY's to-stock patch is the one pinned image
+    for kind_, stock_name, patch_name in (
+            ('nrfb', 'stock-nrfb-v0.04.ufw', 'uv5rmini-fw-to-stock-nrfb-v0.04-hw1.7-1.0.0.patch.json'),
+            ('nrfb-v005', 'stock-nrfb-v0.05.ufw', 'uv5rmini-fw-to-stock-nrfb-v0.05-hw1.7-1.1.2.patch.json')):
+        stn = os.path.join(ROOT, 'firmware', stock_name)
+        pn = os.path.join(ROOT, 'firmware', patch_name)
+        if not (os.path.exists(stn) and os.path.exists(pn)):
+            print('(no %s stock file or to-stock patch: the pinned-image checks skipped)' % kind_)
+            continue
         stb = open(stn, 'rb').read()
+        check(F.kind_of_stock(stb) == kind_, '%s: the stock file names its kind' % kind_)
         img = F.apply_patch(json.load(open(pn, encoding='utf-8')), stb)
-        check(F.is_to_stock_image(img, 'nrfb') and not F.is_to_stock_image(img[:-1], 'nrfb'),
-              'the NRFB to-stock image is pinned by SHA-256; a changed one is not')
+        check(F.is_to_stock_image(img, kind_) and not F.is_to_stock_image(img[:-1], kind_),
+              '%s: the to-stock image is pinned by SHA-256; a changed one is not' % kind_)
+        other = 'nrfb' if kind_ == 'nrfb-v005' else 'nrfb-v005'
+        check(not F.is_to_stock_image(img, other), '%s: the other NRFB base does not pin it' % kind_)
         # what a .json patch may stand on: the image itself, when the app does not say what its update mode is
         # (MM9PDY's NRFB app is the stock app, so the stock check catches that one before the pin)
         real = F.update_mode_status
         F.update_mode_status = lambda *a, **k: ('none', 'no mode')
         try:
-            chk = {c: (ok, d) for c, ok, d in F.check_image(img, stb, 'nrfb', pinned_patch=True)}
-            check(chk.get('Update mode', (False, ''))[0], 'the pinned image passes when its app says nothing')
-            chk = {c: (ok, d) for c, ok, d in F.check_image(stb, stb, 'nrfb', pinned_patch=True)}
-            check(not chk.get('Update mode', (False, ''))[0], 'another image does not pass on the pin')
+            chk = {c: (ok, d) for c, ok, d in F.check_image(img, stb, kind_, pinned_patch=True)}
+            check(chk.get('Update mode', (False, ''))[0], '%s: the pinned image passes when its app says nothing' % kind_)
+            chk = {c: (ok, d) for c, ok, d in F.check_image(stb, stb, kind_, pinned_patch=True)}
+            check(not chk.get('Update mode', (False, ''))[0], '%s: another image does not pass on the pin' % kind_)
+            chk = {c: (ok, d) for c, ok, d in F.check_image(img, stb, other, pinned_patch=True)}
+            check(not all(v[0] for v in chk.values()), '%s: it fails the other NRFB base\'s checks (%s)' % (
+                kind_, ', '.join(c for c, v in chk.items() if not v[0])))
         finally:
             F.update_mode_status = real
-    else:
-        print('(no NRFB stock file or to-stock patch: the pinned-image checks skipped)')
+
+    # the table in tools/uv5r_flasher.py and the page's (web/lib/ufw.js) say the same, kind by kind
+    js = os.path.join(ROOT, 'web', 'lib', 'ufw.js')
+    try:
+        r = subprocess.run(['node', '--input-type=module', '-e',
+                            "import {KINDS} from %s; console.log(JSON.stringify(KINDS))" % json.dumps('file://' + js)],
+                           capture_output=True, text=True, check=True)
+        jk = json.loads(r.stdout)
+    except (OSError, subprocess.CalledProcessError) as e:
+        jk = None
+        print('(no node: the Python and JS tables are not compared: %s)' % str(e)[:60])
+    if jk is not None:
+        check(list(jk) == list(F.KINDS), 'the same kinds in Python and JS: %s' % ', '.join(F.KINDS))
+        for k, v in F.KINDS.items():
+            j = jk.get(k, {})
+            same = (j.get('vm') == v['vm'] and j.get('stockSha') == v['stockSha'] and j.get('stockFile') == v['stockFile']
+                    and j.get('base') == v['base'] and j.get('label') == v['label']
+                    and [tuple(x) for x in j.get('windows', [])] == v['windows']
+                    and [tuple(x) for x in j.get('writes', [])] == v['writes'] and set(j.get('loaders', {})) == set(v['loaders']))
+            check(same, '%s: Python and JS agree (vm, stock, base, windows, writes, loaders)' % k)
 
     print('ALL OK' if not fails else '%d FAILED' % fails)
     return 1 if fails else 0

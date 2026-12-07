@@ -12,5 +12,6 @@
 
 const char *VERSION_Build(void);
 const char *VERSION_Show(void);        /* the tag's number, or the commit: what the screens show */
+const char *VERSION_Radio(void);       /* FW_TARGET, with the stock base the radio is on: NRFB V0.04 or V0.05 (ABOUT) */
 
 #endif
