@@ -183,13 +183,17 @@ function hasLoader(ufw, files) {
   return false;
 }
 
-// which kind a base is for: its settings area's address, in the app area's directory (tools/mkufw.py base_vm)
+// which kind a base is for: its settings area's address, in the app area's directory (tools/mkufw.py base_vm); the two
+// NRFB bases have the same one, so the length of the app.bin entry, which is the stock app's, settles it
 function baseKind(ufw, fr) {
   const dir = appAreaCrypt(ufw.subarray(fr.off + APP_AREA, fr.off + APP_AREA + 0x100), 0);
+  let appLen = -1;
+  for (let o = 32; o < 0x100; o += 32) if (cstr(dir.subarray(o + 16, o + 32)) === 'app.bin') appLen = u32(dir, o + 8);
   for (let o = 0; o < 0x100; o += 32) {
     if (cstr(dir.subarray(o + 16, o + 32)) !== 'VM') continue;
-    const k = Object.keys(KINDS).find(x => KINDS[x].vm === u32(dir, o + 4));
-    if (k) return k;
+    let same = Object.keys(KINDS).filter(x => KINDS[x].vm === u32(dir, o + 4));
+    if (same.length > 1) same = same.filter(x => KINDS[x].windows[0][1] - KINDS[x].windows[0][0] === appLen);
+    if (same.length) return same[0];
   }
   throw new UfwError('base .ufw: unknown kind of radio');
 }
@@ -335,7 +339,7 @@ export async function checkImage(img, stock, kind = 'nrf') {
     out < 0 ? 'only the app window differs' : 'differs at SoC 0x' + (FLASH_SOC + out).toString(16)]);
   const [, sapp] = areaReport(sfl);
   let vmOk = false;
-  try { vmOk = KINDS[baseKind(img, f['flash.bin'])]?.vm === K.vm; } catch { /* */ }
+  try { vmOk = baseKind(img, f['flash.bin']) === kind; } catch { /* */ }
   res.push(['Kind', vmOk, vmOk ? K.label : 'not an ' + K.label + ' image']);
   const [mode, detail] = updateModeStatus(app, sapp, kind);
   res.push(['Update mode', mode !== 'none', detail]);

@@ -260,16 +260,25 @@ def kind_of_stock(stock):
 
 
 def kind_of_flash(flash):
-    """'nrf' | 'nrfb' | None from a flash.bin's app-area directory: the address of its VM entry (tools/mkufw.py
-    base_vm, web/lib/ufw.js baseKind). 0x94000 on NRF (stock V0.27), 0x95000 on NRFB (stock V0.04)."""
+    """'nrf' | 'nrfb' | 'nrfb05' | None from a flash.bin's app-area directory: the address of its VM entry
+    (tools/mkufw.py base_vm, web/lib/ufw.js baseKind), and where that does not settle it (the two NRFB bases have the
+    same one) the length of the app.bin entry, which is the stock app's. 0x94000 on NRF (stock V0.27), 0x95000 on NRFB
+    (stock V0.04, app.bin 0x77D1C bytes, or V0.05, 0x77D4C)."""
     try:
         d = app_area_crypt(bytes(flash[APP_AREA:APP_AREA + 0x400]), 0)
     except (struct.error, IndexError, AssertionError):
         return None
+    app_len = None
+    for e in range(32, 0x400, 32):
+        if d[e + 16:e + 23] == b'app.bin':
+            app_len = struct.unpack_from('<I', d, e + 8)[0]
     for e in range(32, 0x400, 32):
         if d[e + 16:e + 19] == b'VM\0':
             vm = struct.unpack_from('<I', d, e + 4)[0]
-            return next((k for k, v in KINDS.items() if v['vm'] == vm), None)
+            same = [k for k, v in KINDS.items() if v['vm'] == vm]
+            if len(same) > 1:
+                same = [k for k in same if KINDS[k]['windows'][0][1] - KINDS[k]['windows'][0][0] == app_len]
+            return same[0] if same else None
     return None
 
 
@@ -321,9 +330,10 @@ def check_image(img, stock, kind=None, pinned_patch=False):
     res.append(('Stock bytes', len(fl) == len(sfl) and not out,
                 'only the app window differs' if not out else 'differs at SoC 0x%X' % (FLASH_SOC + out[0])))
     ik = kind_of_flash(fl)
-    same = ik is not None and KINDS[ik]['vm'] == K['vm']      # V0.04 and V0.05 share a layout: the loader tells
-    res.append(('Kind', same, K['label'] if same else
-                'not an %s image%s' % (K['label'], '' if ik is None else ' (that is ' + KINDS[ik]['label'] + ')')))
+    same = ik == k      # V0.04 and V0.05 share a layout and the loader pins; the app.bin length tells the base
+    res.append(('Kind', same, '%s %s' % (K['label'], K['stockName']) if same else
+                'not an %s %s image%s' % (K['label'], K['stockName'], '' if ik is None else
+                                          ' (that is %s %s)' % (KINDS[ik]['label'], KINDS[ik]['stockName']))))
     _, sapp, _ = area_report(sfl)
     mode, detail = update_mode_status(app, sapp, kind=k)
     if mode == 'none' and pinned_patch:
