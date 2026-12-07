@@ -10,6 +10,7 @@ also checks that the stock app passes as the stock update mode and that a change
 """
 import json
 import os
+import pathlib
 import re
 import subprocess
 import sys
@@ -122,12 +123,15 @@ def main():
     js = os.path.join(ROOT, 'web', 'lib', 'ufw.js')
     try:
         r = subprocess.run(['node', '--input-type=module', '-e',
-                            "import {KINDS} from %s; console.log(JSON.stringify(KINDS))" % json.dumps('file://' + js)],
-                           capture_output=True, text=True, check=True)
-        jk = json.loads(r.stdout)
-    except (OSError, subprocess.CalledProcessError) as e:
+                            "import {KINDS} from %s; console.log(JSON.stringify(KINDS))" % json.dumps(pathlib.Path(js).as_uri())],
+                           capture_output=True, text=True)
+    except FileNotFoundError:   # no node executable: the only reason to skip; an import or run failure is a failure
+        r = None
         jk = None
-        print('(no node: the Python and JS tables are not compared: %s)' % str(e)[:60])
+        print('(no node: the Python and JS tables are not compared)')
+    if r is not None:
+        check(r.returncode == 0, 'node reads the JS table (web/lib/ufw.js)%s' % ('' if r.returncode == 0 else ': ' + r.stderr.strip()[-200:]))
+        jk = json.loads(r.stdout) if r.returncode == 0 else None
     if jk is not None:
         check(list(jk) == list(F.KINDS), 'the same kinds in Python and JS: %s' % ', '.join(F.KINDS))
         for k, v in F.KINDS.items():
