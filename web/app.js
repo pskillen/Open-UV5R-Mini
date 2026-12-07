@@ -56,6 +56,9 @@ document.querySelectorAll('input[name=variant]').forEach(r => r.addEventListener
   showChecks(); refresh();
 }));
 const kind = () => KINDS[state.variant];
+// the make target that packages this radio's image, if the selected version's Makefile has it (older ones have no `ufw-nrfb05`)
+const packName = () => state.variant === 'nrfb05' ? 'ufw-nrfb05' : kind()?.goal === 'nrfb' ? 'ufw-nrfb' : 'ufw';
+const packTarget = v => !v || !kind() || kind().goal !== 'nrfb' || new RegExp('^' + packName() + ':', 'm').test(v.files.Makefile) ? packName() : null;
 const buildsKind = v => kind()?.goal !== 'nrfb' || /^nrfb:/m.test(v.files.Makefile);   // the Makefile's nrfb target
 
 // both outside files, fetched by this browser from where the README links them, then checked like loaded ones
@@ -307,8 +310,10 @@ function featureHints() {
     if (needs) needs.textContent = blocked.length && f[x.name] ? 'Has no effect without ' + blocked.join(' and ') + '.' : '';
   }
   appRoom();
-  $('make-cmd').textContent = (version ? `git checkout ${version.sha.slice(0, 7)} && ` : '') +
-    [`make ${state.variant === 'nrfb05' ? 'ufw-nrfb05' : kind()?.goal === 'nrfb' ? 'ufw-nrfb' : 'ufw'} TOOLCHAIN=…`, ...Object.entries(changed()).map(([k, v]) => `${k}=${v}`)].join(' ');
+  const target = packTarget(version), sw = Object.entries(changed()).map(([k, v]) => `${k}=${v}`);
+  $('make-cmd').textContent = target
+    ? (version ? `git checkout ${version.sha.slice(0, 7)} && ` : '') + [`make ${target} TOOLCHAIN=…`, ...sw].join(' ')
+    : `This version has no \`make ${packName()}\`, so there is no PC command for it. Pick a newer version.` + (version && buildsKind(version) ? ' Or build it here in the browser.' : '');
 }
 $('b-defaults').addEventListener('click', () => {
   const saved = savedFeatures();
