@@ -8,9 +8,9 @@ with that kind's values, that the guard accepts it only with the rescue warning,
 or the rest of PRCT, and refuses an app with neither marker nor the stock update mode. With your own stock file in firmware/, it
 also checks that the stock app passes as the stock update mode and that a change in its update code is caught.
 """
+import base64
 import json
 import os
-import pathlib
 import re
 import subprocess
 import sys
@@ -121,9 +121,12 @@ def main():
 
     # the table in tools/uv5r_flasher.py and the page's (web/lib/ufw.js) say the same, kind by kind
     js = os.path.join(ROOT, 'web', 'lib', 'ufw.js')
+    # the module format is explicit: the source goes in as a data: URL, not as a file Node must recognise as an ES module
+    src = open(js, encoding='utf-8').read()
+    durl = 'data:text/javascript;base64,' + base64.b64encode(src.encode('utf-8')).decode('ascii')
     try:
         r = subprocess.run(['node', '--input-type=module', '-e',
-                            "import {KINDS} from %s; console.log(JSON.stringify(KINDS))" % json.dumps(pathlib.Path(js).as_uri())],
+                            "import {KINDS} from %s; console.log(JSON.stringify(KINDS))" % json.dumps(durl)],
                            capture_output=True, text=True)
     except FileNotFoundError:   # no node executable: the only reason to skip; an import or run failure is a failure
         r = None
