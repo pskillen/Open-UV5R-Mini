@@ -90,7 +90,8 @@ REF_NAMES = {'nrfb': 'stock-nrfb-flashable-reference.ufw', 'nrfb-v005': 'stock-n
 TRIED = {'nrf': 'NRF V0.27: our firmware has run on one radio.',
          'nrfb': 'NRFB V0.04: our firmware has run on one radio.',
          'nrfb-v005': 'NRFB V0.05: our firmware has not been tried on a radio.'}
-VERIFY_BASE = 'switch it off, hold 8, switch it on and read the VER line on its screen (it shows the kind and V0.xx).'
+VERIFY_BASE = ('On stock firmware: switch it off, hold 8, switch it on and read VER. On MM9PDY: its Radio Info. Already '
+               'on Open: the stock file you first installed it from (ABOUT cannot yet prove V0.05).')
 # After a flash of a V0.05 image, boot_info() prints the version text baked into the image, which says V0.04.
 MAKE_TARGETS = {'nrfb': 'ufw-nrfb', 'nrfb-v005': 'ufw-nrfb-v005'}
 
@@ -293,6 +294,13 @@ def is_to_stock_image(img, kind='nrf'):
     """True when img is exactly the .ufw MM9PDY's to-stock patch makes for the kind. That image carries
     Baofeng's own update mode, which no marker and no V0.27 code range can show on NRFB."""
     return hashlib.sha256(img).hexdigest() == KINDS[kind]['patchResult']
+
+
+def kind_of_image(img):
+    """The base of the image about to be sent, from the image itself (what check_image's Kind check compared)."""
+    _, f = ufw_files(img)
+    o, n, _ = f['flash.bin']
+    return kind_of_flash(img[o:o + n])
 
 
 def check_image(img, stock, kind=None, pinned_patch=False):
@@ -1008,7 +1016,7 @@ def cli(a):
         print('\n' + '!' * 78 + '\n' + RESCUE_WARNING + '\n' + '!' * 78)
         if input('To go on anyway, type %s: ' % CONFIRM_PHRASE).strip() != CONFIRM_PHRASE:
             raise SystemExit('not flashed')
-    if input('Flash %s to the radio on %s? It must be on stock %s: %s Charge it first. Put the radio in update mode: '
+    if input('Flash %s to the radio on %s? It must have come from stock %s. %s Charge it first. Put the radio in update mode: '
              'switch off, hold PTT-A and =, switch on, let go at UPDATE... Type yes: '
              % (name, a.port, KINDS[k]['name'], VERIFY_BASE)).strip() != 'yes':
         raise SystemExit('not flashed')
@@ -1199,10 +1207,10 @@ def gui():
                     'Not recoverable over the cable', RESCUE_WARNING + '\n\nContinue anyway?', icon='warning',
                     default='no'):
                 return
-            fk = kind_of_stock(open(v_stock.get(), 'rb').read())  # load_firmware has already checked the image is of it
+            fk = kind_of_image(img)  # the checks already passed for this image: Kind matched the stock file's
             if not messagebox.askyesno('Flash a real radio', (
                     'Flash "%s" to the radio on %s?\n\n'
-                    'The radio must be on stock %s. %s\n\n'
+                    'The radio must have come from stock %s.\n%s\n\n'
                     'Charge the battery first. Put the radio in update mode: switch off, hold PTT-A and =, switch on, '
                     'release at UPDATE..., then press Yes. Keep the cable in until it restarts.\n\n%s')
                     % (name, dev, KINDS[fk]['name'], VERIFY_BASE, TRIED[fk]), icon='warning'):
