@@ -390,9 +390,10 @@ V0.04); the V0.27 code agrees where checked here:
 | `0xF000` / `0xF080` / `0xF040` | PA bias frames for power index 0 (High), 1 (Low), 2; each four 16-byte rows: +0x00 UHF ((MHz − 400) / 10), +0x10 VHF ((MHz − 130) / 3, at most 15), +0x20 200 MHz band ((MHz − 200) / 5), +0x30 350 MHz band ((MHz − 350) / 5, zero = no TX) | row pointer tables at `0x01E6574C` (by band, then power index) and the index sums at `0x01E50522`–`0x01E505F2` |
 | | `REG_36` = bias << 8 \| gain; gain `0xFF` / `0xD7` / `0xFF` by power index; bias 0 = `0x007F` (PA off) | `sub_01E4DA78`, table `0x01E5DF02` |
 | `0xF0C0` / `0xF0D0` | squelch open / close thresholds, levels 0–9, written to `REG_78` minus a per-frequency offset | (Codeplug Studio) |
-| `0xF0E0`, `0xF0F0`, `0xF100`, `0xF110` | squelch offsets: UHF, VHF, 200 MHz, 350 MHz | (Codeplug Studio) |
+| `0xF0E0`, `0xF0F0`, `0xF100`, `0xF110` | squelch offsets: UHF, VHF, 200 MHz, 350 MHz. Below 130 MHz and at 180–199 MHz the open threshold is `0xF0C9` minus `0xF0F0` (the first VHF offset, not the one the frequency indexes), close = open − 3 | (Codeplug Studio); the out-of-band case `sub_01E50F1C`, seen at 120, 185 and 195 MHz |
 | `0xF200` | battery level thresholds, 6 bytes | (Codeplug Studio) |
-| `0xF210`–`0xF216` | mic sensitivity, sub-tone levels, AF gain, frequency trim index | (Codeplug Studio) |
+| `0xF210`–`0xF215` | mic sensitivity, sub-tone levels, AF gain | (Codeplug Studio) |
+| `0xF216` | frequency trim index `i`, 0 to 16, 8 = none; 17 or more (including `0xFF`) is treated as 8. Every `REG_38`/`REG_39` write is moved by `d = f * 5 * abs(i - 8) / 10,000,000` (`f` in 10 Hz units, 32-bit, truncated): `f - d` for `i < 8`, `f + d` for `i > 8`. Stock reads it from a 17-entry table `40 35 … 5 0 5 … 40`, which is `5 * abs(i - 8)`. The same on all three stock versions. Stock also adds it to the frequency it reads back from `REG_0D`/`REG_0E` in its frequency search; ours reads none back | `sub_01E4D730` (V0.27), `sub_01E4D90A` (V0.04), `sub_01E4D900` (V0.05) |
 | `0xF230` | BCD band limits for the programming software; not used by the radio | `sub_01E4CCDA` reads it for the clone reply |
 
 The menu offers "High" and "Low" only (strings at `0x01E5C1EC`). Read with our own code (`src/store/calib.c`) from a dump of
