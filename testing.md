@@ -495,3 +495,10 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 
 - \[ \] `python tools/uv5r_flasher.py --radio nrf` and `--radio nrfb` on a radio of each kind: the kind is named before anything is sent, and a file of the other kind is refused
 - \[ \] The same for a `.json` patch: an image that is not MM9PDY's to-stock one is refused for its update mode
+
+## 10. System room build (`ld -O2`, `-Oz` for `io.c` and `bt_le.c`)
+
+No change for people. The linker and the compiler treat these files differently, so check what they drive.
+
+- \[ \] Bluetooth: CHIRP over BLE (or the web remote) connects, reads and writes, and stays linked for a few minutes
+- \[ \] The speaker: key beeps, a received call and a transmit tone are heard at the right level; the amplifier switches on and off
