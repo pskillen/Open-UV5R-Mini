@@ -216,7 +216,7 @@ On the remote's link (`src/app/monitor.c`), in builds with `ENABLE_REMOTE`. Ever
   version than the radio's build, or updates for its apps, the radio shows the question. The page keeps the systems it built in the browser,
   so a later update from one of them sends only what changed, with the same switches.
 - **PC**: `python tools/radio_update.py info|apps|system|all|remove --port COM5 --image build/fw/firmware.bin
-  [--from OLD.bin]`. Over Bluetooth, `tools/ble_serial.py` and `--port socket://localhost:PORT`.
+  [--from OLD.bin]`. `system` also sends the image's own apps that differ (FM RADIO 2.1 is needed from this system on). Over Bluetooth, `tools/ble_serial.py` and `--port socket://localhost:PORT`.
 - **The cable on another computer**: `tools/cable_bridge.py` (its first lines say how), then `--port socket://localhost:5006`.
 - **Bluetooth**: BLUETOOTH on in the radio's menu, so the link is there on every screen.
 - **On the radio**: deleting an app is done as **Deleting an app** above says (the radio's own MENU key;
