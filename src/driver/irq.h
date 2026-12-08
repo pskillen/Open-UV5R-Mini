@@ -41,8 +41,9 @@ void IRQ_SetVector(uint8_t n, void (*h)(void));
 void IRQ_GlobalOn(void);
 void IRQ_GlobalOff(void);
 bool IRQ_GlobalIsOn(void);
-/* Interrupts serviced since IRQ_Init (any number), for the FM screen's diagnostics. */
-extern volatile uint32_t gIrqCount[IRQ_COUNT];
+/* Interrupts nobody asked for (the spurious handler), counted since IRQ_Init. One word: nothing counts per number,
+ * and a table of IRQ_COUNT words cost 248 bytes of RAM that nothing used. */
+extern volatile uint32_t gIrqCount;
 
 #ifdef __PI32V2__
 static inline __attribute__((always_inline)) uint32_t IRQ_Save(void)

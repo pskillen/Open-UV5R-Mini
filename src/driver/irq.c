@@ -6,23 +6,22 @@
 #define IRQ_IPCON(n) REG32((uintptr_t)0x0010F100u + 4u * (uintptr_t)(n))
 #define IRQ_IPMASK  REG32(0x0010F1A8u)
 
-volatile uint32_t gIrqCount[IRQ_COUNT];
+volatile uint32_t gIrqCount;
 
 /* An interrupt nobody asked for: counted (number unknown here) and ignored. Its source stays on, so it would come
  * back at once; IRQ_Init turns every source off first, so this only catches mistakes. */
 static IRQ_HANDLER void irq_spurious(void)
 {
-	gIrqCount[0]++;
+	gIrqCount++;
 }
 
 void IRQ_Init(void)
 {
 	uint32_t was = IRQ_Save();
 
-	for (unsigned i = 0; i < IRQ_COUNT; i++) {
+	gIrqCount = 0;
+	for (unsigned i = 0; i < IRQ_COUNT; i++)
 		IRQ_TABLE[i] = (uint32_t)(uintptr_t)irq_spurious;
-		gIrqCount[i] = 0;
-	}
 	for (unsigned i = 0; i < 32u; i++)   /* as JieLi's interrupt_init: all 32 IPCON words off */
 		IRQ_IPCON(i) = 0;
 	IRQ_IPMASK = 0;

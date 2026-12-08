@@ -48,7 +48,9 @@ BASE_CFLAGS := --target=pi32v2 -Os -ffreestanding -fno-builtin -ffunction-sectio
 CFLAGS := $(BASE_CFLAGS) $(FEATURE_FLAGS)
 # the core is the same in every build: no feature switch reaches it
 CORE_CFLAGS := $(BASE_CFLAGS) -DCORE_BUILD=1
-LDFLAGS := -T src/firmware.ld --gc-sections --wrap=clk_set_default_osc_cap --wrap=ccm_memory_v2
+# -O2 turns on string tail merging (a string that ends another one shares its bytes): 472 bytes of system flash,
+# measured on the NRFB debug build. The system's flash has little room left, and the core is linked without it.
+LDFLAGS := -T src/firmware.ld --gc-sections --wrap=clk_set_default_osc_cap --wrap=ccm_memory_v2 -O2
 # The debug build is the tightest one: fold identical code there only.
 ifeq ($(ENABLE_DEBUGGING),1)
 LDFLAGS += --icf=all
@@ -89,11 +91,14 @@ FW_SHOW = $(patsubst v%,%,$(if $(filter g%,$(FW_PARTS)),$(patsubst g%,%,$(lastwo
 $(BUILD)/src/app/version.o: CFLAGS += -DFW_SHOW='"$(FW_SHOW)"'
 
 # The system's files where size matters more than speed: a whole system has to fit the patch stage (tools/mkpatch.py)
+# and the system's flash has little room left. driver/io.o and platform/jl_sdk/bt_le.o save 208 bytes (NRFB debug).
+# Left out on purpose, because they hold timing or interrupt code: system.c, st7735s.c, uart.c, fmrx.c, bk4819.c, rds.c.
 SMALL := $(addprefix $(BUILD)/src/,app/app.o app/version.o app/updater.o app/monitor.o app/remset.o app/program.o app/keytest.o \
   app/taskman.o store/name.o store/channels.o app/btpair.o ui/screen_main.o ui/screen_menu.o ui/status.o ui/textentry.o bt/gatt.o bt/smp.o \
   module/loader.o module/shelf.o app/apps.o app/bcast.o app/flat.o app/fmradio.o app/monpic.o app/textcore.o store/settings.o ui/screen_apps.o \
   bt/le_adv.o driver/crash.o driver/aes.o radio/aprs.o radio/ax25.o radio/dtmfseq.o radio/dualwatch.o radio/scan.o radio/txlock.o \
-  radio/txt.o radio/txtaes.o platform/jl_sdk/bt_glue.o platform/jl_sdk/fm_glue.o)
+  radio/txt.o radio/txtaes.o platform/jl_sdk/bt_glue.o platform/jl_sdk/fm_glue.o \
+  driver/io.o platform/jl_sdk/bt_le.o)
 $(SMALL): CFLAGS += -Oz
 $(BUILD)/src/app/version.o: FORCE
 FORCE:
