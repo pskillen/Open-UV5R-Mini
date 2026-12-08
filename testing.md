@@ -526,7 +526,21 @@ No change for people. The linker and the compiler treat these files differently,
 
 ## 11. Programming mode accepts the zones sector (`0xC000`-`0xCFFF`)
 
-No change for people yet: the firmware does not read the zone table. Do this with the Studio build that has the MM9PDY target.
+Do this with the Studio build that has the MM9PDY target. (The system now reads the table, section 12; without the ZONES app nothing picks a zone.)
 
 - [ ] Codeplug Studio's MM9PDY target writes the zone table to Open: the write completes and Studio's read-back verify passes
 - [ ] CHIRP still reads and writes channels, and a channel upload does not touch the zone sector
+
+## 12. Zones in the system (`src/app/zones.c`, `ENABLE_ZONES`)
+
+No change for people until the ZONES app exists (it checks the table and picks a zone; it is a separate change). Without it
+every side is in ALL CHANNELS and the main screen is as before. Tick only what a person has tried on a radio.
+
+- [ ] With a table written by Codeplug Studio and no zone picked: UP and DOWN on the main screen, CH-DEL and the channel scan work as before (every channel)
+- [ ] A radio without a table (never written, or Studio wrote none): the same
+- [ ] A build with `ENABLE_ZONES=0` (`make ... ENABLE_ZONES=0`): UP, DOWN and the scan work as before
+- [ ] With the ZONES app (when it exists): after picking a zone on side A, UP and DOWN visit only that zone's channels, in slot order, and the scan visits that zone's scan set; side B is unchanged
+- [ ] The zone is back after switching the radio off and on, and again after a CHIRP or Studio session that did not change the zones
+- [ ] After Studio writes different zones, both sides are in ALL CHANNELS until ZONES is opened once
+- [ ] Deleting a zone's last channel (CH-DEL): the side goes back to ALL CHANNELS
+- [ ] The name, AES TEXT servers and the mode of each side are still there after a zone pick (the pick rewrites the `0xA000` sector)
