@@ -333,6 +333,8 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] TEXT, between two of ours: a message arrives and shows as delivered; a long one (two parts); SYNC, OK and BAD count
 - [ ] TEXT 5RM with a radio that has jakegarrett13-afk's mod, both ways
 - [ ] TEXT K5 with a UV-K5 that has UV_K5_playground, both ways
+- [ ] TEXT 1.4, K5 mode: a frame with a bad CRC is not shown (for example one cut short by a weak signal), a good one is
+- [ ] TEXT 1.4 and AES TEXT 2.5, dummy loads: text sent from an NRF radio to an NRFB radio and back, both ways arrive; the microphone stays silent while sending (talk into it and listen on the other radio)
 - [ ] TEXT: ready messages, reading, no answer (8 tries, then `!`), EXIT stops it, PTT talks in it, the receiver is as before after EXIT
 - [ ] Radio name: after the update the radio has one (MENU, SYSTEM, RADIO NAME), another on a second radio; the same after switching off and on
 - [ ] Radio name: changed on the radio and on the web page's Tools tab; kept after switching off; channels, settings and DTMF codes are as before

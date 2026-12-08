@@ -52,6 +52,20 @@ nothing of it is used. The modem's values are the stock AirCopy's, from egzumer'
 `0x00C1`, REG_72 `0x3065`, the chip's CRC and scrambler on. AirCopy never sets the sync word, so it is the one the BK4819
 starts up with (`85 CF AB 45`).
 
+TEXT 1.4 checks the chip's CRC. With the CRC on (REG_5C bit 6), REG_0B bit 4 is set on RX done when the packet's CRC was good
+(measured on a `0x4819` receiver). The app finishes the packet on RX done, not at its last word, reads that bit before it starts
+the receiver again, and drops the packet when the bit is clear. REG_5D is the packet's length minus one: `0x4700` is 71 for the
+72 bytes. The 5RM modem keeps the chip's CRC off, as the mod it talks to does, so nothing there is checked this way. AES TEXT
+has it off too: the CMAC over the packet already throws away a bad one.
+
+## The microphone
+
+The apps clear REG_7D bits 0 to 5 for the length of each transmission and put the register back afterwards. The microphone gain is
+bits 0 to 5 on NRFB and bits 0 to 4 on NRF (`BK4819_SetMicGain`, stock `0x01E507E2` and `0x01E504FE`), so the mask that cleared only
+bits 0 to 4 left an NRFB radio's top gain bit on. An app cannot read which kind it runs on: the system gives it no call or variable for
+that. Bit 5 reads 0 on NRF (the start-up value of REG_7D is `0xE952`, and stock NRF only ever writes bits 0 to 4), so clearing it there changes nothing, and the
+saved register goes back in any case. TEXT 1.4 and AES TEXT 2.5.
+
 ## AES TEXT
 
 **Research mode only. Do not use it without a dummy load.** It is there to try out the AES block of the AC695N
@@ -92,6 +106,8 @@ has reviewed it.
 
 `python tests/txt_host.py` (packets, AES-CMAC against RFC 4493) and `node tests/text_emu.mjs` (both apps in the built image in
 the emulator, AES TEXT built as the Apps page does it, which needs `build/site`), which reads and makes the packets with code of its own and node's AES.
+The emulator's modem takes `FSK <hex>` for a packet and `FSK <hex> bad` for one whose CRC failed (REG_0B bit 4 clear on RX done); a K5 packet with
+a failed CRC must not show.
 
 ## The calling tone
 
