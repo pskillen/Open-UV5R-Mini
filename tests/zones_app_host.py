@@ -35,6 +35,7 @@ VEC = os.path.join(ROOT, 'tests', 'vectors')
 NONE, ALL = 0xFFFF, 0xFFFE
 T_NO, T_NONE, T_BAD, T_OK = 0, 1, 2, 3          # the app's table states
 STAY, EXIT, TUNE, CHANNEL = 0, 1, 2, 3          # AppsResult_t
+P_READY = 1                                     # the app's phase once the list is ready (0 while it reads the channels)
 ZONES_SYSTEM = '1.0.23'
 
 fails = 0
@@ -312,7 +313,7 @@ def test_list(exe):
     live = [n < 12 or 20 <= n < 28 or 40 <= n < 45 or n == 600 for n in range(zh.COUNT)]
     s = start(exe, sec, live, channels=(3, 600), record=(1, 0, stamp_of(sec)))
     phase, state, rows, ticks = opened(s)
-    ok((phase, state, rows) == (2, T_OK, 4), 'a list of ALL CHANNELS and 3 zones (GHOST has no live member): %s' % ((phase, state, rows),))
+    ok((phase, state, rows) == (P_READY, T_OK, 4), 'a list of ALL CHANNELS and 3 zones (GHOST has no live member): %s' % ((phase, state, rows),))
     ok(1 < ticks <= 20, 'the channels are read in %d ticks, 64 slots each' % ticks)
     ok(s.q('rows') == 'rows 0:0 1:12 2:8 4:5 sel 1', 'rows 0 and zones 1, 2, 4 with 12, 8 and 5 live channels, the cursor on the side\'s zone')
     title, right, rows_ = screen(s)
@@ -576,7 +577,7 @@ def test_settle(exe):
     s = start(exe, bytearray(b'\xff' * 4096), live, channels=(0, 0), record=(2, 0, 0xFFFFFFFF))
     p = opened(s)
     title, right, rows_ = screen(s)
-    ok(p == (2, T_NONE, 0, 0) or p[1] == T_NONE, 'no table: nothing to list')
+    ok(p[0] == P_READY and p[1] == T_NONE and p[2] == 0, 'no table: nothing to list')
     ok(rows_[3][0] == 'NO ZONES' and rows_[5][0] == 'WRITE ZONES FROM' and rows_[6][0] == 'CODEPLUG STUDIO', 'NO ZONES, then WRITE ZONES FROM CODEPLUG STUDIO: %s' % [r[0] for r in rows_[3:7]])
     ok(sets_of(s) == [(0, 0, NONE, 0xFFFFFFFF, 1), (1, 0, NONE, 0xFFFFFFFF, 1)], 'a zone held for a table that is not there: both sides back to ALL CHANNELS: %s' % sets_of(s))
     ok(int(s.q('key MENU').split()[1]) == STAY and int(s.q('key UP').split()[1]) == STAY, 'MENU and UP do nothing without a table')
