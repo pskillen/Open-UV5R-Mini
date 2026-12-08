@@ -12,6 +12,11 @@ const Variant_t gVariant = {
 	.mic_mask = 0x1Fu,
 };
 
+const VariantRf_t gVariantRf = {
+	.reg40 = 0x04D2u,
+	.agc13 = 0x03BEu,
+};
+
 const uint16_t (*const gVariantInitExtra)[2] = 0;
 const uint8_t gVariantInitExtraN = 0;
 

@@ -17,6 +17,13 @@
 #include "driver/bk4819.h"
 #include "driver/io.h"
 
+/* REG_13 as the init leaves it, which AM FIX puts back when it is left: NRF V0.27's, NRFB stock V0.04's */
+#ifdef KIND_NRFB
+#define AGC13 0x03DE
+#else
+#define AGC13 0x03BE
+#endif
+
 bool test_pins[128];
 static uint16_t rssi = 100, reg33, reg30, reg36;
 static int amp, led_rx, led_tx;
@@ -919,11 +926,11 @@ int main(void)
 		}
 		gRadioAmFix = false;
 		RADIO_Tick();
-		CHECK(!(regs[0x7E] & 0x8000u) && regs[0x13] == 0x03BE && af == BK4819_AF_AM, "AM FIX off: the chip's own gain control");
+		CHECK(!(regs[0x7E] & 0x8000u) && regs[0x13] == AGC13 && af == BK4819_AF_AM, "AM FIX off: the chip's own gain control");
 		gRadioAmFix = true;
 		RADIO_Tick();
 		at(14552000u);
-		CHECK(!(regs[0x7E] & 0x8000u) && regs[0x13] == 0x03BE && regs[0x73] == r73, "FM after AM: as before");
+		CHECK(!(regs[0x7E] & 0x8000u) && regs[0x13] == AGC13 && regs[0x73] == r73, "FM after AM: as before");
 		front = gRadioAmFix = false;
 		gVfo.squelch = 3;
 	}

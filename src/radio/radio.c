@@ -192,7 +192,7 @@ static void demod(uint8_t m)
 	BK4819_WriteRegister(0x73, (uint16_t)((BK4819_ReadRegister(0x73) & ~0x10u) | (m ? 0x10u : 0)));
 	if (m == D_FIX || s_demod == D_FIX) {
 		BK4819_WriteRegister(0x7E, (uint16_t)((BK4819_ReadRegister(0x7E) & 0x0FFFu) | (m == D_FIX ? 0xB000u : 0x3000u)));
-		BK4819_WriteRegister(0x13, 0x03BE);
+		BK4819_WriteRegister(0x13, m == D_FIX ? 0x03BE : gVariantRf.agc13);   /* the table's usual gain; the init's */
 		s_gain = 2;
 		s_gain_hold = 0;
 	}

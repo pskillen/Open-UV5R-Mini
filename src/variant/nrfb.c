@@ -5,10 +5,15 @@
 
 const uint32_t gVariantKind __attribute__((section(".syshead.kind"), used)) = SYS_KIND_NRFB;
 
-/* BK4819 registers the V0.04 stock init writes and our V0.27-derived init does not (stock sub_01E4701C,
- * 0x01E4713A-0x01E47242). Values as stock writes them at power-on. 0x4D/0x4E are overwritten later by the
- * squelch set-up, 0x73 and 0x7E are read-modify-written by the AM/USB path; the rest are only set here. */
+/* The BK4819 init of the V0.04 stock app (sub_01E4701C), as writes after our V0.27-derived list in BK4819_Init (a later
+ * write wins), so that the registers end at stock's values: the 13 that list sets differently, then the 16 it has no
+ * value for. REG_40 (a read-modify-write) is gVariantRf.reg40; REG_47 and REG_48 are rewritten by BK4819_SetAF and
+ * BK4819_SetVolume; REG_21, 26, 36, 5C, 5D and 72 are ours only (stock's init leaves them). Nothing later rewrites
+ * 0x4D, 0x4E or 0x4F (BK4819_SetupSquelch has no caller); 0x73 and 0x7E are read-modify-written by the AM/USB path. */
 static const uint16_t NRFB_INIT_EXTRA[][2] = {
+	{ 0x10, 0x0318 }, { 0x11, 0x033A }, { 0x12, 0x03DB }, { 0x13, 0x03DE }, { 0x14, 0x0210 }, { 0x1F, 0x1657 },
+	{ 0x28, 0x0B40 }, { 0x2A, 0x6600 }, { 0x3E, 0x94C6 }, { 0x49, 0x2A32 }, { 0x4F, 0x2A28 }, { 0x7B, 0x73DC },
+	{ 0x7D, 0xE912 },
 	{ 0x17, 0x7829 }, { 0x1C, 0x0422 }, { 0x1D, 0x2AAB }, { 0x1E, 0x4C58 },
 	{ 0x25, 0x6DBA }, { 0x29, 0xAA00 }, { 0x2C, 0x0022 }, { 0x2F, 0x9890 },
 	{ 0x3A, 0x9A7C }, { 0x46, 0x6050 }, { 0x4C, 0xE520 }, { 0x4D, 0xA015 },
@@ -21,6 +26,11 @@ const Variant_t gVariant = {
 	.vm_end   = 0xFD000u,
 	.reg37    = 0x9D1Fu,
 	.mic_mask = 0x3Fu,
+};
+
+const VariantRf_t gVariantRf = {
+	.reg40 = 0x050Au,
+	.agc13 = 0x03DEu,
 };
 
 const uint16_t (*const gVariantInitExtra)[2] = NRFB_INIT_EXTRA;
