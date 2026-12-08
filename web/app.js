@@ -313,7 +313,7 @@ function featureHints() {
   const target = packTarget(version), sw = Object.entries(changed()).map(([k, v]) => `${k}=${v}`);
   $('make-cmd').textContent = target
     ? (version ? `git checkout ${version.sha.slice(0, 7)} && ` : '') + [`make ${target} TOOLCHAIN=…`, ...sw].join(' ')
-    : `This version has no \`make ${packName()}\`, so there is no PC command for it. Pick a newer version.` + (version && buildsKind(version) ? ' Or build it here in the browser.' : '');
+    : `This version has no make ${packName()}, so there is no PC command for it. Pick a newer version.` + (version && buildsKind(version) ? ' Or build it here in the browser.' : '');
 }
 $('b-defaults').addEventListener('click', () => {
   const saved = savedFeatures();
