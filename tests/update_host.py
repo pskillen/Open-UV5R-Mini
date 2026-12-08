@@ -87,40 +87,6 @@ def internal_flash(stock):
     return nor
 
 
-APP_ENTRY = 0x3020          # app.bin's directory entry (the app area's second block) in flash.bin: area +0x20
-
-
-def app_entry(image):
-    """File offset of the app.bin directory entry of the image's flash.bin."""
-    _, f = F.ufw_files(image)
-    return f['flash.bin'][0] + APP_ENTRY
-
-
-def edit_entry(image, edit):
-    """The image with app.bin's directory entry changed by edit(entry bytearray); the entry's CRC is redone unless
-    edit() returns False."""
-    o = app_entry(image)
-    e = bytearray(mkufw.app_area_crypt(image[o:o + 32], 0x20))
-    if edit(e) is not False:
-        struct.pack_into('<H', e, 0, F.crc16(bytes(e[2:32])))
-    b = bytearray(image)
-    b[o:o + 32] = mkufw.app_area_crypt(bytes(e), 0x20)
-    return bytes(b)
-
-
-def other_length(image, delta=0x30):
-    def edit(e):
-        e[8:12] = struct.pack('<I', struct.unpack_from('<I', e, 8)[0] + delta)
-    return edit_entry(image, edit)
-
-
-def bad_entry(image):
-    def edit(e):
-        e[8] ^= 1                         # a bit of the length, the CRC left as it was
-        return False
-    return edit_entry(image, edit)
-
-
 def run_case(lib, stock, image, expect_ok):
     radio = F.EmuRadio(stock)
     link = F.EmuLink.__new__(F.EmuLink)           # a cable without the emulated app: the C code is the app
@@ -188,6 +154,40 @@ def run_case(lib, stock, image, expect_ok):
     ok, msg = F.flash_radio(link, image, lambda s: logs.append(s))
     time.sleep(0.2)
     return ok, msg, state, radio, logs
+
+
+APP_ENTRY = 0x3020          # app.bin's directory entry (the app area's second block) in flash.bin: area +0x20
+
+
+def app_entry(image):
+    """File offset of the app.bin directory entry of the image's flash.bin."""
+    _, f = F.ufw_files(image)
+    return f['flash.bin'][0] + APP_ENTRY
+
+
+def edit_entry(image, edit):
+    """The image with app.bin's directory entry changed by edit(entry bytearray); the entry's CRC is redone unless
+    edit() returns False."""
+    o = app_entry(image)
+    e = bytearray(mkufw.app_area_crypt(image[o:o + 32], 0x20))
+    if edit(e) is not False:
+        struct.pack_into('<H', e, 0, F.crc16(bytes(e[2:32])))
+    b = bytearray(image)
+    b[o:o + 32] = mkufw.app_area_crypt(bytes(e), 0x20)
+    return bytes(b)
+
+
+def other_length(image, delta=0x30):
+    def edit(e):
+        e[8:12] = struct.pack('<I', struct.unpack_from('<I', e, 8)[0] + delta)
+    return edit_entry(image, edit)
+
+
+def bad_entry(image):
+    def edit(e):
+        e[8] ^= 1                         # a bit of the length, the CRC left as it was
+        return False
+    return edit_entry(image, edit)
 
 
 def base_check_cases(lib, stock, image, a, no_loader, check):
