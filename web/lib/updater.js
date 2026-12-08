@@ -1,6 +1,6 @@
 // Updates a running radio: single apps or the system (docs/PATCH-UPDATE.md). The same steps as tools/radio_update.py.
 // link: lib/remote.js's SerialRemote or BleRemote (cmd, exclusive, send, onReply).
-import { crc32, SYS_LEN, RUN, RUN_END, systemOf, headOf, modulesOf, sectorSum, makePatch, roomOf } from './patch.js';
+import { crc32, layoutOf, systemOf, headOf, modulesOf, sectorSum, makePatch, roomOf } from './patch.js';
 
 const CHUNK = 96;                        // bytes of data a line
 const hex = v => (v >>> 0).toString(16).toUpperCase();
@@ -48,7 +48,8 @@ export async function askRadio(link, system, apps, label, notes = []) {
   try { for (const n of notes.slice(0, 6)) await cmd(link, 'note ' + n.replace(/[^\x20-\x7e]/g, '').slice(0, 80)); } catch { /* */ }
 }
 // an app of the main flash where the ones of the external flash run
-export const inSlot = m => !m.ext && m.at < RUN_END && RUN < m.at + roomOf(m.size);
+// the run slot of either layout: neither one's lies where the other has apps
+export const inSlot = m => !m.ext && [layoutOf(3), layoutOf(4)].some(L => m.at < L.runEnd && L.run < m.at + roomOf(m.size));
 export const radioState = async link => ((await cmd(link, 'state')).pop() || '').replace(/^up /, '');
 export const bye = link => cmd(link, 'bye').catch(() => {});
 
@@ -182,7 +183,7 @@ async function put(link, have, c, { system, mods, removes = [], old = null, log 
     await cmd(link, m.ext ? 'xrm ' + hex(m.id) : 'rm ' + hex(m.at));
   }
   if (system) {
-    const base = old && old.length === SYS_LEN && sectorSum(old) === have.sum ? old : null;
+    const base = old && old.length === c.sys.length && sectorSum(old) === have.sum ? old : null;
     if (!base) console.info('[update] no copy of the radio\'s system here (sum ' + have.sum.toString(16) +
       (old ? ', and the one offered is not it' : '') + '): the whole system goes, which may not fit the stage');
     const p = makePatch(base, c.sys, !base, have.sum);

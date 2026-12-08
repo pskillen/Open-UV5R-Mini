@@ -139,7 +139,7 @@ async function pickVersion(ref) {
   try {
     const v = await loadVersion(BASE, index, ref, s => msg($('ver-msg'), s));
     version = v; feats = v.features;
-    try { localStorage.setItem('uv5r-version', v.sha); } catch { /* private window */ }
+    try { localStorage.setItem('uv5r-version', defaultSha(index) + ' ' + v.sha); } catch { /* private window */ }
     renderVersions(v.sha);
     const rel = index.releases.find(r => r.sha === v.sha);
     const tips = (index.commits.find(c => c.sha === v.sha)?.tips || []);
@@ -551,7 +551,8 @@ function status() {
   $('build-id').textContent = meta.build;
   index = await loadIndex(BASE);
   let start = defaultSha(index);
-  try { const s = localStorage.getItem('uv5r-version'); if (s) start = s; } catch { /* */ }
+  // the version chosen last time, unless a newer release came out since: then the newest
+  try { const [newest, s] = (localStorage.getItem('uv5r-version') || '').split(' '); if (s && newest === start) start = s; } catch { /* */ }
   const asked = new URLSearchParams(location.search).get('version');   // ?version=<hash, branch or tag>
   await pickVersion(asked || start);
   if (!version && (asked || start) !== defaultSha(index)) await pickVersion(defaultSha(index));

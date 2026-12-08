@@ -78,9 +78,9 @@
 #define IN_AREA(a, n, lo, hi) ((a) >= (lo) && (a) < (hi) && (n) <= (hi) - (a))
 /* Reads gVariant, which is in the flash: only before fl_lock(). */
 #if !defined SPLIT_IMAGE || defined CORE_BUILD
-#define WRITABLE(a, n) (IN_AREA(a, n, MAP_FL(MAP_SYSTEM), MAP_FL(MAP_STAGE_END)) || IN_AREA(a, n, UPDATE_STORE_LO, UPDATE_VM_END))
+#define WRITABLE(a, n) (IN_AREA(a, n, MAP_FL(MAP_SYSTEM), MAP_FL(MAP_END)) || IN_AREA(a, n, UPDATE_STORE_LO, UPDATE_VM_END))
 #else
-#define WRITABLE(a, n) IN_AREA(a, n, MAP_FL(MAP_MODULES), MAP_FL(MAP_STAGE_END))
+#define WRITABLE(a, n) IN_AREA(a, n, MAP_FL(MAP_MODULES), MAP_FL(MAP_END))
 #endif
 
 #define BUSY_LOOPS 3000000u

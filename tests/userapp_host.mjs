@@ -63,10 +63,10 @@ const STD = APPS.filter(a => !a.moved).map(a => a.name), ents = EXTRA.map(n => e
 check(new Set(ents.map(e => e.name)).size === EXTRA.length && !ents.some(e => STD.includes(e.name)), `${EXTRA.length} apps, names differ`);
 for (const e of ents) check(e.cat !== 'Other' && e.title && e.text.length > 20 && e.pic && e.title !== e.name.toUpperCase() + '!', `${e.name}: "${e.title}", ${e.cat}`);
 check(ents.find(e => e.name === 'AES TEXT').cat === 'Digital', 'AES TEXT is with the digital ones');
-let radio = { mods: [], ext: [], all: [], shelf: { run: 0x1E42000, len: 0x4000, free: 255, of: 255, max: 32, big: 0x1E54000, blen: 0xC000 } }, sect = 0;
+let radio = { mods: [], ext: [], all: [], shelf: { run: 0x1E56000, len: 0x4000, free: 255, of: 255, max: 32, big: 0x1E6B000, blen: 0xC000 } }, sect = 0;
 for (const n of EXTRA) {
   const m = built[n] = { m: await buildCode(ex(n)) }, x = m.m;
-  check(x.ext && x.at === (x.size > 0x4000 || /\bAPP_Background\s*\(/.test(ex(n)) ? 0x1E54000 : 0x1E42000) && (x.flags & 12) === 12 && (!!(x.flags & 16) === /APP_QUIET/.test(ex(n))), `${n}: ${x.name}, ${x.size} bytes, number ${x.id}`);
+  check(x.ext && x.at === (x.size > 0x4000 || /\bAPP_Background\s*\(/.test(ex(n)) ? 0x1E6B000 : 0x1E56000) && (x.flags & 12) === 12 && (!!(x.flags & 16) === /APP_QUIET/.test(ex(n))), `${n}: ${x.name}, ${x.size} bytes, number ${x.id}`);
   if (radio.ext.length < radio.shelf.max) radio = withApp(radio, forShelf(x.data, radio, x.name, ex(n)));   // a radio takes 32
 }
 for (const n of EXTRA) {
@@ -76,7 +76,7 @@ for (const n of EXTRA) {
 check(radio.ext.length === Math.min(EXTRA.length, 32) && new Set(radio.ext.map(m => m.id)).size === radio.ext.length, 'up to 32 of them in one radio: ' + radio.ext.map(m => `${m.id} ${m.name}`).join(', '));
 check(radio.shelf.free === 255 - radio.ext.reduce((a, m) => a + m.sectors, 0), `${radio.shelf.free * 4} KB left`);
 check(forShelf(built.calc.m.data, radio, 'CALC', ex('calc')).id === radio.ext.find(m => m.name === 'CALC').id, 'the same one again: its number');
-const older = { ...radio, ext: [], mods: [{ at: 0x1E43000, id: 33, size: 5000, name: 'CALC', ver: 0x100 }, { at: 0x1E3B800, id: 9, size: 1500, name: 'BREAKOUT', ver: 0x100 }, { at: 0x1E46000, id: 29, size: 900, name: 'AES TEXT', ver: 0x100 }] };
+const older = { ...radio, ext: [], mods: [{ at: 0x1E57000, id: 33, size: 5000, name: 'CALC', ver: 0x100 }, { at: 0x1E54800, id: 9, size: 1500, name: 'BREAKOUT', ver: 0x100 }, { at: 0x1E5A000, id: 29, size: 900, name: 'AES TEXT', ver: 0x100 }] };
 older.all = older.mods;
 older.shelf = { ...radio.shelf, free: 255 };
 for (const [n, name, id] of [['calc', 'CALC', 33], ['breakout', 'BREAKOUT', 9], ['aestext', 'AES TEXT', 30]]) {
@@ -162,9 +162,9 @@ check(n >= 1, 'at least one');
 check(place(mods, 4, slots) === null, 'no room: none');
 check(place(mods.filter(m => !m.name.startsWith('OWN')), 4, slots) !== null, 'people\'s own out: room again');
 const def = slots.filter(s => !s.off).map(s => ({ at: s.at, id: s.id, size: s.units * UNIT, name: 'X' + s.id }));
-const pads = []; for (const at of [0x1E3C000, 0x1E41000]) pads.push({ at, id: 30, size: 9, name: 'A' });
-for (let at = 0x1E42000; at < 0x1E46000; at += UNIT) pads.push({ at, id: 30, size: 9, name: 'A' });
-if (slots.some(s => s.off)) check(place(def, 6, slots) === 0x1E42000 && slots.find(s => s.at === place([...def, ...pads], 1, slots))?.off, 'the next one where an app sits that is off by default, 12 KB in one piece without it');
+const pads = []; for (const at of [0x1E55000, 0x1E5A000]) pads.push({ at, id: 30, size: 9, name: 'A' });
+for (let at = 0x1E56000; at < 0x1E5A000; at += UNIT) pads.push({ at, id: 30, size: 9, name: 'A' });
+if (slots.some(s => s.off)) check(place(def, 6, slots) === 0x1E56000 && slots.find(s => s.at === place([...def, ...pads], 1, slots))?.off, 'the next one where an app sits that is off by default, 12 KB in one piece without it');
 mods = [{ at: MODULES, id: 30, size: 900, name: 'HELLO' }];
 check(pickId(mods, 'HELLO').id === 30 && pickId(mods, 'OTHER').id === 31 && place(mods, 1, slots, mods[0]) === MODULES, 'the same app again: its id and place');
 check(place([...mods, { at: MODULES + UNIT, id: 1, size: 800, name: 'B' }], 2, slots, mods[0]) !== MODULES, 'grown: another place');

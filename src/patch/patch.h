@@ -41,6 +41,7 @@ typedef struct {
 	int  (*erase)(uint32_t addr);
 	int  (*program)(uint32_t addr, const uint8_t *buf, uint32_t len);
 	void (*progress)(uint32_t done, uint32_t of);   /* also keeps the watchdog quiet */
+	int  (*stage)(uint32_t off, uint8_t *buf, uint32_t len);   /* the patch as received, from its start */
 } PATCH_Port;
 
 #define PATCH_SCRATCH 16384u                /* bytes of working RAM (4-byte aligned) */

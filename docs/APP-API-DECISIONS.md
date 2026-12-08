@@ -257,3 +257,6 @@ waiting for another owner choice.
 - **Bench measurements:** the watchdog timeout and reset/PA-off behavior; one dummy-load RF key/unkey (to confirm or
   replace the provisional 4/1/5 ms); the Timer 2 rate and delay-loop constant; and any pin beyond PC6 before it can be
   allowed. No number above is a substitute for those measurements.
+
+**2026-12-08, decision 10.8 widened by the owner:** an RF app may also ask for the radio's calibrated low or high level
+(RF table revision 3). No other levels.

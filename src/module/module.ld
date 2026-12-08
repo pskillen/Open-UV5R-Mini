@@ -3,14 +3,14 @@
 INCLUDE src/module/api.ld
 ENTRY(APP_DEF)
 MEMORY {
-  slot (rx)  : ORIGIN = 0x01E39000, LENGTH = 0x27000   /* the modules, and the big run slot of the external flash's apps (map.h MAP_BIG) */
+  slot (rx)  : ORIGIN = 0x01E52000, LENGTH = 0x25000   /* the modules, and the big run slot of the external flash's apps (map.h MAP_BIG) */
   ram (rwx)  : ORIGIN = 0x0002A900, LENGTH = 0x14C0
 }
 SECTIONS {
   .head APP_AT : {
     LONG(0x31444F4D) SHORT(API_MAJOR) SHORT(API_COUNT) LONG(APP_DEF) LONG(__mod_end - APP_AT)
     LONG(__data_load) LONG(__data_start) LONG(__data_end) LONG(__bss_end)
-    BYTE(APP_ID) BYTE(APP_FLAGS) BYTE(APP_UNITS) BYTE(0) LONG(3)
+    BYTE(APP_ID) BYTE(APP_FLAGS) BYTE(APP_UNITS) BYTE(0) LONG(4)
     SHORT(APP_VER) SHORT(0) LONG(0) LONG(0) LONG(0) LONG(0) LONG(0)
   } > slot
   .text : { KEEP(*(.rodata.APP_*)) *(.text*) *(.rodata*) *(.srodata*) . = ALIGN(4); } > slot

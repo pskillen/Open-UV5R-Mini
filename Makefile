@@ -254,6 +254,8 @@ check:
 	$(PYTHON) tests/leave_host.py
 	$(PYTHON) tests/input_host.py
 	$(PYTHON) tests/feature_host.py
+	$(PYTHON) tests/launch_host.py
+	$(PYTHON) tools/mkappapi.py --check
 	$(PYTHON) tests/appdata_host.py
 	$(PYTHON) tests/featureoff_host.py
 	$(PYTHON) tests/serial_session_host.py

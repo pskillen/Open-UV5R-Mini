@@ -58,7 +58,7 @@ const open = async (r, k, ms, what) => { await r.key(k, ms); await r.wait(1500);
 
 let r = new Emu();
 const first = await radioInfo(r);
-check(first.shelf?.run === 0x1E42000 && first.shelf.len === 0x4000 && first.shelf.big === 0x1E54000 && first.shelf.blen === 0xC000 && first.shelf.free === 255 && !first.ext.length, 'an empty shelf: ' + JSON.stringify(first.shelf));
+check(first.shelf?.run === 0x1E56000 && first.shelf.len === 0x4000 && first.shelf.big === 0x1E6B000 && first.shelf.blen === 0xC000 && first.shelf.free === 255 && !first.ext.length, 'an empty shelf: ' + JSON.stringify(first.shelf));
 let now = first;
 const mods = ['calc', 'breakout', 'bitchat', 'p25'].map(n => { const m = forShelf(bins[n].data, now, bins[n].name, appCode(n)); now = withApp(now, m); return m; });
 let have;

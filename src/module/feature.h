@@ -24,6 +24,9 @@
 #define SYS_FEATURE_STORE 6u          /* app/appdata.h: StorageFeature_t, revision APPDATA_FEATURE_REV */
 #define SYS_FEATURE_LIGHT 7u          /* app/light.h: LightFeature_t, revision LIGHT_FEATURE_REV */
 
+#define SYS_FEATURE_LAUNCH 8u         /* app/launch.h: LaunchFeature_t, revision LAUNCH_FEATURE_REV */
+#define SYS_FEATURE_MEMORY 9u         /* app/memory.h: MemoryFeature_t, revision MEMORY_FEATURE_REV */
+
 /* The table for id, or NULL: no such feature, or its revision is older than min_rev. */
 const void *SYS_Feature(uint16_t id, uint16_t min_rev);
 

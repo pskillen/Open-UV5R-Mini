@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "app/rf.h"
+#include "store/calib.h"
 #include "module/loader.h"
 #include "radio/radio.h"
 
@@ -78,7 +79,18 @@ int main(void)
 	ok(!RF_Request(14500000u, 0, 0, 1000u), "undeclared RF: refused");
 	ok(!strcmp(RF_Why(), "NOT APP_RF"), "undeclared RF: the reason");
 	s_allowed = true;
-	ok(!RF_Request(14500000u, 1, 0, 1000u) && !strcmp(RF_Why(), "POWER UNDECIDED"), "power: refused");
+	ok(!RF_Request(14500000u, 3, 0, 1000u) && !strcmp(RF_Why(), "NO SUCH POWER"), "a power level the radio has not: refused");
+	{
+		uint8_t was = gVfo.power, h;
+
+		gVfo.power = POWER_HIGH;
+		h = RF_Request(14500000u, RF_POWER_LOW, 0, 1000u);
+		ok(h && gVfo.power == POWER_LOW, "RF_POWER_LOW: the session is at low power");
+		RF_Release(h);
+		ok(gVfo.power == POWER_HIGH, "released: the user's power is back");
+		gVfo.power = was;
+		s_apply = 0;
+	}
 	s_allowed = false;
 	RF_Release(1);
 	ok(!strcmp(RF_Why(), "NOT APP_RF"), "release: an undeclared app cannot end a session");

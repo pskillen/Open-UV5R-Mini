@@ -1,7 +1,7 @@
 // Apps of people's own: one C file, or several of C and C++ (appfiles.js), built against a version's sources with the same steps as the site's apps, linked for a place
 // that is free in the radio it goes into (docs/MAKE-APPS.md). Used by make.js and, in Node, tests/userapp_host.mjs.
 import { makePlan, BUILTINS } from './plan.js';
-import { MODULES, MODULES_END, UNIT, crc32, moduleAt } from './patch.js';
+import { layoutOf, UNIT, crc32, moduleAt } from './patch.js';
 import { modulesOfVersion } from './appinfo.js';
 import { splitFiles, mainOf, isCode, isCpp, cxxArgs } from './appfiles.js';
 
@@ -106,7 +106,8 @@ export function siteSlots(files) {
 
 // Where an app of `units` goes in a radio (mods: radioInfo's; null: no radio). Its old place if it was there before and still
 // fits; a place no app of the site wants; then one only an app that is off by default wants; then any free one. null: no room.
-export function place(mods, units, slots, old = null) {
+export function place(mods, units, slots, old = null, layout = 4) {
+  const { mods: MODULES, modsEnd: MODULES_END } = layoutOf(layout);
   const n = (MODULES_END - MODULES) / UNIT, taken = new Array(n).fill(false), wanted = new Array(n).fill(false), likely = new Array(n).fill(false);
   const mark = (a, at, k) => { for (let i = 0; i < k; i++) a[(at - MODULES) / UNIT + i] = true; };
   for (const m of mods || []) if (m !== old) mark(taken, m.at, unitsOf(m.size));
@@ -119,7 +120,8 @@ export function place(mods, units, slots, old = null) {
 }
 
 // What to delete so that there is room: the fewest apps, then the smallest, that leave a place: [names], null: nothing helps
-export function makeRoom(mods, units) {
+export function makeRoom(mods, units, layout = 4) {
+  const { mods: MODULES, modsEnd: MODULES_END } = layoutOf(layout);
   const n = (MODULES_END - MODULES) / UNIT, step = units > 1 ? 2 : 1;
   let best = null;
   for (let u = 0; u + units <= n; u += step) {
@@ -229,10 +231,10 @@ export async function buildUser({ files, code, have = null, mods = have?.mods ||
   }
   const { id, old } = pickId(mods, name), slots = siteSlots(files);
   // once for its size, in a place that has room for the biggest, then where it goes
-  const size = (await run(0x1E39000, MAX_SIZE / UNIT, id)).length;
+  const size = (await run(layoutOf(have?.layout).mods, MAX_SIZE / UNIT, id)).length;
   if (size > MAX_SIZE) throw new Error(`the app has ${size} bytes: at most ${MAX_SIZE}`);
-  const units = unitsOf(size), at = place(mods, units, slots, old);
-  if (at === null) throw new Error(`no room for ${name}, it takes ${units * UNIT / 1024} KB in one piece: delete ${makeRoom(mods || [], units)?.join(' and ') || 'an app'} first`);
+  const units = unitsOf(size), at = place(mods, units, slots, old, have?.layout);
+  if (at === null) throw new Error(`no room for ${name}, it takes ${units * UNIT / 1024} KB in one piece: delete ${makeRoom(mods || [], units, have?.layout)?.join(' and ') || 'an app'} first`);
   const m = checkApp(await run(at, units, id), at, id, units);
   const over = slots.filter(s => s.at < at + units * UNIT && at < s.at + s.units * UNIT);
   return { ...m, over };

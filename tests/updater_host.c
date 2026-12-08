@@ -34,7 +34,7 @@ uint8_t gMonBt;
 const uint32_t gVariantKind = SYS_KIND_NRF;
 
 /* what the system may write (driver/flash.c WRITABLE): checked here again */
-static int may(uint32_t a, uint32_t n) { return a >= MAP_FL(MAP_MODULES) && a + n <= MAP_FL(MAP_STAGE_END); }
+static int may(uint32_t a, uint32_t n) { return a >= MAP_FL(MAP_MODULES) && a + n <= MAP_FL(MAP_END); }
 uint32_t FLASH_Read(uint32_t a, uint8_t *b, uint32_t n) { memcpy(b, flash + a, n); return FLASH_OK; }
 uint32_t FLASH_ReadStatus(void) { return 0; }
 uint32_t FLASH_ReadId(void) { return 0x856014; }
@@ -64,6 +64,8 @@ void EXTFLASH_Read(uint32_t a, uint8_t *b, uint32_t n) { memcpy(b, ext + a, n); 
 static int ext_may(uint32_t a, uint32_t n)
 {
 	if (a >= EXTFLASH_APPS_LO && a + n <= EXTFLASH_APPS_HI)
+		return 1;
+	if (a >= EXTFLASH_STAGE_LO && a + n <= EXTFLASH_STAGE_HI)
 		return 1;
 	printf("BAD EXT %X\n", a);
 	return 0;

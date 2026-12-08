@@ -1,6 +1,7 @@
 /* Host test of the real fence in src/driver/extflash.c (fenced(): what EXTFLASH_Erase4K and EXTFLASH_Program admit).
  * The driver is compiled in whole, with the pins and SPI stubbed. The oracle below is written out here, apart from
- * the header's constants: 0x0000-0xAFFF, the zones sector 0xC000-0xCFFF, the picture 0x0C0000-0x0C7FFF and the apps
+ * the header's constants: 0x0000-0xAFFF, the zones sector 0xC000-0xCFFF, the picture 0x0C0000-0x0C7FFF, the layout 4
+ * system patch stage 0x0C9000-0x0FFFFF and the apps
  * 0x100000-0x1FFFFF. Run through tests/fence_host.py, which also builds a mutant of the header. */
 #include <stdio.h>
 #include <stdint.h>
@@ -35,7 +36,8 @@ static int oracle(uint32_t a, uint32_t n)
 	if (!n)
 		return 0;
 	return (a < 0xB000u && n <= 0xB000u - a) || (a >= 0xC000u && a < 0xD000u && n <= 0xD000u - a) ||
-	       (a >= 0xC0000u && a < 0xC8000u && n <= 0xC8000u - a) || (a >= 0x100000u && a < 0x200000u && n <= 0x200000u - a);
+	       (a >= 0xC0000u && a < 0xC8000u && n <= 0xC8000u - a) || (a >= 0xC9000u && a < 0x100000u && n <= 0x100000u - a) ||
+	       (a >= 0x100000u && a < 0x200000u && n <= 0x200000u - a);
 }
 
 /* Erase4K goes through fenced() first; the chip is not there, so the answer is the error: FENCE or not. */

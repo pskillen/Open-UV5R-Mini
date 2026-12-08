@@ -3,6 +3,9 @@
 You need Chrome or Edge. You don't need to install anything, and you don't need a radio until the app is ready to go into one.
 Installing works on a radio for the site's apps; nobody has tried one of their own yet.
 
+[app_api.h](app_api.h) lists everything an app can use in one file. It is generated from the headers
+(`python tools/mkappapi.py`). This guide and that list are also pages of the website's wiki, made at every build.
+
 ## Your first app, step by step
 
 1. Open the site's [Make an app](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#make) page. HELLO is in the editor.
@@ -223,6 +226,8 @@ const PerfFeature_t    *perf = (const PerfFeature_t *)SYS_Feature(SYS_FEATURE_PE
 const RfFeature_t      *rf   = (const RfFeature_t *)SYS_Feature(SYS_FEATURE_RF,     RF_FEATURE_REV);
 const StorageFeature_t *st   = (const StorageFeature_t *)SYS_Feature(SYS_FEATURE_STORE,  APPDATA_FEATURE_REV);
 const LightFeature_t   *light = (const LightFeature_t *)SYS_Feature(SYS_FEATURE_LIGHT, LIGHT_FEATURE_REV);
+const LaunchFeature_t  *launch = (const LaunchFeature_t *)SYS_Feature(SYS_FEATURE_LAUNCH, LAUNCH_FEATURE_REV);
+const MemoryFeature_t  *mem   = (const MemoryFeature_t *)SYS_Feature(SYS_FEATURE_MEMORY, MEMORY_FEATURE_REV);
 ```
 
 The full behaviour of a table is under [Features an app can do without](#features-an-app-can-do-without).
@@ -315,6 +320,8 @@ can check for it and do without at run time — but what that takes to *install*
 | 5 | `RfFeature_t` (`app/rf.h`) | guarded RF for an **APP_RF** app: request, prepare, key, release, session, overlay, sidetone, cancel, and `why()` for the last refusal |
 | 6 | `StorageFeature_t` (`app/appdata.h`) | an app's own 256 bytes in the external flash: load and save |
 | 7 | `LightFeature_t` (`app/light.h`) | the flashlight, the LCD backlight and the red/green LEDs, driven directly |
+| 8 | `LaunchFeature_t` (`app/launch.h`) | open another app and hand it a message |
+| 9 | `MemoryFeature_t` (`app/memory.h`) | save and remove memory channels |
 
 Every table starts with its own `size` and `rev` (both `uint16_t`), and members are only ever added at the end: an app
 compares `f->size` with the end of the members it uses (the `offsetof` of the last one plus its size, as
@@ -344,7 +351,7 @@ builder writes the capability marker into the app's header; an RF app cannot als
 outside this page must write `"RF\0"` at offset 44 of its header itself). Every entry is
 refused unless the core's `MODULES_RfAllowed` sees that marker, and every grant also passes the radio's own checks.
 `request(freq, power, mode, max_ms)` returns a handle (0 refused; `why()` says why) and **only** accepts the channel's
-calibrated power (`0`), the radio's current mode (`0`) and at most `APPTX_CEILING_MS`; a frequency the TX lock,
+power (`0`, or `RF_POWER_LOW` / `RF_POWER_HIGH` from table revision 3), the radio's current mode (`0`) and at most `APPTX_CEILING_MS`; a frequency the TX lock,
 calibration or path refuses; and it refuses a core that has the radio (programming, an update, the picture), a radio
 already keyed, a second request and an app that holds PC6, the wire or the fast clock. `prepare(h)` retunes with the
 PA off, `key(h, on)` keys and unkeys (a new mark inside the 4 + 1 + 5 ms gap after an unkey is refused with
@@ -432,6 +439,29 @@ back while an app holds one; set them again when it matters (FKEY does it every 
 both LEDs are off and the backlight goes back to the state the core's timer has (on if it was on), so an app cannot
 leave it lit past that timer. `web/examples/fkey.c` is the example: it claims the F key, keeps both LEDs on while the
 key is held, and puts them out when it is let go.
+
+### Opening another app
+
+`SYS_FEATURE_LAUNCH` (`LaunchFeature_t`, `app/launch.h`). `web/examples/launch.c` shows both sides.
+
+- `open(name, msg, len)` asks for the app whose card says `name`, with up to 24 bytes for it. It is false if that
+  app is not installed.
+- `read(buf, max, from)`, in `enter()`, gives the length of the message, or -1 if no app opened this one. `from` gets
+  the sender's name (17 bytes).
+
+`open` only notes what to open. The app then returns `APPS_EXIT`, its `leave()` runs, and the system opens the other
+app. EXIT in that app goes back to the radio, not to the sender. A message is read once.
+
+### Memory channels
+
+`SYS_FEATURE_MEMORY` (`MemoryFeature_t`, `app/memory.h`). `web/examples/memory.c` shows it. Read channels with
+`CHANNEL_Load` and `CHANNEL_Next`.
+
+- `save(n, ch)` writes slot `n` (0 to 998). `ch->scan` puts the channel in the channel scan.
+- `remove(n)` empties it.
+
+Both are false for a frequency that cannot be saved, on a system built without saving, and while the radio transmits
+or is being programmed. Each call erases a flash sector: save when the user asks, not in a loop.
 
 ### What happens when an app goes
 
