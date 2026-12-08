@@ -536,18 +536,30 @@ Do this with the Studio build that has the MM9PDY target. (The system now reads 
 ## 12. Zones: the system (`src/app/zones.c`, `ENABLE_ZONES`) and the ZONES app (UV-5R-Mini-Apps, `zones/`)
 
 The ZONES app checks the table, lists the zones that have a channel and puts a side in one; the system keeps each side's zone
-and does the stepping. Install ZONES from the Apps page (it needs a system with the zone feature table). Without it, or
-before a table it has accepted, every side is in ALL CHANNELS and the main screen is as before. Tick only what a person has
-tried on a radio.
+and does the stepping. Without the app, or before a table it has accepted, every side is in ALL CHANNELS and the main screen is
+as before. Tick only what a person has tried on a radio.
+
+Before the boxes:
+
+1. The system: a build of the fork's `feat/zones-app-tests` branch (it has the zone hook, which no release has), one `.ufw` for
+   the kind of radio: `open-uv5r-mini-nrf-zones-<sha>.ufw` for NRF, `open-uv5r-mini-nrfb-zones-<sha>.ufw` or
+   `open-uv5r-mini-nrfb-v0.05-zones-<sha>.ufw` for NRFB (stock V0.04 and V0.05). Never put one kind's file on the other.
+2. The table: write a zone table with Codeplug Studio's "Baofeng UV-5R Mini (MM9PDY modded firmware)" target (section 11) first,
+   with at least 2 zones that hold channels, one of them with "Scan in this zone" set.
+3. The app: ZONES is not in any site yet. Either build the Apps page over the apps branch (`python web/tools/mksite.py --apps <the
+   UV-5R-Mini-Apps checkout on feat/zones-app>`, from the fork branch, then open it) and install ZONES from the Apps page, or on
+   a page built from the fork branch paste `https://github.com/pskillen/UV-5R-Mini-Apps/tree/<commit>/zones` into "apps from a
+   repository" (the commit of the apps branch, not the branch name: a name with a slash does not parse) and install ZONES from
+   there. A page built from upstream's release does not offer it: it has no zone feature table.
 
 - [ ] With a table written by Codeplug Studio and ZONES never opened: UP and DOWN on the main screen, CH-DEL and the channel scan work as before (every channel)
 - [ ] A radio without a table (never written, or Studio wrote none): the same; ZONES says NO ZONES, WRITE ZONES FROM CODEPLUG STUDIO
-- [ ] A build with `ENABLE_ZONES=0` (`make ... ENABLE_ZONES=0`): UP, DOWN and the scan work as before; ZONES says UPDATE THE SYSTEM
+- [ ] A build with `ENABLE_ZONES=0` (`make ... ENABLE_ZONES=0`): UP, DOWN and the scan work as before; ZONES says NO ZONE SUPPORT IN THIS SYSTEM
 - [ ] ZONES opened on a table it has not seen: the list is ALL CHANNELS and each zone with at least one filled channel (index, name, number of filled channels); each side's zone is the first one that holds its channel (A on its channel's zone, a side in VFO mode in ALL CHANNELS); the cursor is on the selected side's zone
-- [ ] A zone picked with MENU on the selected side: the main screen shows "ZONE A: <name>" at the bottom for about 8 seconds, the side is on its current channel if that is a member, else on the zone's first filled channel
+- [ ] A zone picked with MENU on the selected side: the main screen shows "ZONE A: <name>" at the bottom for about 8 seconds and "SAVED" does not replace it, the side is on its current channel if that is a member, else on the zone's first filled channel
 - [ ] After that, UP and DOWN visit only that zone's filled channels, in slot order, and the scan visits that zone's scan set (what Studio's "Scan in this zone" chose); the other side is unchanged
-- [ ] In the list: A/B changes the side the list sets (the title shows A or B, the other side's zone is on the row below the list); 1 to 9 and 0 jump to a zone, two digits for 10 to 24 (a lone 1 or 2 waits about a second); EXIT leaves with nothing changed
-- [ ] A zone picked for the other side: ZONES goes back to the menu, and that side moves into its zone at its next UP or DOWN
+- [ ] In the list: A/B changes the side the list sets (the title shows A or B, the other side's zone is on the row below the list); 1 to 9 and 0 jump to a zone, two digits for 10 to 24 (a lone 1 or 2 waits about 1.5 seconds); EXIT leaves with nothing changed
+- [ ] A zone picked for the other side: ZONES leaves the list (to the menu when opened from the menu, to the main screen when opened with the `=` key), and that side moves into its zone at its next UP or DOWN
 - [ ] The zone is back after switching the radio off and on, and again after a CHIRP or Studio session that did not change the zones
 - [ ] After Studio writes different zones, both sides are in ALL CHANNELS until ZONES is opened once
 - [ ] A table that was cut off while Studio wrote it: ZONES says ZONE TABLE IS BAD, and no side stays in a zone
