@@ -17,6 +17,8 @@ const VariantRf_t gVariantRf = {
 	.agc13 = 0x03BEu,
 };
 
+void VARIANT_Filters(VariantWrite_t write, const uint8_t sel[4]) { (void)write; (void)sel; }
+
 const uint16_t (*const gVariantInitExtra)[2] = 0;
 const uint8_t gVariantInitExtraN = 0;
 

@@ -125,6 +125,18 @@ void BK4819_Init(void)
 		BK4819_WriteRegister(gVariantInitExtra[i][0], gVariantInitExtra[i][1]);
 }
 
+/* The filter sets stock V0.04 writes at power-on from the calibration bytes 0xF21B-0xF21E (NRFB only; the variant
+ * file does it). Stock reads the bytes as they are, with no check of the calibration: blank bytes (0xFF) select set 7,
+ * and so they do here, whether the calibration is blank or missing. Nothing writes these registers again. */
+void BK4819_Filters(void)
+{
+	uint8_t sel[4];
+
+	for (unsigned i = 0; i < 4; i++)
+		sel[i] = CALIB_Present() ? CALIB_Byte((uint16_t)(0x21B + i)) : 0xFFu;
+	VARIANT_Filters(BK4819_WriteRegister, sel);
+}
+
 void BK4819_SetMode(BK4819_Mode_t mode)
 {
 	static const uint16_t REG30[] = { 0x0000, 0xBFF1, 0xC1FE, 0x0302, 0xC3FA };

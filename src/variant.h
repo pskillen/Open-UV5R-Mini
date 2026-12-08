@@ -42,6 +42,12 @@ typedef struct {
 
 extern const VariantRf_t gVariantRf;
 
+/* The per-radio filter sets of NRFB (stock V0.04 at power-on): called once after the calibration is read, with the
+ * four calibration bytes 0xF21B-0xF21E, it writes REG_54, 55, 75, 44, 45 and 74 through `write`. NRF has none. A
+ * function, not data: the registers a byte selects are not one value. */
+typedef void (*VariantWrite_t)(uint8_t reg, uint16_t value);
+void VARIANT_Filters(VariantWrite_t write, const uint8_t sel[4]);
+
 /* Read by tools/uv5r_flasher.py before it sends an image (roadmap 1.9): this app has our update mode, and these are
  * the only flash windows its code can erase or program. Must match WRITABLE in driver/flash.c (the core's):
  * the app slot above the core, and the last 16 KB of this kind's VM area (tests/flasher_guard.py). */

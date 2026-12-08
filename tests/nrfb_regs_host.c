@@ -95,6 +95,7 @@ static void scenario(bool init_only)
 	BK4819_DtmfRxOn();
 	BK4819_TxTonesOn(true);
 	BK4819_TxTonesOn(false);
+	BK4819_Filters();                    /* NRF writes nothing here */
 }
 
 /* Registers at the end of the start-up: { register, NRF, NRFB }. NRF is what the V0.27-derived code writes (0 = not
@@ -114,6 +115,95 @@ static const struct { uint8_t reg; uint16_t nrf, nrfb; } INIT[] = {
 	{ 0x7E, 0, 0x303E },
 };
 
+/* The calibration the radio read: the four filter-set bytes at 0xF21B-0xF21E, present or blank */
+static void calib(const uint8_t sel[4], bool present)
+{
+	uint8_t t[CALIB_LEN];
+
+	memset(t, 0, sizeof t);
+	t[0] = present ? 0x00 : 0xFF;
+	memcpy(t + 0x21B, sel, 4);
+	CALIB_Set(t);
+}
+
+/* Stock V0.04's eight filter sets (A: REG_54/55 and 44/45, B: REG_75 and 74), measured in the emulator */
+static const uint16_t SET_A[8][2] = {
+	{ 0x9009, 0x31A9 }, { 0x8F90, 0x31F3 }, { 0x8F46, 0x31E7 }, { 0x8ED8, 0x3232 },
+	{ 0x8D8F, 0x3359 }, { 0x91C1, 0x3040 }, { 0x920B, 0x3010 }, { 0x935A, 0x2EFF },
+};
+static const uint16_t SET_B[8] = { 0xF50B, 0xE61C, 0xDF22, 0xD42D, 0xCC35, 0xFA02, 0xFCFA, 0xFEF0 };
+
+/* Start-up, the calibration read, the filter call (app.c's order), then everything else this file runs */
+static void filters(const uint8_t sel[4], bool present)
+{
+	memset(regs, 0, sizeof regs);
+	scenario(true);
+	calib(sel, present);
+	BK4819_Filters();
+}
+
+static bool same6(const uint16_t *a, const uint16_t *b)
+{
+	static const uint8_t R[6] = { 0x54, 0x55, 0x75, 0x44, 0x45, 0x74 };
+
+	for (unsigned i = 0; i < 6; i++)
+		if (a[R[i]] != b[R[i]])
+			return false;
+	return true;
+}
+
+static void check_filters(void)
+{
+	static const uint8_t R[6] = { 0x54, 0x55, 0x75, 0x44, 0x45, 0x74 };
+	/* a byte selects with its low 3 bits: 0xF9 is set 1, 0x85 set 5, 0xFF set 7 */
+	static const uint8_t odd[4] = { 0xF9, 0x03, 0x85, 0xFF };
+	static const uint8_t zero[4] = { 0, 0, 0, 0 };
+	uint16_t before[128];
+
+#ifdef KIND_NRFB
+	for (unsigned s = 0; s < 8; s++) {          /* every set, on each of the four bytes */
+		const uint8_t all[4] = { (uint8_t)s, (uint8_t)s, (uint8_t)s, (uint8_t)s };
+
+		filters(all, true);
+		CHECK(regs[0x54] == SET_A[s][0] && regs[0x55] == SET_A[s][1] && regs[0x75] == SET_B[s] &&
+		      regs[0x44] == SET_A[s][0] && regs[0x45] == SET_A[s][1] && regs[0x74] == SET_B[s],
+		      "NRFB selector %u: 54/55 %04X/%04X 75 %04X 44/45 %04X/%04X 74 %04X", s, regs[0x54], regs[0x55],
+		      regs[0x75], regs[0x44], regs[0x45], regs[0x74]);
+	}
+	filters(odd, true);                          /* each group has its own byte, and the high bits are ignored */
+	CHECK(regs[0x54] == SET_A[1][0] && regs[0x55] == SET_A[1][1], "54/55 from 0xF21B & 7 = 1: %04X/%04X", regs[0x54], regs[0x55]);
+	CHECK(regs[0x75] == SET_B[3], "75 from 0xF21C & 7 = 3: %04X", regs[0x75]);
+	CHECK(regs[0x44] == SET_A[5][0] && regs[0x45] == SET_A[5][1], "44/45 from 0xF21D & 7 = 5: %04X/%04X", regs[0x44], regs[0x45]);
+	CHECK(regs[0x74] == SET_B[7], "74 from 0xF21E & 7 = 7: %04X", regs[0x74]);
+	/* the owner's three radios: all four bytes 0 */
+	filters(zero, true);
+	CHECK(regs[0x54] == 0x9009 && regs[0x55] == 0x31A9 && regs[0x75] == 0xF50B && regs[0x44] == 0x9009 &&
+	      regs[0x45] == 0x31A9 && regs[0x74] == 0xF50B, "set 0: 54/44 9009, 55/45 31A9, 75/74 F50B");
+	/* no calibration: stock reads 0xFF & 7 = 7 and so do we, blank or missing */
+	filters(zero, false);
+	for (unsigned i = 0; i < 6; i++)
+		CHECK(regs[R[i]] == (i == 2 || i == 5 ? SET_B[7] : SET_A[7][i % 3]), "no calibration: REG_%02X = %04X, set 7", R[i], regs[R[i]]);
+	/* written once: nothing else this file runs touches them */
+	filters(odd, true);
+	memcpy(before, regs, sizeof before);
+	BK4819_SetFrequency(14500000u);
+	BK4819_SetFilterBandwidth(true);
+	BK4819_SetAF(BK4819_AF_FM);
+	BK4819_SetCtcss(885, 0x28);
+	BK4819_SetDcs(0x763813u, false, 0x28);
+	BK4819_CssOff();
+	BK4819_DtmfRxOn();
+	BK4819_TxTonesOn(true);
+	CHECK(same6(before, regs), "the filter registers changed after the start-up");
+#else
+	/* NRF: no filter sets, the V0.27 constants of the common list stay, 44 45 74 are never written */
+	filters(odd, true);
+	CHECK(regs[0x54] == 0x91C1 && regs[0x55] == 0x3040 && regs[0x75] == 0xD42D && !regs[0x44] && !regs[0x45] && !regs[0x74],
+	      "NRF: 54 %04X 55 %04X 75 %04X 44 %04X 45 %04X 74 %04X", regs[0x54], regs[0x55], regs[0x75], regs[0x44], regs[0x45], regs[0x74]);
+	(void)R; (void)before; (void)zero; (void)same6; (void)SET_A; (void)SET_B;
+#endif
+}
+
 int main(void)
 {
 	scenario(true);
@@ -132,6 +222,7 @@ int main(void)
 	}
 	CHECK(regs[0x40] == 0x94D2, "NRF REG_40 = %04X, wanted 94D2", regs[0x40]);
 #endif
+	check_filters();
 	/* the whole script: NRF writes what it wrote before NRFB was set up like stock */
 	memset(regs, 0, sizeof regs);
 	nwrites = 0;

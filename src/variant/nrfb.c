@@ -33,6 +33,25 @@ const VariantRf_t gVariantRf = {
 	.agc13 = 0x03DEu,
 };
 
+/* The eight filter sets of the V0.04 stock app (the routine at 0x01E46AEE, values read out of it for each selector).
+ * A is for REG_54/55 (receive) and REG_44/45, B for REG_75 and REG_74. A byte selects its set with its low 3 bits. */
+static const uint16_t FILTER_A[8][2] = {
+	{ 0x9009, 0x31A9 }, { 0x8F90, 0x31F3 }, { 0x8F46, 0x31E7 }, { 0x8ED8, 0x3232 },
+	{ 0x8D8F, 0x3359 }, { 0x91C1, 0x3040 }, { 0x920B, 0x3010 }, { 0x935A, 0x2EFF },
+};
+static const uint16_t FILTER_B[8] = { 0xF50B, 0xE61C, 0xDF22, 0xD42D, 0xCC35, 0xFA02, 0xFCFA, 0xFEF0 };
+
+/* Stock's order: the byte at 0xF21B for 54 and 55, 0xF21C for 75, 0xF21D for 44 and 45, 0xF21E for 74. */
+void VARIANT_Filters(VariantWrite_t write, const uint8_t sel[4])
+{
+	write(0x54, FILTER_A[sel[0] & 7][0]);
+	write(0x55, FILTER_A[sel[0] & 7][1]);
+	write(0x75, FILTER_B[sel[1] & 7]);
+	write(0x44, FILTER_A[sel[2] & 7][0]);
+	write(0x45, FILTER_A[sel[2] & 7][1]);
+	write(0x74, FILTER_B[sel[3] & 7]);
+}
+
 const uint16_t (*const gVariantInitExtra)[2] = NRFB_INIT_EXTRA;
 const uint8_t gVariantInitExtraN = (uint8_t)(sizeof NRFB_INIT_EXTRA / sizeof NRFB_INIT_EXTRA[0]);
 
