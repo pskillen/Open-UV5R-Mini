@@ -310,6 +310,35 @@ int main(void)
 		CHECK(o == 0x66 - 0x17 && c == 0x65 - 0x17, "UHF squelch 1: %u %u", o, c);
 		CALIB_Squelch(12000000u, 1, &o, &c);    /* airband: level 9 entry, close = open - 3 */
 		CHECK(o == 0x7E && c == 0x7E - 3, "airband squelch: %u %u", o, c);
+		CALIB_Squelch(18500000u, 1, &o, &c);    /* 180-199 MHz: the first VHF offset (0), not the indexed one (9) */
+		CHECK(o == 0x7E && c == 0x7E - 3, "185 MHz squelch: %u %u", o, c);
+		CALIB_Squelch(19500000u, 5, &o, &c);
+		CHECK(o == 0x7E && c == 0x7E - 3, "195 MHz squelch: %u %u", o, c);
+		{   /* the crystal trim, 0xF216 (RE-NOTES): vectors from the stock routine, in 10 Hz units */
+			static const uint32_t F[3] = { 14500000u, 43500000u, 52000000u };
+			static const struct { uint8_t i; uint32_t out[3]; } V[] = {
+				{ 0,  { 14499942u, 43499826u, 51999792u } }, { 7,  { 14499993u, 43499979u, 51999974u } },
+				{ 8,  { 14500000u, 43500000u, 52000000u } }, { 9,  { 14500007u, 43500021u, 52000026u } },
+				{ 12, { 14500029u, 43500087u, 52000104u } }, { 16, { 14500058u, 43500174u, 52000208u } },
+				{ 17, { 14500000u, 43500000u, 52000000u } }, { 255, { 14500000u, 43500000u, 52000000u } },
+			};
+			uint8_t t[CALIB_LEN];
+			memcpy(t, cal, sizeof t);
+			for (unsigned v = 0; v < sizeof V / sizeof V[0]; v++) {
+				t[0x216] = V[v].i;
+				CALIB_Set(t);
+				for (int k = 0; k < 3; k++)
+					CHECK(CALIB_TrimFreq(F[k]) == V[v].out[k], "trim %u at %u: %u", V[v].i, F[k], CALIB_TrimFreq(F[k]));
+			}
+			t[0x216] = 9;
+			CALIB_Set(t);
+			CHECK(CALIB_TrimFreq(14500000u) - 14500000u == 7 && CALIB_TrimFreq(43500000u) - 43500000u == 21,
+			      "F216 = 9 moves 145 MHz by 70 Hz and 435 MHz by 210 Hz");
+			t[0] = 0xFF;                        /* not calibrated at all: no trim, whatever 0xF216 holds */
+			CALIB_Set(t);
+			CHECK(CALIB_TrimFreq(43500000u) == 43500000u, "no trim without calibration");
+			CALIB_Set(cal);
+		}
 		{   /* a calibration that steps one count a level, as the radio read on 2026-12-05 does (RE-NOTES) */
 			uint8_t ramp[CALIB_LEN];
 			memcpy(ramp, cal, sizeof ramp);
