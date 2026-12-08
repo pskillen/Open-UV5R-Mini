@@ -1,6 +1,6 @@
 /* Open-UV5R-Mini linker script (JieLi AC695N, UV-5R Mini).
  *
- * This is the system: the part of the app slot from 0x01E06000 to 0x01E39000 (src/module/map.h has the whole slot;
+ * This is the system: the part of the app slot from 0x01E06000 to 0x01E52000 (src/module/map.h has the whole slot;
  *   flash window at 0x01E00000). The core (src/core/) comes before it, the app modules after it.
  * RAM code (.ramfunc): code that must not run from the flash (the flash driver). It is copied by start.S to RAM
  *   0x1000 and runs at 0x02001000, the instruction alias of RAM, as the stock app runs its own RAM code
@@ -26,7 +26,7 @@ ENTRY(_start)
 boot_info = 0xD920;
 INCLUDE src/module/sysapi.ld
 MEMORY {
-  flash (rx) : ORIGIN = 0x01E06000, LENGTH = 0x33000
+  flash (rx) : ORIGIN = 0x01E06000, LENGTH = 0x4C000
   ramx (rx)  : ORIGIN = 0x02001000, LENGTH = 0x2000
   ram (rwx)  : ORIGIN = 0x00014000, LENGTH = 0xE000
   ram2 (rw)  : ORIGIN = 0x00022000, LENGTH = 0x88F0
@@ -36,7 +36,7 @@ MEMORY {
 SECTIONS {
   /* the system's header (src/module/map.h SysHead_t) and, at +0x80, the modules' way in (src/module/api.S) */
   .head : {
-    LONG(0x3153554F) LONG(3) KEEP(*(.syshead.kind)) LONG(_start) LONG(__image_end) LONG(__api) KEEP(*(.syshead.build))
+    LONG(0x3153554F) LONG(4) KEEP(*(.syshead.kind)) LONG(_start) LONG(__image_end) LONG(__api) KEEP(*(.syshead.build))
     . = ADDR(.head) + 0x80; KEEP(*(.api)) } > flash
   .entry : { KEEP(*(.entry)) } > flash
   .text : { *(.text*) *(.rodata*) *(.*.text*) *(.[!fv]*_code*) *(.f[!m]*_code*) *(.vendor_manager_code*) *(.*.rodata*) *(.*_const*) *(.LOG_TAG_CONST*)

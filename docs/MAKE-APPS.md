@@ -3,6 +3,9 @@
 You need Chrome or Edge. You don't need to install anything, and you don't need a radio until the app is ready to go into one.
 Installing works on a radio for the site's apps; nobody has tried one of their own yet.
 
+[app_api.h](app_api.h) lists everything an app can use in one file. It is generated from the headers
+(`python tools/mkappapi.py`). This guide and that list are also pages of the website's wiki, made at every build.
+
 ## Your first app, step by step
 
 1. Open the site's [Make an app](https://megathelegend.github.io/Open-UV5R-Mini/remote.html#make) page. HELLO is in the editor.
@@ -223,6 +226,8 @@ const PerfFeature_t    *perf = (const PerfFeature_t *)SYS_Feature(SYS_FEATURE_PE
 const RfFeature_t      *rf   = (const RfFeature_t *)SYS_Feature(SYS_FEATURE_RF,     RF_FEATURE_REV);
 const StorageFeature_t *st   = (const StorageFeature_t *)SYS_Feature(SYS_FEATURE_STORE,  APPDATA_FEATURE_REV);
 const LightFeature_t   *light = (const LightFeature_t *)SYS_Feature(SYS_FEATURE_LIGHT, LIGHT_FEATURE_REV);
+const LaunchFeature_t  *launch = (const LaunchFeature_t *)SYS_Feature(SYS_FEATURE_LAUNCH, LAUNCH_FEATURE_REV);
+const MemoryFeature_t  *mem   = (const MemoryFeature_t *)SYS_Feature(SYS_FEATURE_MEMORY, MEMORY_FEATURE_REV);
 ```
 
 The full behaviour of a table is under [Features an app can do without](#features-an-app-can-do-without).
@@ -315,6 +320,9 @@ can check for it and do without at run time — but what that takes to *install*
 | 5 | `RfFeature_t` (`app/rf.h`) | guarded RF for an **APP_RF** app: request, prepare, key, release, session, overlay, sidetone, cancel, and `why()` for the last refusal |
 | 6 | `StorageFeature_t` (`app/appdata.h`) | an app's own 256 bytes in the external flash: load and save |
 | 7 | `LightFeature_t` (`app/light.h`) | the flashlight, the LCD backlight and the red/green LEDs, driven directly |
+| 8 | `LaunchFeature_t` (`app/launch.h`) | open another app and hand it a message |
+| 9 | `MemoryFeature_t` (`app/memory.h`) | save and remove memory channels |
+| 10 | `ZoneFeature_t` (`app/zones.h`) | the zones table sector, the channels, each side's zone: read, load, side, channel, get, set (a system built with `ENABLE_ZONES=0` answers NULL) |
 
 Every table starts with its own `size` and `rev` (both `uint16_t`), and members are only ever added at the end: an app
 compares `f->size` with the end of the members it uses (the `offsetof` of the last one plus its size, as
@@ -344,7 +352,7 @@ builder writes the capability marker into the app's header; an RF app cannot als
 outside this page must write `"RF\0"` at offset 44 of its header itself). Every entry is
 refused unless the core's `MODULES_RfAllowed` sees that marker, and every grant also passes the radio's own checks.
 `request(freq, power, mode, max_ms)` returns a handle (0 refused; `why()` says why) and **only** accepts the channel's
-calibrated power (`0`), the radio's current mode (`0`) and at most `APPTX_CEILING_MS`; a frequency the TX lock,
+power (`0`, or `RF_POWER_LOW` / `RF_POWER_HIGH` from table revision 3), the radio's current mode (`0`) and at most `APPTX_CEILING_MS`; a frequency the TX lock,
 calibration or path refuses; and it refuses a core that has the radio (programming, an update, the picture), a radio
 already keyed, a second request and an app that holds PC6, the wire or the fast clock. `prepare(h)` retunes with the
 PA off, `key(h, on)` keys and unkeys (a new mark inside the 4 + 1 + 5 ms gap after an unkey is refused with
@@ -364,6 +372,16 @@ remote's command as `CABLE ACTIVE`) for either mode. A mark may take a
 `sidetone` (the MCU's DAC; the BK4819's generator would go out on the carrier), and `cancel()` ends it at the falling
 edge. MORSE's CW RADIO screen (`5` in the app, in UV-5R-Mini-Apps) is the worked example: it claims PTT-A and PTT-B as
 paddles, keys the channel, and every run passes the same transmit gates as a voice PTT.
+
+None of this is for MORSE alone. Any app gets:
+
+- **Claiming both PTTs** (`claim(INPUT_PTT)`): their raw levels, without the voice filter. The app debounces them.
+- **`APP_RF`**: the receiver is the app's, so a signal on its side does not take over. Dual watch resumes after 5 s
+  with no signal, no CW session and `busy()` not set.
+
+An open APP_RF app that
+claims both PTT inputs pauses wired serial receive until it releases the claim. Bluetooth programming and update
+checks still apply.
 `RADIO_StartTx`/`RADIO_EndTx` and `FMTX_*` remain v1 raw calls: APP_RF does not gate them, because installed apps
 (and FM RADIO) call them without it. The phase-0 APPTX nets end an app's raw TX on leave and at the ceiling; this
 build's `APP_FMTX_ENABLE=0` means raw `FMTX_*` is not tracked by APPTX here. See DECISIONS 9.6 for the owner's
@@ -422,6 +440,54 @@ back while an app holds one; set them again when it matters (FKEY does it every 
 both LEDs are off and the backlight goes back to the state the core's timer has (on if it was on), so an app cannot
 leave it lit past that timer. `web/examples/fkey.c` is the example: it claims the F key, keeps both LEDs on while the
 key is held, and puts them out when it is let go.
+
+### Opening another app
+
+`SYS_FEATURE_LAUNCH` (`LaunchFeature_t`, `app/launch.h`). `web/examples/launch.c` shows both sides.
+
+- `open(name, msg, len)` asks for the app whose card says `name`, with up to 24 bytes for it. It is false if that
+  app is not installed.
+- `read(buf, max, from)`, in `enter()`, gives the length of the message, or -1 if no app opened this one. `from` gets
+  the sender's name (17 bytes).
+
+`open` only notes what to open. The app then returns `APPS_EXIT`, its `leave()` runs, and the system opens the other
+app. EXIT in that app goes back to the radio, not to the sender. A message is read once.
+
+### Memory channels
+
+`SYS_FEATURE_MEMORY` (`MemoryFeature_t`, `app/memory.h`). `web/examples/memory.c` shows it. Read channels with
+`CHANNEL_Load` and `CHANNEL_Next`.
+
+- `save(n, ch)` writes slot `n` (0 to 998). `ch->scan` puts the channel in the channel scan.
+- `remove(n)` empties it.
+
+Both are false for a frequency that cannot be saved, on a system built without saving, and while the radio transmits
+or is being programmed. Each call erases a flash sector: save when the user asks, not in a loop.
+
+### Zones
+
+`SYS_FEATURE_ZONE` (`ZoneFeature_t`, `app/zones.h`, revision 1, size 28, six members in this order). The system keeps
+each side's zone and makes UP, DOWN, the next channel of `APP_Step` and the channel scan stay inside it; the app checks
+the table and picks. The table format is in [ZONES-FORMAT.md](ZONES-FORMAT.md). A zone number is 0 for ALL CHANNELS and
+1 to 24 for the table's zone 0 to 23. Without a table, or while the app has not accepted the one on the flash, every side is
+in ALL CHANNELS.
+
+- `read(off, buf, len)` reads the zones sector (`0xC000`, 4096 bytes). False, and nothing read, if `off + len > 4096`.
+- `load(n, ch)` is `CHANNEL_Load`: slot `n` as the main screen has it, false when it is empty.
+- `side()` is `APP_Side`, `'A'` or `'B'`. `channel(side)` (0 for A, 1 for B) is the memory channel that side is on, 0-based,
+  or -1 in VFO mode.
+- `get(side, &stamp)` is the side's zone now. `stamp` (must not be NULL) is the stamp of the saved record: the table's CRC
+  field in the low 16 bits and the scan block's CRC field in the high 16, as they were when the zone was saved, or 0 if
+  there is no record. A saved zone applies only while that stamp is the table's now, so after Studio writes other zones
+  both sides are in ALL CHANNELS until the app has checked the table and called `set`.
+- `set(side, zone, scan, stamp)` puts a side in a zone (0 to 24) and saves both sides. `scan` is `ZONE_SCAN_NONE` (0xFFFF,
+  the table has no scan sets: SCAN ADD decides), `ZONE_SCAN_ALL` (0xFFFE, kind 0: every member scans) or the bit offset of
+  the zone's first bit in the scan block's data (kind 1, the sum of the member counts of the earlier kind 1 zones). `stamp`
+  is the one the app computed from the table it checked: call `set` only for a table that passed the checks. False for a
+  side over 1, a zone over 24 or a `scan` of 4432 up to 0xFFFD (nothing changes), or when the save failed (the zone
+  holds until power-off). It does not move the channel: the app returns `APPS_CHANNEL` for that. Each call erases a flash sector: set when the user picks.
+
+A zone with no live member drops to ALL CHANNELS on the next step or scan, until the next `set` or a restart.
 
 ### What happens when an app goes
 

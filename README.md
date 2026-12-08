@@ -39,8 +39,8 @@ which one you have:
 its firmware and does not start ([MM9PDY's recovery notes](https://github.com/pskillen/mm9pdy-firmware/blob/main/docs/baofeng-uv5rmini/recovery.md)).
 Our firmware is the same on both and shows V0.04 on both.
 
-NRFB's settings area sits 4 KB further on, so **never flash a file made for one kind onto the other**. The web
-flasher (both kinds) and `tools/setup.py` accept only the stock file whose SHA-256 they know.
+NRFB's `VM` area (JieLi SDK state) sits 4 KB further on, so **never flash a file made for one kind onto the other**.
+The web flasher (both kinds) and `tools/setup.py` accept only the stock file whose SHA-256 they know.
 
 The stock files are unofficial copies shared by a third party, the same ones
 [Codeplug Studio](https://codeplug.mm9pdy.net) links to. This repo only links to them.

@@ -95,7 +95,7 @@ def plain(flash, at, n):
     return out[fl % 32:fl % 32 + n]
 
 
-RUN, RUN_LEN = 0x01E42000, 0x4000
+RUN, RUN_LEN = 0x01E56000, 0x4000
 
 
 def shelf_app(api, name='TOY', aid=30, size=700, ver=0x100, flags=12, ptt=0, at=RUN, fill=0x5A):
@@ -103,7 +103,7 @@ def shelf_app(api, name='TOY', aid=30, size=700, ver=0x100, flags=12, ptt=0, at=
     import struct
     de = at + 64
     h = struct.pack('<4sHHIIIIIIBBBBIHH5I', b'MOD1', api >> 16, api & 0xFFFF, de, size, at + size, 0x2A900, 0x2A900, 0x2A980,
-                    aid, flags, 8, 0, P.LAYOUT if hasattr(P, 'LAYOUT') else 3, ver, 0, 0, 0, 0, 0, 0)
+                    aid, flags, 8, 0, 4, ver, 0, 0, 0, 0, 0, 0)
     d = struct.pack('<IIIIIBBBBII', at + 96, at + 1, at + 1, at + 1, at + 1, 0, ptt, 0, 0, at + 96, 0)
     return (h + d + name.encode() + b'\0').ljust(size, bytes([fill]))
 
@@ -158,7 +158,7 @@ def shelf_test(new_radio, mods):
     # refused
     no(lambda: put(shelf_app(api, aid=18)), 'not for', 'shelf: an id of the system')
     no(lambda: put(shelf_app(api + 1)), 'not for', 'shelf: needs a newer system')
-    no(lambda: put(shelf_app(api, at=0x01E39000)), 'not for', 'shelf: linked for another place')
+    no(lambda: put(shelf_app(api, at=0x01E52000)), 'not for', 'shelf: linked for another place')
     no(lambda: put(shelf_app(api, flags=4)), 'not for', 'shelf: not made for the slot')
     no(lambda: put(shelf_app(api, 'A NAME TOO LONG')), 'name', 'shelf: a long name')
     no(lambda: U.cmd(r, 'mod %X %X 1' % (RUN, 800)), 'no room', 'shelf: no module of the main flash goes into the slot')
@@ -272,7 +272,7 @@ def auto_test(new_radio, mods, old_sum):
     check(state() == '@up go', 'PC INSTALL: the cable, an app: yes')
     m = mods[0]
     for line, what in (('mod %X %X %X' % (m['at'], m['size'], m['crc']), 'an app of the chip'), ('rm %X' % m['at'], 'deleting one'),
-                       ('sys 100 1 %X 2 1 1 2' % old_sum, 'the system'), ('xrm 1E', 'deleting one of the external flash'), ('try', 'the write test')):
+                       ('sys 100 1 %X 2 1 1 3' % old_sum, 'the system'), ('xrm 1E', 'deleting one of the external flash'), ('try', 'the write test')):
         no(line, what)
     r.raw('BT 1')
     no(xmod, 'Bluetooth after the yes of the cable')
@@ -280,7 +280,7 @@ def auto_test(new_radio, mods, old_sum):
     r.raw('AUTO 0')
     no(xmod, 'switched off since')
     r.raw('AUTO 2')                                # changed under a yes for apps: the system was not in the question
-    no('sys 100 1 %X 2 1 1 2' % old_sum, 'the system without it in the question')
+    no('sys 100 1 %X 2 1 1 3' % old_sum, 'the system without it in the question')
     r.raw('AUTO 1')
     put()
     r.raw('OPEN 30')
@@ -301,7 +301,7 @@ def auto_test(new_radio, mods, old_sum):
     U.cmd(r, 'bye')
     r.raw('BT 1')
     check(ask('ask 1 1 TEST') == '@up ask', 'APPS + SYSTEM: Bluetooth is asked for')
-    no('sys 100 1 %X 2 1 1 2' % old_sum, 'APPS + SYSTEM, Bluetooth')
+    no('sys 100 1 %X 2 1 1 3' % old_sum, 'APPS + SYSTEM, Bluetooth')
     U.cmd(r, 'bye')
     r.raw('BT 0')
     check(ask('ask 1 1 TEST') == '@up go', 'APPS + SYSTEM: the cable, the system: yes')
@@ -314,7 +314,7 @@ def auto_test(new_radio, mods, old_sum):
         except U.Refused as e:
             check(why in str(e), 'APPS + SYSTEM: a wrong system refused: %s' % e)
     r.raw('AUTO 1')
-    no('sys 100 1 %X 2 1 1 2' % old_sum, 'APPS + SYSTEM set back to APPS')
+    no('sys 100 1 %X 2 1 1 3' % old_sum, 'APPS + SYSTEM set back to APPS')
     r.raw('BATT 10')
     r.raw('AUTO 2')
     try:
@@ -359,7 +359,7 @@ def main():
     # without a press on the radio nothing goes
     m = mods[0]
     for line in ('mod %X %X %X' % (m['at'], m['size'], m['crc']), 'rm %X' % m['at'],
-                 'sys 100 1 %X 2 1 1 2' % h['sum']):
+                 'sys 100 1 %X 2 1 1 3' % h['sum']):
         try:
             U.cmd(r, line)
             check(False, 'refused before MENU: ' + line.split()[0])
@@ -474,11 +474,11 @@ def main():
     r = new_radio()
     r.answer = 'MENU'
     U.ask(r, True, [snake], 'X', out=quiet)
-    bad = [('outside the modules', 'mod 1E06000 400 0'), ('in the core', 'mod 1E00100 400 0'), ('in the stage', 'mod 1E54000 400 0'),
-           ('not on a unit', 'mod 1E39100 400 0'), ('a big one not on a sector', 'mod 1E39800 1000 0'), ('too big', 'mod 1E39000 4001 0'),
+    bad = [('outside the modules', 'mod 1E06000 400 0'), ('in the core', 'mod 1E00100 400 0'), ('in the stage', 'mod 1E6B000 400 0'),
+           ('not on a unit', 'mod 1E52100 400 0'), ('a big one not on a sector', 'mod 1E52800 1000 0'), ('too big', 'mod 1E52000 4001 0'),
            ('over another app', 'mod %X 2800 0' % (mods[0]['at'])), ('remove outside', 'rm 1E06000'),
-           ('for the other kind', 'sys 100 1 %X 2 1 2 3' % h['sum']), ('another layout', 'sys 100 1 %X 2 1 1 2' % h['sum']),
-           ('for another system', 'sys 100 1 1234 2 1 1 3'), ('a patch too big', 'sys 24000 1 %X 2 1 1 3' % h['sum']),
+           ('for the other kind', 'sys 100 1 %X 2 1 2 4' % h['sum']), ('another layout', 'sys 100 1 %X 2 1 1 3' % h['sum']),
+           ('for another system', 'sys 100 1 1234 2 1 1 4'), ('a patch too big', 'sys 37000 1 %X 2 1 1 4' % h['sum']),
            ('end of nothing', 'end')]
     for what, line in bad:
         try:
@@ -502,6 +502,18 @@ def main():
         check('battery' in str(e), 'refused: battery low')
     f = r.quit()
     check(f == before, 'nothing was written by any of it')
+    # its own radio: this one gets as far as the journal, which is erased before the patch's area is looked at
+    r = new_radio()
+    r.answer = 'MENU'
+    U.ask(r, True, [], 'TEST', out=quiet)
+    r.raw('EXTXOR D0000')            # something of another maker's in the middle of the patch's area
+    try:
+        U.cmd(r, 'sys 100 1 %X 2 1 1 4' % h['sum'])
+        check(False, 'refused: the area for the patch is in use')
+    except U.Refused as x:
+        check('memory' in str(x), 'refused: the area for the patch is in use (%s)' % x)
+    r.raw('EXTXOR D0000')
+    r.quit()
 
     # the system: a patch and the whole thing, checked by the copier's own check, the journal written at the end only
     nsys = bytearray(old)
@@ -522,7 +534,7 @@ def main():
             r.quit()
             continue
         f = r.quit()
-        j = 0x01E52000 - 0x01E00000 + 0x4000
+        j = 0x01E69000 - 0x01E00000 + 0x4000
         check(f[j:j + 4] == b'OUJ1', 'system, %s (%s): journal ready' % (what, got[1]))
         check(f[:j] == before[:j], '  the running system and the core untouched')
     r = new_radio()
@@ -535,7 +547,7 @@ def main():
     except U.Refused as e:
         check('wrong result' in str(e), 'refused: a patch with another result')
     f = r.quit()
-    j = 0x01E52000 - 0x01E00000 + 0x4000
+    j = 0x01E69000 - 0x01E00000 + 0x4000
     check(f[j:j + 0x1000] == b'\xFF' * 0x1000, '  no journal')
 
     node = shutil.which('node')

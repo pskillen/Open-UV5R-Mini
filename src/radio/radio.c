@@ -135,11 +135,23 @@ static uint16_t s_cw_sig_ms;             /* left of the time the chip's squelch 
 static void beep_end(void);
 static bool     s_probe;       /* the spectrum has the receiver (RADIO_ProbeBegin) */
 
+static void rx_squelch_reset(void)
+{
+	gVfo.rx_tone = TONE_Normalise(gVfo.rx_tone);
+	css_set(gVfo.rx_tone);
+	s_tone_count = s_tone_miss = 0;
+	s_tone_heard = gVfo.rx_tone == 0;
+	s_open_count = s_close_count = 0;
+	s_cut = false;
+}
+
 static void audio(bool open)
 {
 	if (s_mute_ms || s_parked)
 		open = false;
-	BK4819_SetAF(open && !s_cut ? (gVfo.mod == MOD_USB ? BK4819_AF_BB2 : RADIO_IsAm() ? BK4819_AF_AM : BK4819_AF_FM) : BK4819_AF_MUTE);
+	BK4819_SetAF(open && !s_cut ?
+		(s_overlay || gVfo.mod == MOD_USB ? BK4819_AF_BB2 : RADIO_IsAm() ? BK4819_AF_AM : BK4819_AF_FM) :
+		BK4819_AF_MUTE);
 	IO_Amp(AUDIO_RX, open);
 	IO_LedRx(open);
 }
@@ -180,7 +192,7 @@ static void demod(uint8_t m)
 	BK4819_WriteRegister(0x73, (uint16_t)((BK4819_ReadRegister(0x73) & ~0x10u) | (m ? 0x10u : 0)));
 	if (m == D_FIX || s_demod == D_FIX) {
 		BK4819_WriteRegister(0x7E, (uint16_t)((BK4819_ReadRegister(0x7E) & 0x0FFFu) | (m == D_FIX ? 0xB000u : 0x3000u)));
-		BK4819_WriteRegister(0x13, 0x03BE);
+		BK4819_WriteRegister(0x13, m == D_FIX ? 0x03BE : gVariantRf.agc13);   /* the table's usual gain; the init's */
 		s_gain = 2;
 		s_gain_hold = 0;
 	}
@@ -215,6 +227,15 @@ static void am_fix(void)                 /* s_rssi just read; goes on as if the 
 
 #define RADIO_OVERLAY_OFFSET 70u   /* 700 Hz in 10 Hz units: the beat the receive overlay tunes beside gVfo */
 
+static uint32_t rx_freq(void)
+{
+	if (!s_overlay)
+		return gVfo.freq;
+	/* Zero IF hears either side of the dial. Stay inside the receive ranges. */
+	uint32_t above = gVfo.freq + RADIO_OVERLAY_OFFSET;
+	return FREQ_OK(above) ? above : gVfo.freq - RADIO_OVERLAY_OFFSET;
+}
+
 void RADIO_Apply(void)
 {
 	if (gVfo.freq < FREQ_MIN)
@@ -235,27 +256,20 @@ void RADIO_Apply(void)
 		BK4819_Beep(0);
 		IO_Amp(AUDIO_BEEP, false);
 	}
-	/* The overlay tunes 700 Hz beside gVfo so the beat is heard; gVfo itself is never changed. */
-	BK4819_SetFrequency(s_overlay && gVfo.freq < FREQ_MAX - RADIO_OVERLAY_OFFSET ?
-	                    gVfo.freq + RADIO_OVERLAY_OFFSET : gVfo.freq);
-	BK4819_SetFilterBandwidth(gVfo.narrow || RADIO_IsAm() || s_overlay);
+	BK4819_SetFrequency(rx_freq());
+	BK4819_SetFilterBandwidth(s_overlay || gVfo.narrow || RADIO_IsAm());
 	demod(demod_of());
 	if (s_demod == D_USB)
 		BK4819_WriteRegister(0x43, 0x3658);   /* 3 kHz, 6.25 kHz mode, audio to 2.5 kHz */
 	BK4819_SetVolume(gVfo.volume);
 	front_end(band_of(gVfo.freq), false);
 	BK4819_SetPa(0, 0);
-	gVfo.rx_tone = TONE_Normalise(gVfo.rx_tone);
 	gVfo.tx_tone = TONE_Normalise(gVfo.tx_tone);
-	css_set(gVfo.rx_tone);
-	s_tone_count = s_tone_miss = 0;
-	s_tone_heard = gVfo.rx_tone == 0;
+	rx_squelch_reset();
 	BK4819_RxOn();
 	BK4819_DtmfRxOn();
 	squelch_levels();
 	s_state = RADIO_RX;
-	s_open_count = s_close_count = 0;
-	s_cut = false;
 	audio(gVfo.squelch == 0 || s_monitor);
 	if (gVfo.squelch == 0 || s_monitor)
 		s_state = RADIO_RX_OPEN;
@@ -667,6 +681,7 @@ static void squelch_levels(void)
 		c = (uint8_t)(o - 6u);
 	}
 	BK4819_WriteRegister(BK4819_REG_78, (uint16_t)(o << 8 | c));
+	BK4819_RxBand(gVfo.freq);            /* REG_4F by band (stock V0.04 writes it with REG_78; NRF none) */
 }
 
 /* A signal is there, tone or not: the chip's own squelch result (REG_0C bit 1, no tone in it). Dual watch uses it
@@ -752,7 +767,7 @@ void RADIO_Tick(void)
 		else
 			beep_end();
 	}
-	if (s_cw_tx.active)                  /* the CW path owns the state, the audio and the squelch */
+	if (s_cw_tx.active && (s_state == RADIO_TX || s_overlay))   /* an ordinary receive gap still runs squelch */
 		return;
 	if (s_settle && --s_settle)
 		return;
@@ -910,14 +925,13 @@ bool RADIO_StartTx(void)
 }
 
 /* ------------------------------------------------------------------------------------------- CW keying
- * Ported from the owner's 1.0.15-p3 CW paddle build (build 20ed434, source.patch): the same register sequence and the
- * same requested 4 ms bias ramp, 1 ms dead time and 5 ms receive settle. What the port changed: the frequency and the
+ * Ported from the owner's 1.0.15-p3 CW paddle build (build 20ed434, source.patch): a 4 ms bias ramp, 1 ms dead time and
+ * 5 ms receive settle. Use the normal TX synthesizer state while keying. The frequency and
  * power are the guarded RF request's (the channel's calibrated power, docs/APP-API-DECISIONS.md 10.10) rather than the
  * p3 screen's 144-146 MHz LOW; receive is RADIO_Overlay (USB, 700 Hz, squelch open) rather than a private CW flag; and
  * the checks p3 made in app.c (programming, update, cable bytes, key lock, battery) are APP_TxRefusal, which app/rf.c
  * asks before every request and key. Everything here runs on the main thread, never in an interrupt. */
-#define CW_PREP_REG30 ((uint16_t)(0xC1FEu & ~(BK4819_REG30_PA_GAIN | BK4819_REG30_MIC_ADC)))
-#define CW_IDLE_REG30 ((uint16_t)(CW_PREP_REG30 & ~BK4819_REG30_VCO_CAL))
+#define CW_PA_OFF_REG30 ((uint16_t)(BK4819_REG30_TX_ON & ~BK4819_REG30_PA_GAIN))
 #define CW_RAMP_STEPS 16u
 #define CW_RAMP_MS    4u
 
@@ -963,7 +977,7 @@ static bool cw_wait(uint32_t start, uint32_t after, uint32_t late)
  * falling envelope. Shutdown never waits for a ramp. */
 static void cw_force_off(void)
 {
-	BK4819_WriteRegister(BK4819_REG_30, CW_IDLE_REG30);
+	BK4819_WriteRegister(BK4819_REG_30, CW_PA_OFF_REG30);
 	BK4819_SetPa(0, 0);
 	IO_LedTx(false);
 	s_cw_tx.keyed = false;
@@ -991,18 +1005,21 @@ static bool cw_receive_gap(void)
 		goto fail;
 	BK4819_WriteRegister(BK4819_REG_40, s_cw_tx.r40);
 	BK4819_WriteRegister(BK4819_REG_50, s_cw_tx.r50);
-	BK4819_SetFrequency(s_overlay && gVfo.freq < FREQ_MAX - RADIO_OVERLAY_OFFSET ?
-	                    gVfo.freq + RADIO_OVERLAY_OFFSET : gVfo.freq);
-	BK4819_SetFilterBandwidth(true);
+	BK4819_SetFrequency(rx_freq());
+	BK4819_SetFilterBandwidth(s_overlay || gVfo.narrow || RADIO_IsAm());
 	demod(demod_of());
 	if (s_demod == D_USB)
 		BK4819_WriteRegister(0x43, 0x3658);
+	if (!s_overlay)
+		rx_squelch_reset();
 	BK4819_RxOn();
+	if (!s_overlay)
+		BK4819_DtmfRxOn();
 	front_end(band_of(gVfo.freq), false);
 	if (!cw_wait(SYSTEM_Raw(), cw_ticks(tps, 5u), cw_ticks(tps, 1u)))
 		goto fail;
-	s_state = RADIO_RX_OPEN;
-	audio(true);
+	s_state = s_overlay || s_monitor || gVfo.squelch == 0 ? RADIO_RX_OPEN : RADIO_RX;
+	audio(s_state == RADIO_RX_OPEN);
 	return true;
 fail:
 	RADIO_EndTx();
@@ -1050,15 +1067,13 @@ bool RADIO_CwPrepare(void)
 	BK4819_WriteRegister(BK4819_REG_70, 0);
 	BK4819_CssOff();
 	BK4819_WriteRegister(BK4819_REG_58, (uint16_t)(s_cw_tx.r58 & ~1u));
-	BK4819_WriteRegister(BK4819_REG_50, (uint16_t)(s_cw_tx.r50 | 0x8000u));
+	BK4819_TxMute(true);
 	BK4819_WriteRegister(BK4819_REG_40, (uint16_t)(s_cw_tx.r40 & ~BK4819_REG40_TX_DEVIATION));
-	BK4819_WriteRegister(BK4819_REG_37, gVariant.reg37);
 	BK4819_SetFrequency(tx_freq());
 	BK4819_SetFilterBandwidth(gVfo.narrow);
-	BK4819_WriteRegister(BK4819_REG_30, CW_PREP_REG30);
+	BK4819_TxPrepare();
 	if (!cw_wait(SYSTEM_Raw(), cw_ticks(tps, 5u), cw_ticks(tps, 1u)))
 		goto fail;
-	BK4819_WriteRegister(BK4819_REG_30, CW_IDLE_REG30);
 	front_end(band_of(tx_freq()), true);
 	s_state = RADIO_TX;
 	return true;
@@ -1091,8 +1106,7 @@ bool RADIO_CwKeyTx(bool on)
 	if (on) {
 		/* Select the calibrated gain while bias and PACTL are zero, before opening the PA gate. */
 		BK4819_WriteRegister(BK4819_REG_36, (uint16_t)(s_cw_tx.gain & ~0x80u));
-		BK4819_WriteRegister(BK4819_REG_30, (uint16_t)(CW_IDLE_REG30 | BK4819_REG30_PA_GAIN));
-		IO_LedTx(true);
+		BK4819_WriteRegister(BK4819_REG_30, BK4819_REG30_TX_ON);
 	}
 	start = SYSTEM_Raw();
 	for (unsigned i = 1; i <= CW_RAMP_STEPS; i++) {
@@ -1110,6 +1124,7 @@ bool RADIO_CwKeyTx(bool on)
 	}
 	if (on) {
 		s_cw_tx.keyed = true;
+		IO_LedTx(true);
 		return true;
 	}
 	cw_force_off();

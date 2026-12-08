@@ -119,7 +119,15 @@ static int fl_read(uint32_t a, uint8_t *b, uint32_t n) { return FLASH_Read(a, b,
 static int fl_erase(uint32_t a) { (void)a; return 1; }       /* checking a patch writes nothing */
 static int fl_program(uint32_t a, const uint8_t *b, uint32_t n) { (void)a; (void)b; (void)n; return 1; }
 static void progress(uint32_t d, uint32_t of) { (void)d; (void)of; SYSTEM_WatchdogClear(); }
-static const PATCH_Port PORT = { fl_read, fl_erase, fl_program, progress };
+static int fl_stage(uint32_t off, uint8_t *b, uint32_t n)
+{
+	if (off > MAP_STAGE_LEN || n > MAP_STAGE_LEN - off)
+		return 1;
+	EXTFLASH_Read(MAP_XSTAGE + off, b, n);
+	return 0;
+}
+
+static const PATCH_Port PORT = { fl_read, fl_erase, fl_program, progress, fl_stage };
 
 /* Erased, and seen to be. A sector that stays as it was may be protected: that is taken off for the next try. */
 static bool erase(uint32_t fl, uint32_t len)
@@ -357,7 +365,7 @@ static void settle(void)
 }
 
 /* Where a write can be tried without harm: the copier's spare sector, and one between the small and the big apps. */
-static const uint32_t TRY[2] = { MAP_SPARE, 0x01E44000u };
+static const uint32_t TRY[2] = { MAP_SPARE, MAP_RUN + 0x2000u };
 
 static void try_line(uint32_t a)         /* what the flash has there, as stored */
 {
@@ -564,6 +572,41 @@ const char *UPD_Delete(const AppDef_t *app)
 	return mod_room(at, 1) && take_out(at) ? 0 : s_fl;
 }
 
+/* Room for a patch of len bytes in the external flash. The area is ours when its first sector says so; one that is
+ * blank from end to end is taken; anything else is left alone (another stock version may keep something there). */
+static bool stage_erase(uint32_t len)
+{
+#if !SETTINGS_ENABLE_SAVE
+	(void)len;                           /* this build writes nothing to the external flash */
+	return false;
+#else
+	static const uint8_t MARK[16] = "UV5R-MINI PATCH1";
+	uint8_t b[16];
+	bool mine = true, blank = true;
+
+	EXTFLASH_Read(MAP_XSTAGE_MARK, b, sizeof b);
+	for (unsigned i = 0; i < sizeof b; i++) {
+		mine = mine && b[i] == MARK[i];
+		blank = blank && b[i] == 0xFF;
+	}
+	for (uint32_t a = MAP_XSTAGE; !mine && blank && a < MAP_STAGE_END; a += 256u) {
+		uint8_t page[256];
+		EXTFLASH_Read(a, page, sizeof page);
+		for (unsigned i = 0; i < sizeof page; i++)
+			blank = blank && page[i] == 0xFF;
+		SYSTEM_WatchdogClear();
+	}
+	if (!mine && (!blank || EXTFLASH_Erase4K(MAP_XSTAGE_MARK) || EXTFLASH_Program(MAP_XSTAGE_MARK, MARK, sizeof MARK)))
+		return false;
+	for (uint32_t o = 0; o < len; o += MAP_SECTOR) {
+		SYSTEM_WatchdogClear();
+		if (EXTFLASH_Erase4K(MAP_XSTAGE + o))
+			return false;
+	}
+	return true;
+#endif
+}
+
 static const char *sys_ready(void)
 {
 	static const char *const WHY[] = { 0, "header", "crc", "not for this system", "does not unpack", "wrong result" };
@@ -587,6 +630,16 @@ static int b64(char c)
 	return c == '+' ? 62 : c == '/' ? 63 : -1;
 }
 
+static int stage_page(uint32_t at, const uint8_t *p)
+{
+#if SETTINGS_ENABLE_SAVE
+	return EXTFLASH_Program(MAP_XSTAGE + at, p, 256u);
+#else
+	(void)at; (void)p;
+	return -1;
+#endif
+}
+
 static bool take(uint8_t v)
 {
 	if (s_off >= s_len)
@@ -602,7 +655,7 @@ static bool take(uint8_t v)
 				return SHELF_Page(at, s_page, s_off - at) == 0;
 			for (uint32_t i = s_off - at; i < 256u; i++)
 				s_page[i] = 0xFF;
-			if (!page(MAP_FL(MAP_STAGE) + at, s_page))
+			if (stage_page(at, s_page))
 				return false;
 		}
 	}
@@ -797,11 +850,13 @@ bool UPD_Command(const char *s)
 		if (v[2] != sys_sum())
 			return fail("not for this system");
 		s_patch = false;
-		MODULES_Evict();                     /* the stage is the big run slot too: nothing of it may run now */
+		MODULES_Evict();                     /* nothing runs while the system is checked */
 		s_head = (PatchHead_t){ .magic = PATCH_MAGIC, .layout = MAP_LAYOUT, .kind = gVariantKind, .steps = v[4],
 		                        .patch_len = v[0], .patch_crc = v[1], .old_sum = v[2], .new_sum = v[3] };
-		if (!erase(MAP_FL(MAP_JOURNAL), MAP_SECTOR) || !erase(MAP_FL(MAP_STAGE), (v[0] + MAP_SECTOR - 1u) & ~(MAP_SECTOR - 1u)))
+		if (!erase(MAP_FL(MAP_JOURNAL), MAP_SECTOR))
 			return fail("flash");
+		if (!stage_erase(v[0]))
+			return fail("memory");
 		s_len = v[0];
 		s_off = 0;
 		s_kind = T_SYS;

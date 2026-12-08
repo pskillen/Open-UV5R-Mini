@@ -44,6 +44,20 @@ uint8_t CALIB_Byte(uint16_t offset)
 	return offset < CALIB_LEN ? s_cal[offset] : 0xFF;
 }
 
+/* The crystal trim, 0xF216: stock moves every frequency it writes to REG_38/39 by 5 * |i - 8| parts in 10 million
+ * (i = the byte; 8 and anything from 17 up, which includes 0xFF, mean none): down for i < 8, up for i > 8.
+ * Stock sub_01E4D730 (V0.27), sub_01E4D90A (V0.04), sub_01E4D900 (V0.05). The product is 64-bit: f * 40 does not fit in
+ * 32 bits above about 1,073 MHz, and FREQ_MAX is 1,300 MHz. */
+uint32_t CALIB_TrimFreq(uint32_t freq_10hz)
+{
+	uint32_t i = s_present ? s_cal[0x216] : 0xFFu, d;
+
+	if (i >= 17u || i == 8u)
+		return freq_10hz;
+	d = (uint32_t)(((uint64_t)freq_10hz * 5u * (i > 8u ? i - 8u : 8u - i)) / 10000000u);
+	return i < 8u ? freq_10hz - d : freq_10hz + d;
+}
+
 /* Sub-audio levels (REG_51 low 7 bits). Not calibrated: the BK4819 notes' usual values. */
 uint8_t CALIB_CtcssLevel(void)
 {
@@ -93,7 +107,7 @@ void CALIB_Squelch(uint32_t freq_10hz, uint8_t level, uint8_t *open, uint8_t *cl
 		else
 			off = s_cal[0xF0 + clampi((mhz - 130) / 5, 0, 9)];
 		if (mhz < 130 || (mhz >= 180 && mhz < 200)) {
-			o = s_cal[0xC9] - off;
+			o = s_cal[0xC9] - s_cal[0xF0];   /* stock sub_01E50F1C: entry 0 of the VHF offsets, not the indexed one */
 			c = o - 3;
 		} else {
 			o = s_cal[0xC0 + level] - off;

@@ -4,10 +4,14 @@
 #include "app/input.h"
 #endif
 #include "app/appdata.h"
+#include "app/apps.h"
 #include "app/io.h"
+#include "app/launch.h"
 #include "app/light.h"
+#include "app/memory.h"
 #include "app/rf.h"
 #include "app/serial.h"
+#include "app/zones.h"
 
 /* The rev of a table: the two bytes after its size (module/feature.h). Read as bytes, so no table is reached through
  * a type it is not. */
@@ -92,6 +96,36 @@ static const LightFeature_t LIGHT_FEATURE = {
 	.led = LIGHT_Led,
 };
 
+/* One app opens another (app/launch.c). */
+static const LaunchFeature_t LAUNCH_FEATURE = {
+	.size = sizeof(LaunchFeature_t),
+	.rev = LAUNCH_FEATURE_REV,
+	.open = LAUNCH_To,
+	.read = LAUNCH_Read,
+};
+
+/* An app writes the memory channels (app/app.c). */
+static const MemoryFeature_t MEMORY_FEATURE = {
+	.size = sizeof(MemoryFeature_t),
+	.rev = MEMORY_FEATURE_REV,
+	.save = APP_MemorySave,
+	.remove = APP_MemoryRemove,
+};
+#if ZONES_ENABLE
+/* The zones table (app/zones.c): the table's sector, the channels and the selected side as the main screen has them,
+ * and each side's zone. Off with ENABLE_ZONES=0: SYS_Feature answers NULL for it. */
+static const ZoneFeature_t ZONE_FEATURE = {
+	.size = sizeof(ZoneFeature_t),
+	.rev = ZONE_FEATURE_REV,
+	.read = ZONES_Read,
+	.load = CHANNEL_Load,
+	.side = APP_Side,
+	.channel = APP_SideChannel,
+	.get = ZONES_Get,
+	.set = ZONES_Set,
+};
+#endif
+
 static const struct {
 	uint16_t    id;
 	const void *table;
@@ -105,6 +139,11 @@ static const struct {
 	{ SYS_FEATURE_RF, &RF_FEATURE },
 	{ SYS_FEATURE_STORE, &STORE_FEATURE },
 	{ SYS_FEATURE_LIGHT, &LIGHT_FEATURE },
+	{ SYS_FEATURE_LAUNCH, &LAUNCH_FEATURE },
+	{ SYS_FEATURE_MEMORY, &MEMORY_FEATURE },
+#if ZONES_ENABLE
+	{ SYS_FEATURE_ZONE, &ZONE_FEATURE },
+#endif
 #if !INPUT_ENABLE
 	{ 0u, 0 },                            /* nothing more: SYS_Feature answers NULL for an id that is not here */
 #endif

@@ -48,7 +48,9 @@ BASE_CFLAGS := --target=pi32v2 -Os -ffreestanding -fno-builtin -ffunction-sectio
 CFLAGS := $(BASE_CFLAGS) $(FEATURE_FLAGS)
 # the core is the same in every build: no feature switch reaches it
 CORE_CFLAGS := $(BASE_CFLAGS) -DCORE_BUILD=1
-LDFLAGS := -T src/firmware.ld --gc-sections --wrap=clk_set_default_osc_cap --wrap=ccm_memory_v2
+# -O2 turns on string tail merging (a string that ends another one shares its bytes): 472 bytes of system flash,
+# measured on the NRFB debug build. The system's flash has little room left, and the core is linked without it.
+LDFLAGS := -T src/firmware.ld --gc-sections --wrap=clk_set_default_osc_cap --wrap=ccm_memory_v2 -O2
 # The debug build is the tightest one: fold identical code there only.
 ifeq ($(ENABLE_DEBUGGING),1)
 LDFLAGS += --icf=all
@@ -89,11 +91,15 @@ FW_SHOW = $(patsubst v%,%,$(if $(filter g%,$(FW_PARTS)),$(patsubst g%,%,$(lastwo
 $(BUILD)/src/app/version.o: CFLAGS += -DFW_SHOW='"$(FW_SHOW)"'
 
 # The system's files where size matters more than speed: a whole system has to fit the patch stage (tools/mkpatch.py)
+# and the system's flash has little room left. driver/io.o and platform/jl_sdk/bt_le.o save 208 bytes (NRFB debug).
+# Left out on purpose, because they hold timing or interrupt code: system.c, st7735s.c, fmrx.c, bk4819.c. (uart.c and rds.c are
+# on the list since upstream e9ae795; rds.c's RAM code stays where it was, checked in the map.)
 SMALL := $(addprefix $(BUILD)/src/,app/app.o app/version.o app/updater.o app/monitor.o app/remset.o app/program.o app/keytest.o \
   app/taskman.o store/name.o store/channels.o app/btpair.o ui/screen_main.o ui/screen_menu.o ui/status.o ui/textentry.o bt/gatt.o bt/smp.o \
   module/loader.o module/shelf.o app/apps.o app/bcast.o app/flat.o app/fmradio.o app/monpic.o app/textcore.o store/settings.o ui/screen_apps.o \
   bt/le_adv.o driver/crash.o driver/aes.o radio/aprs.o radio/ax25.o radio/dtmfseq.o radio/dualwatch.o radio/scan.o radio/txlock.o \
-  radio/txt.o radio/txtaes.o platform/jl_sdk/bt_glue.o platform/jl_sdk/fm_glue.o)
+  radio/txt.o radio/txtaes.o platform/jl_sdk/bt_glue.o platform/jl_sdk/fm_glue.o \
+  platform/jl_sdk/bt_le.o radio/radio.o radio/rds.o app/rf.o app/apptx.o app/appdata.o driver/extflash.o driver/uart.o driver/crypt.o app/serialguard.o driver/io.o app/zones.o)
 $(SMALL): CFLAGS += -Oz
 $(BUILD)/src/app/version.o: FORCE
 FORCE:
@@ -248,16 +254,21 @@ check:
 	$(PYTHON) tests/leave_host.py
 	$(PYTHON) tests/input_host.py
 	$(PYTHON) tests/feature_host.py
+	$(PYTHON) tests/launch_host.py
+	$(PYTHON) tools/mkappapi.py --check
 	$(PYTHON) tests/appdata_host.py
 	$(PYTHON) tests/featureoff_host.py
+	$(PYTHON) tests/zones_host.py
 	$(PYTHON) tests/serial_session_host.py
 	$(PYTHON) tests/io_host.py
+	$(PYTHON) tests/fence_host.py
 	$(PYTHON) tests/rf_host.py
 	$(PYTHON) tests/cw_chain_host.py
 	$(PYTHON) tests/rf_cleanup_host.py
 	$(PYTHON) tests/serialguard_host.py
 	$(PYTHON) tests/cw_keyer_host.py
 	$(PYTHON) tests/cw_app_host.py
+	$(PYTHON) tests/zones_app_host.py
 	node tests/rf_example_host.mjs
 	node tests/pin_example_host.mjs
 	python tests/pin_host.py
@@ -269,6 +280,7 @@ check:
 	gcc -fsyntax-only -std=c11 -Wall -Wextra -Wno-int-to-pointer-cast -Isrc -DSPLIT_IMAGE=1 $(FEATURE_FLAGS) $(SRC)
 	gcc -fsyntax-only -std=c11 -Wall -Wextra -Isrc -DSPLIT_IMAGE=1 -DCORE_BUILD=1 $(CORE_SRC)
 	gcc -fsyntax-only -std=c11 -Wall -Wextra -Isrc $(filter-out -DINPUT_ENABLE=%,$(FEATURE_FLAGS)) -DINPUT_ENABLE=0 $(SRC)
+	gcc -fsyntax-only -std=c11 -Wall -Wextra -Isrc $(filter-out -DZONES_ENABLE=%,$(FEATURE_FLAGS)) -DZONES_ENABLE=0 $(SRC)
 	gcc -fsyntax-only -std=c11 -Wall -Wextra -Isrc src/variant/nrfb.c
 
 clean:

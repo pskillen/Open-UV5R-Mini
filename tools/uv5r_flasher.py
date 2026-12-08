@@ -973,7 +973,7 @@ def cli(a):
               'flash). The other version\'s file leaves the radio unable to start.' % (KINDS[k]['stockName'],
                                                                                  KINDS[k]['stockName']))
         print('NRFB: our firmware has run on one radio so far. Charge the battery and keep the cable in until it '
-              'restarts. Never put this file on an NRF radio: their settings and calibration sit 4 KB apart.')
+              'restarts. Never put this file on an NRF radio: their internal flash layouts differ by 4 KB.')
     if a.port == 'emu':
         radio = EmuRadio(stock, k)
         radio.log = log

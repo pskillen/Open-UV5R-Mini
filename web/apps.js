@@ -86,7 +86,7 @@ function remember1(list) { try { localStorage.setItem('uv5r-sent', JSON.stringif
 // what there is to update: a newer system, apps (market ones). Apps that need the newer system count when it comes along.
 function pending() {
   const sha = $('a-sysver').value, h = here(), then = commit(sha);
-  const system = !own && !!(h && then && h.sha !== then.sha && h.time < then.time && !(h.fw && h.fw === then.fw) && market?.versions.some(v => v.sha === sha && split2(v)));
+  const system = !own && !!(h && then && h.sha !== then.sha && h.time < then.time && !(h.fw && h.fw === then.fw) && market?.versions.some(v => v.sha === sha && split2(v) && v.layout === have?.layout));
   const ups = apps().filter(x => x.state === 'update' || (system && version?.sha === sha && x.state === 'old' && x.mod && !x.ours));
   return { system, ups, sha, h, then, name: market?.versions.find(v => v.sha === (system ? sha : version?.sha))?.name || '' };
 }
@@ -422,8 +422,11 @@ const updateAll = () => run(async () => {
 });
 
 // --- the radio's own UPDATE AVAILABLE screen, when it connects and the site has something newer
+// A radio of an older flash layout than the newest version's: only the cable takes it across.
+const CABLE = 'This radio needs one full cable update to get the newest firmware. Switch it off, hold PTT-A and = while switching it on, then use Build and flash. This is needed once; after it, updates work from this page again.';
 async function offer() {
   if (!index || !market) return;
+  if (have && market.versions.some(v => v.layout > have.layout)) { msg(CABLE, 'warn'); return; }
   const p = pending(), { system: newer, ups, name } = p;
   if (!newer && !ups.length) { msg(p.h ? 'The radio has the newest version.' : 'Connected.', 'good'); return; }
   const before = sentBefore(), stuck = ups.filter(x => before.includes(sentKey(x)));

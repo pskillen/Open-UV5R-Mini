@@ -404,6 +404,8 @@ static void feed(Link_t *k, bool bt, const uint8_t *in, int got)
 	}
 }
 
+void MON_ResetCableInput(void) { s_cable.n = 0; }
+
 void MON_Feed(const uint8_t *in, int got)
 {
 	feed(&s_cable, false, in, got);

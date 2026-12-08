@@ -2,11 +2,15 @@
 // (src/patch/patch.h, docs/PATCH-UPDATE.md; tests/patch_host.py runs both through the radio's own copier).
 
 export const BASE = 0x01E00100;
-export const SYSTEM = 0x01E06000, SYSTEM_END = 0x01E39000;
-export const MODULES = 0x01E39000, MODULES_END = 0x01E52000;
-export const RUN = 0x01E42000, RUN_END = 0x01E46000;   // where an app of the external flash runs (src/module/map.h)
-export const STAGE = 0x01E54000, STAGE_END = 0x01E77000;
+export const SYSTEM = 0x01E06000, SYSTEM_END = 0x01E52000;
+export const MODULES = 0x01E52000, MODULES_END = 0x01E69000;
+export const RUN = 0x01E56000, RUN_END = 0x01E5A000;   // where an app of the external flash runs (src/module/map.h)
+export const STAGE_LEN = 0x36000;   // the patch waits in the external flash (src/module/map.h MAP_XSTAGE)
 export const SECTOR = 0x1000, UNIT = 0x800;
+// Layout 3 radios and versions stay usable: the same page serves both. The names above are the newest layout's.
+const L3 = { sysEnd: 0x01E39000, mods: 0x01E39000, modsEnd: 0x01E52000, run: 0x01E42000, runEnd: 0x01E46000, big: 0x01E54000, stage: 0x23000 };
+const L4 = { sysEnd: SYSTEM_END, mods: MODULES, modsEnd: MODULES_END, run: RUN, runEnd: RUN_END, big: 0x01E6B000, stage: STAGE_LEN };
+export const layoutOf = n => n && n < 4 ? L3 : L4;
 export const SYS_LEN = SYSTEM_END - SYSTEM;
 const WINDOW = 8192;
 
@@ -21,9 +25,9 @@ const text = (b, o, n) => { let s = ''; for (let i = o; i < o + n && b[i]; i++) 
 
 // the system area of a firmware.bin as the radio has it (0xFF after the image), or null for a build from before patches
 export function systemOf(image) {
-  const s = new Uint8Array(SYS_LEN).fill(0xFF);
-  if (image.length <= SYSTEM - BASE) return null;
-  s.set(image.subarray(SYSTEM - BASE, SYSTEM_END - BASE));
+  if (image.length <= SYSTEM - BASE + 8) return null;
+  const L = layoutOf(u32(image, SYSTEM - BASE + 4)), s = new Uint8Array(L.sysEnd - SYSTEM).fill(0xFF);
+  s.set(image.subarray(SYSTEM - BASE, L.sysEnd - BASE));
   return text(s, 0, 4) === 'OUS1' ? s : null;
 }
 export function headOf(sys) {
@@ -44,8 +48,8 @@ export function moduleAt(b, base, at) {
 export const roomOf = size => size <= UNIT ? UNIT : Math.ceil(size / SECTOR) * SECTOR;
 export const verText = v => v ? `${v >> 8}.${v & 255}` : '';
 export function modulesOf(image) {
-  const out = [];
-  for (let at = MODULES; at < MODULES_END;) {
+  const out = [], L = layoutOf(systemOf(image) && headOf(systemOf(image)).layout);
+  for (let at = L.mods; at < L.modsEnd;) {
     const m = moduleAt(image, BASE, at);
     if (m) out.push(m);
     at += m ? m.room : UNIT;
@@ -55,7 +59,7 @@ export function modulesOf(image) {
 
 // PATCH_Sum: the CRC32 of the sectors' CRC32s
 export function sectorSum(sys) {
-  const n = SYS_LEN / SECTOR, b = new Uint8Array(4 * n);
+  const n = sys.length / SECTOR, b = new Uint8Array(4 * n);
   for (let s = 0; s < n; s++) {
     const c = crc32(sys, s * SECTOR, (s + 1) * SECTOR);
     b[4 * s] = c; b[4 * s + 1] = c >>> 8; b[4 * s + 2] = c >>> 16; b[4 * s + 3] = c >>> 24;
@@ -85,8 +89,8 @@ function indexOf(old) {
   return m;
 }
 function steps(old, neu, idx, order) {
-  const out = new Out(), ok = new Uint8Array(SYS_LEN / SECTOR + 1).fill(1);
-  ok[SYS_LEN / SECTOR] = 0;
+  const out = new Out(), ok = new Uint8Array(neu.length / SECTOR + 1).fill(1);
+  ok[neu.length / SECTOR] = 0;
   for (const sec of order) {
     const base = sec * SECTOR;
     let j = 0, lit = 0, cur = 0, said = 0;
@@ -95,14 +99,14 @@ function steps(old, neu, idx, order) {
     while (j < SECTOR) {
       let bs0 = 0, bl0 = 0, bd = 0;
       if (idx) {
-        const list = base + j + K <= SYS_LEN ? idx.get(key(neu, base + j)) || [] : [];
+        const list = base + j + K <= neu.length ? idx.get(key(neu, base + j)) || [] : [];
         for (let c = -1; c < list.length; c++) {
           const d = c < 0 ? cur : list[c] - (base + j), src = base + j + d;
-          if (src < 0 || src >= SYS_LEN || (c >= 0 && d === cur)) continue;
+          if (src < 0 || src >= neu.length || (c >= 0 && d === cur)) continue;
           let n = 0, sc = 0, bs = 0, bl = 0;
           while (n < SECTOR - j) {
             const q = src + n;
-            if (q >= SYS_LEN || !ok[q >> 12]) break;
+            if (q >= neu.length || !ok[q >> 12]) break;
             sc += old[q] === neu[base + j + n] ? 1 : -1;
             n++;
             if (sc > bs) { bs = sc; bl = n; } else if (sc < bs - 24) break;
@@ -343,7 +347,7 @@ export function deflate(b, hard = false) {
 // old, neu: system areas. full: new bytes only (no need to know the old one but for its sum, oldSum)
 // -> {data, crc, old, new, steps, kind, layout, build}
 export function makePatch(old, neu, full = false, oldSum = null) {
-  const hn = headOf(neu), n = SYS_LEN / SECTOR;
+  const hn = headOf(neu), n = neu.length / SECTOR, room = layoutOf(hn.layout).stage;
   let order = [];
   if (old) {
     const ho = headOf(old);
@@ -359,7 +363,7 @@ export function makePatch(old, neu, full = false, oldSum = null) {
   const idx = full || !old ? null : indexOf(old);
   const tries = (idx ? [order.slice().reverse(), order] : [order]).map(o => deflate(steps(old || neu, neu, idx, o)));
   let data = tries.reduce((a, b) => b.length < a.length ? b : a);
-  if (data.length > STAGE_END - STAGE) data = deflate(steps(old || neu, neu, idx, order), true);
-  if (data.length > STAGE_END - STAGE) throw new Error('too big for a patch: do a full cable update');
+  if (data.length > room) data = deflate(steps(old || neu, neu, idx, order), true);
+  if (data.length > room) throw new Error('too big for a patch: do a full cable update');
   return { data, crc: crc32(data), old: old ? sectorSum(old) : oldSum, new: sectorSum(neu), steps: order.length, kind: hn.kind, layout: hn.layout, build: hn.build };
 }

@@ -43,6 +43,7 @@
 
 #if MON_ENABLE
 void MON_Feed(const uint8_t *b, int n);  /* bytes from the cable */
+void MON_ResetCableInput(void);          /* discard a partial wired command */
 void MON_BtReceive(const uint8_t *b, uint16_t n);   /* bytes from the Bluetooth serial link (bt/bt.h handler) */
 extern uint8_t gMonBt;                   /* BT SERIAL's REMOTE, 1: the link stays on after the app, for the monitor; 2: because it was linked then */
 void MON_Pump(void);                     /* every tick: sends some of the picture, never waits */

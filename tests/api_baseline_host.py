@@ -99,7 +99,7 @@ def main():
 
     # a gap given an app again: fails
     back = list(ln)
-    back[at('gap 1 192')] = 'module testnew 3 1 0 TEST radio 1.0 -\n'
+    back[at('gap 0 192')] = 'module testnew 3 1 0 TEST radio 1.0 -\n'
     rc, out = check(''.join(back), 'reuse.def')
     ok(rc != 0 and 'does not come back' in out, 'an app put where a gap was fails: the id does not come back')
 
