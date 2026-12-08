@@ -338,9 +338,10 @@ export async function checkImage(img, stock, kind = 'nrf') {
   res.push(['Stock bytes', fl.length === sfl.length && out < 0,
     out < 0 ? 'only the app window differs' : 'differs at SoC 0x' + (FLASH_SOC + out).toString(16)]);
   const [, sapp] = areaReport(sfl);
-  let vmOk = false;
-  try { vmOk = baseKind(img, f['flash.bin']) === kind; } catch { /* */ }
-  res.push(['Kind', vmOk, vmOk ? K.label : 'not an ' + K.label + ' image']);
+  let vmOk = false, other = null;
+  try { other = baseKind(img, f['flash.bin']); vmOk = other === kind; } catch { /* */ }
+  const name = x => KINDS[x].label + ' ' + KINDS[x].stockName;
+  res.push(['Kind', vmOk, vmOk ? name(kind) : `not an ${name(kind)} image` + (other ? ` (that is ${name(other)})` : '')]);
   const [mode, detail] = updateModeStatus(app, sapp, kind);
   res.push(['Update mode', mode !== 'none', detail]);
   return res;
