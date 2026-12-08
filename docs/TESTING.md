@@ -94,11 +94,17 @@ session, so it can fail on a loaded machine; run it alone or through `jobq`. Che
   over 1.5 s (`programHoldSafeMs`), so the normal path should not land in that window; the protocol's own re-handshake
   is the backstop that does.
 
-The zones sector `0xC000`-`0xCFFF` (an MM9PDY-profile Write) is not driven from Studio here: its stock target never
-writes it, and the full MM9PDY Write is tested with the zone reader. `tests/chirp_host.py` covers the sector with the
-same wire protocol: a short table over stale bytes leaves the rest blank, a read before the session ends returns what
-was written, a 4 KB table lands, and `W` at `0xB000`, `0xD000`, over the end of the sector, `0xEFC0` and `0xF000` is
-refused with the flash unchanged.
+The zones sector `0xC000`-`0xCFFF`: `tests/studio_host.mjs` sets a zone intent on Studio's `Uv5rMiniProtocol`
+(`setZoneIntent`) and uploads. Studio sends its table frames, the header at `0xC000` first. Write verify passes, a read
+in the same session returns the table (blank past its end), the flash holds the encoded table after the session, a
+fresh session reads it back and Studio's zone reader decodes it, a shorter table over it leaves no stale bytes, and
+nothing outside `0x0000`-`0xAFFF` and `0xC000`-`0xCFFF` changes. The sector starts with a stale pattern. The firmware
+does not read the table yet (the reader comes in a later change). `tests/chirp_host.py` covers the sector with the same
+wire protocol: a short table over stale bytes leaves the rest blank, a read before the session ends returns what was
+written, a 4 KB table lands, and `W` at `0xB000`, `0xD000`, over the end of the sector, `0xEFC0` and `0xF000` is
+refused with the flash unchanged. `tests/fence_host.py` checks the fence itself: the real `fenced()` from
+`src/driver/extflash.c` against an independent list of the allowed ranges, including both ends of `0xC000`-`0xCFFF` and
+a write that runs past `0xD000`.
 
 Write ACK time of the first write in a new sector (computed, not a test): Studio waits 400 ms for each `W` ACK. The first `W` of a new sector flushes the
 dirty one first: erase 4 KB, program 16 pages with read-back, then read the new sector, about 13.4 KB over SPI.

@@ -716,7 +716,7 @@ Two reads identical. The contents are **not encrypted**.
 | Flash | What |
 | --- | --- |
 | `0x000000`–`0x009000` | channel memory: 32-byte records, the frequency first in BCD (`50622546` = 462.5625 MHz), names such as `FRS 1` and `GMRS 1` |
-| `0x009000`–`0x010000` | settings |
+| `0x009000`–`0x010000` | settings (stock). Our zones table is now written at `0xC000`–`0xCFFF`, see "External flash: what programming mode and the driver write" |
 | `0x00F000`–`0x00F280` | per-radio calibration (inside the settings range; see "Calibration" in the peripheral sweep) |
 | `0x010000`–`0x08C000` | font and icon bitmaps |
 | `0x0C4000`–`0x0D0000` | RGB565 picture data |
@@ -735,16 +735,21 @@ the fonts and everything not listed stay refused.
 | Range | What | Who writes it |
 | --- | --- | --- |
 | `0x0000`-`0xAFFF` (`EXTFLASH_WRITE_LO/HI`) | channels, the two settings logs, DTMF, our small records | the app, and CHIRP or Codeplug Studio through programming mode |
-| `0xC000`-`0xCFFF` (`EXTFLASH_ZONES_LO/HI`) | the MM9PDY zone table, one sector (format: the MM9PDY zones format document) | Codeplug Studio's MM9PDY target through programming mode |
+| `0xC000`-`0xCFFF` (`EXTFLASH_ZONES_LO/HI`) | the MM9PDY zone table, one sector (format: the MM9PDY zones format document) | Codeplug Studio's MM9PDY target through programming mode; apps can also program (clear bits in) it through the exported `EXTFLASH_Program`, which has no app range (`docs/APP-API-DECISIONS.md`); erase is not exported |
 | `0x0C0000`-`0x0C7FFF` | power-on picture | the web page, `P`/`Q` commands |
 | `0x100000`-`0x1FFFFF` | apps | the app shelf |
 
 Programming mode (`src/app/program.c`) takes `W` and `R` in place for `0xC000`-`0xCFFF` as it does for the channels: through
-the 4 KB sector buffer, erased only if a byte changed, and `R` returns the pending sector while it is pending. A `W` at
-`0xC000` itself starts the sector blank (all `FF`), so a table shorter than the one before leaves no stale bytes. A block
+the 4 KB sector buffer, and `R` returns the pending sector while it is pending. The channel sectors are erased only if
+a byte changed. The zones sector is rewritten in every write session that has a `W` at `0xC000`, even for an identical
+table (one erase and one program of the sector, and the session ends as written). A `W` at `0xC000` itself starts the
+sector blank (all `FF`), so a table shorter than the one before leaves no stale bytes. This happens on every `W` at
+`0xC000`: a client must send `0xC000` once, first, per session and then the rest of the table (Studio does; CHIRP never
+writes it). Sent again after later blocks, it blanks them. A block
 that crosses the end of the sector, or lies at `0xB000`, `0xD000`, `0xEFC0` or `0xF000`, is refused. A session that wrote
 only the zones sector ends as written, so the app reloads its channels and settings. The firmware does not read the table
-yet.
+yet (the reader comes in a later change). The reader must check the table's CRC, because an app can also write the
+sector.
 
 ### From the issues on briand's repo
 

@@ -315,7 +315,10 @@ static bool write_block(uint32_t a, const uint8_t *d, uint32_t n)
 	return false;                         /* built without saving (features.mk): CHIRP's upload stops at once */
 #else
 	if (in_place(a, n)) {
-		if (a == EXTFLASH_ZONES_LO) {     /* the zones table: a W at its start begins the sector blank, as an erase would */
+		/* The zones table: a W at its start begins the sector blank, as an erase would. This is on every W at
+		 * EXTFLASH_ZONES_LO, so a client sends 0xC000 once, first, per session, then the rest of the table (Studio
+		 * does; CHIRP never writes it). Sent again after later blocks, it blanks them. */
+		if (a == EXTFLASH_ZONES_LO) {
 			if (load_sector(a))
 				return false;
 			for (uint32_t i = 0; i < SECTOR; i++)
