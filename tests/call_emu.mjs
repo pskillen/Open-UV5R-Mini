@@ -9,10 +9,10 @@ import { buildExtra, extImage } from './userbuild.mjs';
 
 // TIMER and SPECTRUM are apps of the apps repo since 1.0.18: on the external flash here
 const EXT = extImage([await buildExtra('timer'), await buildExtra('spectrum')], 'build/tmp/call_ext.bin');
-const p = spawn('python', ['emu/boot_chain.py', '--isa', '../pi32v2-isa', '--serve', '--ext', EXT], { stdio: ['pipe', 'pipe', 'inherit'] });
+const p = spawn('python', ['emu/boot_chain.py', '--isa', '../pi32v2-isa', '--serve', '--texts', '--ext', EXT], { stdio: ['pipe', 'pipe', 'inherit'] });
 let bad = 0;
 const check = (ok, what) => { bad += !ok; console.log((ok ? 'ok    ' : 'FAIL  ') + what); };
-let bars = [], call = '', text = '', timer = 0, strength = 0, gone = 0;
+let texts = [], cls = 0, bars = [], call = '', text = '', timer = 0, strength = 0, gone = 0;
 class Emu extends LineLink {
   constructor() {
     super();
@@ -22,7 +22,9 @@ class Emu extends LineLink {
         [call, text, timer, strength] = l.slice(5).split('|');
         bars.push(l.slice(5));
         if (was && !call) gone++;
-      } else if (l !== '.') this.gotText(l + '\n');
+      } else if (l.startsWith('#text ')) texts.push(l.slice(6));
+      else if (l === '#cls') cls++;
+      else if (l !== '.' && l[0] !== '#') this.gotText(l + '\n');
     });
   }
   async write(b) { p.stdin.write(new TextDecoder().decode(b).replace(/\r\n/, '\n') + '\n\n'); }
@@ -45,6 +47,7 @@ const open = async name => {                 // by the flashlight key (BUTTON MA
     if (r) { await putSetting(link, r.id, (await readOptions(link, r)).indexOf(name)); break; }
   }
   await home();
+  texts = []; cls = 0;
   await key('LAMP');
   const s = await state();
   check(s.includes('app ' + name.replace(/ /g, '_')), 'open ' + name + ': ' + s);
@@ -92,6 +95,7 @@ check((await state()).includes('screen MAIN'), 'main screen');
 // FM RADIO: the BK4819 listens all the time
 await open('FM RADIO');
 await wait(3000);
+check(cls > 0 && texts.some(t => t.includes('FM RADIO')), 'FM RADIO draws its screen: ' + cls + ' clears, ' + texts.length + ' texts');
 check(!call && (await state()).includes('app FM_RADIO'), 'FM RADIO, no signal: stays, no call: ' + await state());
 {
   const t = await up();
