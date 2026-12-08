@@ -37,7 +37,8 @@ def layout():
     api = txt('tools', 'mkapi.py')
     check((m['SYSTEM'], m['SYSTEM_END'], m['MODULES'], m['MODULES_END']) == (P.SYSTEM, P.SYSTEM_END, P.MODULES, P.MODULES_END),
           'map.h = mkpatch.py')
-    check(m['STAGE_END'] - m['STAGE'] == P.STAGE_LEN, 'stage length')
+    xs = dict((k, int(v, 16)) for k, v in re.findall(r'#define MAP_(\w+)\s+0x([0-9A-Fa-f]+)u', txt('src', 'module', 'map.h')))
+    check(xs['STAGE_END'] - xs['XSTAGE'] == P.STAGE_LEN, 'stage length')
     check('MODS, MODS_END = 0x%08X, 0x%08X' % (m['MODULES'], m['MODULES_END']) in api
           and 'API_FN, API_FN_END = 0x%08X' % (m['SYSTEM'] + 0x80) in api, 'map.h = mkapi.py')
     fw = txt('src', 'firmware.ld')
@@ -50,18 +51,18 @@ def layout():
     check('.core 0x%08X' % m['CORE'] in img and '.system 0x%08X' % m['SYSTEM'] in img
           and '<= 0x%X, "the core' % (m['SYSTEM'] - m['CORE']) in img
           and '<= 0x%X, "the system' % (m['SYSTEM_END'] - m['SYSTEM']) in img, 'map.h = image.ld')
-    check(m['STAGE_END'] <= 0x01E00100 + 0x77AC8 and m['JOURNAL'] == m['MODULES_END'] and m['SPARE'] == m['JOURNAL'] + 0x1000
-          and m['STAGE'] == m['SPARE'] + 0x1000, 'the areas follow on and end inside the stock app slot')
+    check(m['END'] <= 0x01E00100 + 0x77AC8 and m['JOURNAL'] == m['MODULES_END'] and m['SPARE'] == m['JOURNAL'] + 0x1000
+          and m['BIG'] == m['SPARE'] + 0x1000 and m['BIG'] + m['BIG_LEN'] == m['END'], 'the areas follow on and end inside the stock app slot')
     js = os.path.join(ROOT, 'web', 'lib', 'patch.js')
     if os.path.exists(js):
         t = open(js, encoding='utf-8').read()
-        check(all('0x%08X' % m[k] in t for k in ('SYSTEM', 'SYSTEM_END', 'MODULES', 'MODULES_END', 'STAGE', 'STAGE_END')),
+        check(all('0x%08X' % m[k] in t for k in ('SYSTEM', 'SYSTEM_END', 'MODULES', 'MODULES_END')),
               'map.h = patch.js')
     import mkflashimg
     import mkufw
     check(m['FLASH'] == mkflashimg.FLASH_BIN_AT + mkufw.APP_AREA, 'map.h: the app area is where the flash image has it')
     for kind in ('nrf', 'nrfb'):
-        want = 'writes=%X-%X,' % (m['SYSTEM'] - 0x01E00000 + 0x4000, m['STAGE_END'] - 0x01E00000 + 0x4000)
+        want = 'writes=%X-%X,' % (m['SYSTEM'] - 0x01E00000 + 0x4000, m['END'] - 0x01E00000 + 0x4000)
         check(want in txt('src', 'variant', kind + '.c'), '%s marker starts above the core' % kind)
 
 

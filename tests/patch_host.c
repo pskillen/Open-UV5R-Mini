@@ -11,6 +11,7 @@
 #define FL_LEN 0x100000u
 static uint8_t  flash[FL_LEN], start[FL_LEN], before[FL_LEN];
 static uint8_t  scratch[PATCH_SCRATCH] __attribute__((aligned(4)));
+static uint8_t  xstage[MAP_STAGE_LEN], xstart[MAP_STAGE_LEN];   /* the patch waits in the external flash */
 static void    *cut[5];             /* __builtin_setjmp: mingw's longjmp unwinds and fails here */
 static long     ops, cut_at;
 static unsigned bad_writes;
@@ -27,7 +28,7 @@ static int allowed(uint32_t a, uint32_t n)
 {
 	if (a >= MAP_FL(MAP_SYSTEM) && a + n <= MAP_FL(MAP_SYSTEM_END))
 		return 1;
-	if (a >= MAP_FL(MAP_JOURNAL) && a + n <= MAP_FL(MAP_STAGE))
+	if (a >= MAP_FL(MAP_JOURNAL) && a + n <= MAP_FL(MAP_BIG))
 		return 1;
 	bad_writes++;
 	return 0;
@@ -61,7 +62,14 @@ static int pr(uint32_t a, const uint8_t *b, uint32_t n)
 }
 
 static void prog(uint32_t d, uint32_t of) { (void)d; (void)of; }
-static const PATCH_Port PORT = { rd, er, pr, prog };
+static int st(uint32_t o, uint8_t *b, uint32_t n)
+{
+	if (o + n > sizeof xstage)
+		return 1;
+	memcpy(b, xstage + o, n);
+	return 0;
+}
+static const PATCH_Port PORT = { rd, er, pr, prog, st };
 
 static void load(const char *f, uint8_t *p, uint32_t max, uint32_t *len)
 {
@@ -89,8 +97,8 @@ static int is_new(const uint8_t *want)
 static int outside_same(void)
 {
 	return !memcmp(flash, start, MAP_FL(MAP_SYSTEM)) && !memcmp(flash + MAP_FL(MAP_MODULES), start + MAP_FL(MAP_MODULES),
-	       MAP_FL(MAP_JOURNAL) - MAP_FL(MAP_MODULES)) && !memcmp(flash + MAP_FL(MAP_STAGE), start + MAP_FL(MAP_STAGE),
-	       FL_LEN - MAP_FL(MAP_STAGE));
+	       MAP_FL(MAP_JOURNAL) - MAP_FL(MAP_MODULES)) && !memcmp(flash + MAP_FL(MAP_BIG), start + MAP_FL(MAP_BIG),
+	       FL_LEN - MAP_FL(MAP_BIG));
 }
 
 int main(int c, char **v)
@@ -108,7 +116,7 @@ int main(int c, char **v)
 	load(v[1], old, sizeof old, &n);
 	load(v[2], want, sizeof want, &n);
 	memset(flash + MAP_FL(MAP_JOURNAL), 0xFF, MAP_SECTOR);
-	load(v[3], flash + MAP_FL(MAP_STAGE), MAP_STAGE_LEN, &plen);
+	load(v[3], xstage, MAP_STAGE_LEN, &plen);
 	memcpy(flash + MAP_FL(MAP_SYSTEM), old, sizeof old);
 	PATCH_Crypt(MAP_FL(MAP_SYSTEM), flash + MAP_FL(MAP_SYSTEM), sizeof old);
 	PATCH_Crypt(MAP_FL(MAP_SYSTEM), want, sizeof want);
@@ -126,7 +134,7 @@ int main(int c, char **v)
 	if (n || PATCH_Sum(&PORT, scratch) != h.old_sum)
 		printf("check FAIL %u\n", n), fails++;
 	memcpy(flash + MAP_FL(MAP_JOURNAL), &h, sizeof h);
-	memcpy(start, flash, FL_LEN);
+	(memcpy(start, flash, FL_LEN), memcpy(xstart, xstage, sizeof xstage));
 
 	if (boot(-1) != PATCH_APPLIED || !is_new(want) || !outside_same())
 		printf("plain apply FAIL\n"), fails++;
@@ -135,18 +143,18 @@ int main(int c, char **v)
 		printf("second start FAIL\n"), fails++;
 
 	/* another kind of radio, another system, a broken patch, a broken header: nothing may change */
-	memcpy(flash, start, FL_LEN);
+	(memcpy(flash, start, FL_LEN), memcpy(xstage, xstart, sizeof xstage));
 	if (PATCH_Boot(&PORT, SYS_KIND_NRFB, scratch) != PATCH_NONE || memcmp(flash, start, FL_LEN))
 		printf("other kind FAIL\n"), fails++;
 	flash[MAP_FL(MAP_SYSTEM) + 1234u] ^= 1u;
 	memcpy(before, flash + MAP_FL(MAP_SYSTEM), MAP_SYSTEM_LEN);
 	if (boot(-1) != PATCH_DROPPED || memcmp(before, flash + MAP_FL(MAP_SYSTEM), MAP_SYSTEM_LEN) || boot(-1) != PATCH_NONE)
 		printf("other system FAIL\n"), fails++;
-	memcpy(flash, start, FL_LEN);
-	flash[MAP_FL(MAP_STAGE) + plen / 2u] ^= 0x10u;
+	(memcpy(flash, start, FL_LEN), memcpy(xstage, xstart, sizeof xstage));
+	xstage[plen / 2u] ^= 0x10u;
 	if (boot(-1) != PATCH_DROPPED || memcmp(flash + MAP_FL(MAP_SYSTEM), start + MAP_FL(MAP_SYSTEM), MAP_SYSTEM_LEN))
 		printf("broken patch FAIL\n"), fails++;
-	memcpy(flash, start, FL_LEN);
+	(memcpy(flash, start, FL_LEN), memcpy(xstage, xstart, sizeof xstage));
 	flash[MAP_FL(MAP_JOURNAL) + 20u] ^= 1u;
 	if (boot(-1) != PATCH_NONE)
 		printf("broken header FAIL\n"), fails++;
@@ -154,10 +162,10 @@ int main(int c, char **v)
 	/* damaged streams with a good CRC must be refused, not crash or write */
 	for (int i = 0; i < 300; i++) {
 		PatchHead_t g = h;
-		memcpy(flash, start, FL_LEN);
+		(memcpy(flash, start, FL_LEN), memcpy(xstage, xstart, sizeof xstage));
 		for (int k = 0; k <= rand() % 4; k++)
-			flash[MAP_FL(MAP_STAGE) + (uint32_t)rand() % plen] ^= (uint8_t)(1u << rand() % 8);
-		g.patch_crc = PATCH_Crc32(0, flash + MAP_FL(MAP_STAGE), plen);
+			xstage[(uint32_t)rand() % plen] ^= (uint8_t)(1u << rand() % 8);
+		g.patch_crc = PATCH_Crc32(0, xstage, plen);
 		g.crc = PATCH_Crc32(0, (uint8_t *)&g, sizeof g - 4u);
 		memcpy(flash + MAP_FL(MAP_JOURNAL), &g, sizeof g);
 		n = (uint32_t)boot(-1);
@@ -170,7 +178,7 @@ int main(int c, char **v)
 	/* the power cut at each write, then again at a random one, then left alone */
 	for (long at = 0; at < total; at += stride) {
 		int r;
-		memcpy(flash, start, FL_LEN);
+		(memcpy(flash, start, FL_LEN), memcpy(xstage, xstart, sizeof xstage));
 		r = boot(at);
 		if (r != -1) {
 			printf("cut %ld: not cut? %d\n", at, r);

@@ -125,7 +125,12 @@ ENABLE_FAST_SCAN    ?= 1
 # SYS_Feature stays in the image, answering NULL, so an app that uses it still installs and works with key() only.
 ENABLE_INPUT        ?= 1
 
-FEATURE_FLAGS := -DINPUT_ENABLE=$(ENABLE_INPUT) -DPROGRAM_ENABLE=$(ENABLE_CHIRP) -DPROGRAM_SCREEN_TEST=$(ENABLE_SCREEN_TEST) \
+# Zones (src/app/zones.c): Up, Down and the channel scan stay inside the zone each side is in, from the zone table Codeplug
+# Studio writes (docs/ZONES-FORMAT.md); the ZONES app picks the zone. Off: src/app/zones.c is not built, the keys walk every
+# channel as before and SYS_Feature answers NULL for the zones table (id 10).
+ENABLE_ZONES        ?= 1
+
+FEATURE_FLAGS := -DINPUT_ENABLE=$(ENABLE_INPUT) -DZONES_ENABLE=$(ENABLE_ZONES) -DPROGRAM_ENABLE=$(ENABLE_CHIRP) -DPROGRAM_SCREEN_TEST=$(ENABLE_SCREEN_TEST) \
                  -DSETTINGS_ENABLE_SAVE=$(ENABLE_SAVE) -DRADIO_ENABLE_TX=$(ENABLE_TX) -DLCD_HW_SPI=$(ENABLE_LCD_SPI) \
                  -DTXLOCK_REGIONS=$(ENABLE_REGIONS) -DTXLOCK_REGION=$(REGION) -DTXLOCK_UNLOCK=$(ENABLE_TX_UNLOCK) \
                  -DKEYTEST_ENABLE=$(ENABLE_KEYTEST) \

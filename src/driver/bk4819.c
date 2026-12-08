@@ -8,6 +8,7 @@
 #include "variant.h"
 #include "driver/gpio.h"
 #include "driver/system.h"
+#include "store/calib.h"
 
 #define BUS_DELAY() SYSTEM_DelayUs(1) /* stock: sub_01E3E042(5) */
 
@@ -102,10 +103,10 @@ void BK4819_Init(void)
 	BK4819_WriteRegister(BK4819_REG_72, 0x3065);
 	BK4819_WriteRegister(BK4819_REG_5C, 0x5665);
 	BK4819_WriteRegister(BK4819_REG_5D, 0x0F00);
-	/* TX deviation, as stock (0x01E47142): REG_40 = (REG_40 & 0xF000) | 0x04D2, the top 4 bits kept from the chip's
-	 * reset value. Bit 12 there switches TX deviation on (UV-K5 notes). A plain write of 0x04D2 (until 2026-11-24)
-	 * cleared it, and on a radio transmit sent a bare carrier: no voice, no CTCSS/DCS. */
-	BK4819_WriteRegister(BK4819_REG_40, (uint16_t)((BK4819_ReadRegister(BK4819_REG_40) & 0xF000u) | 0x04D2u));
+	/* TX deviation, as stock (0x01E47142): REG_40 = (REG_40 & 0xF000) | 0x04D2 (0x050A on NRFB, stock V0.04), the top 4
+	 * bits kept from the chip's reset value. Bit 12 there switches TX deviation on (UV-K5 notes). A plain write of 0x04D2
+	 * (until 2026-11-24) cleared it, and on a radio transmit sent a bare carrier: no voice, no CTCSS/DCS. */
+	BK4819_WriteRegister(BK4819_REG_40, (uint16_t)((BK4819_ReadRegister(BK4819_REG_40) & 0xF000u) | gVariantRf.reg40));
 	BK4819_WriteRegister(BK4819_REG_75, 0xD42D);
 	BK4819_WriteRegister(BK4819_REG_54, 0x91C1);
 	BK4819_WriteRegister(BK4819_REG_55, 0x3040);
@@ -124,6 +125,25 @@ void BK4819_Init(void)
 		BK4819_WriteRegister(gVariantInitExtra[i][0], gVariantInitExtra[i][1]);
 }
 
+/* REG_4F, the squelch's noise thresholds, by band at every receive set-up, as stock V0.04 does with REG_78 (NRFB
+ * only). */
+void BK4819_RxBand(uint32_t freq_10hz)
+{
+	VARIANT_RxBand(BK4819_WriteRegister, freq_10hz);
+}
+
+/* The filter sets stock V0.04 writes at power-on from the calibration bytes 0xF21B-0xF21E (NRFB only; the variant
+ * file does it). Stock reads the bytes as they are, with no check of the calibration: blank bytes (0xFF) select set 7,
+ * and so they do here, whether the calibration is blank or missing. Nothing writes these registers again. */
+void BK4819_Filters(void)
+{
+	uint8_t sel[4];
+
+	for (unsigned i = 0; i < 4; i++)
+		sel[i] = CALIB_Present() ? CALIB_Byte((uint16_t)(0x21B + i)) : 0xFFu;
+	VARIANT_Filters(BK4819_WriteRegister, sel);
+}
+
 void BK4819_SetMode(BK4819_Mode_t mode)
 {
 	static const uint16_t REG30[] = { 0x0000, 0xBFF1, 0xC1FE, 0x0302, 0xC3FA };
@@ -135,6 +155,7 @@ void BK4819_SetMode(BK4819_Mode_t mode)
 
 void BK4819_SetFrequency(uint32_t freq_10hz)
 {
+	freq_10hz = CALIB_TrimFreq(freq_10hz);
 	BK4819_WriteRegister(BK4819_REG_38, freq_10hz & 0xFFFF);
 	BK4819_WriteRegister(BK4819_REG_39, freq_10hz >> 16);
 }
@@ -168,11 +189,11 @@ BK4819_CssScanResult_t BK4819_GetCxCSSScanResult(uint32_t *cdcss, uint16_t *ctcs
  * notes of the UV-K5 open firmware (DualTachyon, Apache-2.0), used as a reference only; this code is written fresh.
  */
 
-/* REG_47 = 0x6040 | type << 8; the stock app uses 0x6040 | 0x600 for AM on this radio (sub_01E40AA0, table at
- * 0x01E5DF08: 0x000 mute, 0x100 FM, 0x200, 0x300 beep, 0x600 AM). */
+/* REG_47 = 0x6040 | type << 8 (V0.04: 0x6042 | type << 8); the stock app uses 0x6040 | 0x600 for AM on this radio
+ * (sub_01E40AA0, table at 0x01E5DF08: 0x000 mute, 0x100 FM, 0x200, 0x300 beep, 0x600 AM). */
 void BK4819_SetAF(BK4819_AF_t af)
 {
-	BK4819_WriteRegister(BK4819_REG_47, (uint16_t)(0x6040u | ((uint16_t)af << 8)));
+	BK4819_WriteRegister(BK4819_REG_47, (uint16_t)(gVariantRf.af | ((uint16_t)af << 8)));
 }
 
 /* AF DAC gain, REG_48 bits 4..9 (stock: (vol << 4 | 0x800F) & 0x83FF; 0xB3BF at init). level 0..15. */
@@ -185,7 +206,7 @@ void BK4819_SetVolume(uint8_t level)
 
 void BK4819_SetFilterBandwidth(bool narrow)
 {
-	BK4819_WriteRegister(BK4819_REG_43, narrow ? 0x4048 : 0x3028);
+	BK4819_WriteRegister(BK4819_REG_43, narrow ? gVariantRf.narrow : 0x3028);
 }
 
 /* BK4819 GPIO pins through REG_33 as the stock app drives them (sub_01E4135C): clear mask << 8 to make the pin an
@@ -324,24 +345,26 @@ void BK4819_Sleep(void)
 
 /* Sub-audio, CTCSS. The same setting serves transmit (the tone is sent) and receive (REG_0C bit 10 says the tone
  * is heard), as stock sub_01E4D97A: REG_51 = (level | 0x9000) & 0x907F, REG_07 = tenths * 206489 / 100000 (CTC1),
- * REG_07 = 0x21CD (CTC2, the squelch-tail tone), REG_52 = 0x0292. level is the radio's own (calibration 0xF211). */
+ * REG_07 = 0x21CD (CTC2, the squelch-tail tone), REG_52 = 0x0292 (NRFB: from the tone, and REG_25: variant file).
+ * level is the radio's own (calibration 0xF211). */
 void BK4819_SetCtcss(uint16_t tenths, uint8_t level)
 {
 	BK4819_WriteRegister(BK4819_REG_51, (uint16_t)((level | 0x9000u) & 0x907Fu));
 	BK4819_WriteRegister(BK4819_REG_07, (uint16_t)(((uint32_t)tenths * 206489u) / 100000u));
 	BK4819_WriteRegister(BK4819_REG_07, 0x21CD);
-	BK4819_WriteRegister(BK4819_REG_52, 0x0292);
+	VARIANT_Css(BK4819_WriteRegister, VARIANT_CSS_CTCSS, tenths);
 }
 
 /* Sub-audio, DCS, as stock sub_01E4D880: REG_51 = 0x8000 (normal) or 0xA000 (inverted) | level (calibration
- * 0xF212, bit 7 cleared), REG_07 = 2775, then the 23-bit word in two halves through REG_08. Receive: REG_0C bit 14
- * (normal) or 15 (inverted) says the code is heard. */
+ * 0xF212, bit 7 cleared; the other way round in V0.04, so on NRFB), REG_07 = 2775, then the 23-bit word in two halves
+ * through REG_08. Receive: REG_0C bit 14 (normal) or 15 (inverted) says the code is heard. */
 void BK4819_SetDcs(uint32_t word, bool inverted, uint8_t level)
 {
-	BK4819_WriteRegister(BK4819_REG_51, (uint16_t)((inverted ? 0xA000u : 0x8000u) | (level & 0x7Fu)));
+	BK4819_WriteRegister(BK4819_REG_51, (uint16_t)((inverted ? gVariantRf.dcs_i : gVariantRf.dcs_n) | (level & 0x7Fu)));
 	BK4819_WriteRegister(BK4819_REG_07, 2775);
 	BK4819_WriteRegister(BK4819_REG_08, (uint16_t)(word & 0xFFFu));
 	BK4819_WriteRegister(BK4819_REG_08, (uint16_t)(0x8000u | (word >> 12 & 0xFFFu)));
+	VARIANT_Css(BK4819_WriteRegister, VARIANT_CSS_DCS, 0);
 }
 
 /* Squelch tail elimination when transmit ends, as stock sub_01E4D7BA(1): with no tone or CTCSS, a 55 Hz tone
@@ -387,11 +410,11 @@ BK4819_Tone_t BK4819_CssScanRead(uint32_t *value)
 	return BK4819_TONE_OFF;
 }
 
-/* DTMF decoder on receive, as stock sub_01E4D40A: REG_24 = 0x8A7F, REG_3F = 0x0800 (only the "DTMF found"
- * interrupt). Off as stock sub_01E4111C: REG_24 bit 5 cleared. */
+/* DTMF decoder on receive, as stock sub_01E4D40A: REG_24 = 0x8A7F (V0.04: 0x87FF), REG_3F = 0x0800 (only the "DTMF
+ * found" interrupt). Off as stock sub_01E4111C: REG_24 bit 5 cleared. */
 void BK4819_DtmfRxOn(void)
 {
-	BK4819_WriteRegister(BK4819_REG_24, 0x8A7F);
+	BK4819_WriteRegister(BK4819_REG_24, gVariantRf.dtmf_rx);
 	BK4819_WriteRegister(BK4819_REG_3F, 0x0800);
 }
 
@@ -418,7 +441,7 @@ uint16_t BK4819_ToneWord(uint16_t hz)
 void BK4819_TxTonesOn(bool dual)
 {
 	if (dual) {
-		BK4819_WriteRegister(BK4819_REG_24, 0x8A7F);
+		BK4819_WriteRegister(BK4819_REG_24, gVariantRf.dtmf_tx);
 		BK4819_WriteRegister(BK4819_REG_70, 0xE0E0);
 		BK4819_WriteRegister(BK4819_REG_3F, 0x0800);
 	} else
@@ -464,6 +487,7 @@ int BK4819_DtmfTake(void)
 void BK4819_CssOff(void)
 {
 	BK4819_WriteRegister(BK4819_REG_51, 0x0000);
+	VARIANT_Css(BK4819_WriteRegister, VARIANT_CSS_NONE, 0);
 }
 
 /* Which sub-audio is heard now, from REG_0C as stock sub_01E4DE5E reads it. */
@@ -502,14 +526,18 @@ void BK4819_TxMute(bool on)
 	BK4819_WriteRegister(BK4819_REG_50, on ? 0xBB20 : 0x3B20);
 }
 
-/* Transmit on: REG_37 0x1D0F (NRFB 0x9D1F), REG_52, REG_30 0 then 0xC1FE (stock mode 2). */
-void BK4819_TxOn(void)
+/* Start the stock transmit path and trigger VCO calibration from idle. */
+static void tx_start(uint16_t state)
 {
 	BK4819_WriteRegister(BK4819_REG_37, gVariant.reg37);
-	BK4819_WriteRegister(BK4819_REG_52, 0x028F);
+	VARIANT_TxStart(BK4819_WriteRegister);
 	BK4819_WriteRegister(BK4819_REG_30, 0x0000);
-	BK4819_WriteRegister(BK4819_REG_30, 0xC1FE);
+	BK4819_WriteRegister(BK4819_REG_30, state);
 }
+
+void BK4819_TxOn(void) { tx_start(BK4819_REG30_TX_ON); }
+
+void BK4819_TxPrepare(void) { tx_start(BK4819_REG30_TX_ON & ~BK4819_REG30_PA_GAIN); }
 
 /* A local tone through the speaker (key beep). The tone generator only runs with the transmit audio path on: with the
  * chip left in receive (REG_30 = 0xBFF1) AF = beep gave hiss, not a tone (radio, 2026-11-24). So, as the UV-K5 open

@@ -62,8 +62,8 @@ def main():
        'the page refuses APP_RF with APP_MODE/APP_MODES instead of writing a marker the loader denies')
     ok('_Static_assert(sizeof(void *) != 4 || sizeof(s_rf) == 32' in read('src', 'app', 'rf.c'),
        'the 32-byte RF state (28 + the CW mode byte) is pinned')
-    ok('#define RF_FEATURE_REV 2u' in read('src', 'app', 'rf.h') and '#define RF_MODE_CW          1u' in read('src', 'app', 'rf.h'),
-       'RF revision 2 adds the CW mode')
+    ok('#define RF_FEATURE_REV 3u' in read('src', 'app', 'rf.h') and '#define RF_MODE_CW          1u' in read('src', 'app', 'rf.h'),
+       'RF revision 3: the CW mode and the power levels')
     app_c = read('src', 'app', 'app.c')
     ok('if (UPD_Busy() || REMSET_Busy() || p != PROGRAM_IDLE) {' in app_c
        and app_c.index('RF_LinkTaken();') > app_c.index('if (UPD_Busy() || REMSET_Busy() || p != PROGRAM_IDLE) {'),

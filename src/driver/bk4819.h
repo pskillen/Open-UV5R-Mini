@@ -47,9 +47,12 @@ typedef enum { BK4819_TONE_OFF = 0, BK4819_TONE_CTCSS, BK4819_TONE_DCS_N, BK4819
 #define BK4819_REG30_VCO_CAL       (1u << 15)
 #define BK4819_REG30_PA_GAIN       (1u << 3)
 #define BK4819_REG30_MIC_ADC       (1u << 2)
+#define BK4819_REG30_TX_ON         0xC1FEu
 #define BK4819_REG40_TX_DEVIATION  (1u << 12)
 
 void     BK4819_Init(void);
+void     BK4819_RxBand(uint32_t freq_10hz);   /* REG_4F for the band, at every receive set-up (NRFB; NRF none) */
+void     BK4819_Filters(void);      /* once at power-on, after the calibration is read: NRFB's per-radio filter sets */
 uint16_t BK4819_ReadRegister(uint8_t reg);
 void     BK4819_WriteRegister(uint8_t reg, uint16_t value);
 
@@ -99,6 +102,7 @@ void     BK4819_SetPa(uint8_t bias, uint8_t gain);
 void     BK4819_TxMute(bool on);
 void     BK4819_SetMicGain(uint8_t gain);           /* 0..31, 0..63 on NRFB */
 void     BK4819_TxOn(void);
+void     BK4819_TxPrepare(void);                   /* TX path and VCO on, PA gate closed */
 void     BK4819_Beep(uint16_t hz);
 uint8_t  BK4819_GetNoise(void);
 uint16_t BK4819_GetVoiceLevel(void);         /* REG_64 */

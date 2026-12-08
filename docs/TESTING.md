@@ -67,3 +67,49 @@ equal byte for byte. There is no chip to clip a programmer onto: the flash is in
 
 `make flashimg BACKUP=<your internal backup>` makes a whole-flash image of our build for this route; only the app area differs
 from the backup.
+
+## Studio against our programming mode
+
+`node tests/studio_host.mjs [--studio PATH]` runs Codeplug Studio's own UV-5R Mini radio-io code (its stock target,
+`radio-io-uv5r-mini`) against `src/app/program.c` built for the PC (`tests/studio_host.c`, with `tests/chirp_host.c`'s fake
+external flash). It needs a codeplug-studio checkout with `npm ci` done (default `../codeplug-studio`, or `--studio`),
+and skips with a message without one. Studio's TypeScript is bundled with its own esbuild into `build/host`; nothing in
+the checkout changes. It takes about 30 s, because Studio's timers are real. It runs on Linux only (the PC build of the programming mode uses
+pthreads and file descriptor 3). The 3.2 s case below is timing-based, with about 0.2 s of margin against our 3 s
+session, so it can fail on a loaded machine; run it alone or through `jobq`. Checks:
+
+- Read: the handshake with the 5RMINI model check, firmware detection says stock, Studio's image equals the flash
+  (channels, DTMF and ANI, and the current slots of the settings and VFO logs).
+- Write: an unchanged library erases and changes nothing; an edited and an added channel land in flash with one erase
+  for the one changed sector; nothing at or past `0xB000` changes (calibration `0xF000`); a second Read returns what was
+  written.
+- Re-handshake timing: when a Write follows an idle Review longer than Studio's `sessionIdleMs` (1.5 s), Studio waits
+  until its `sessionEndedAfterMs` after the last frame and then redoes the ident. Our session lasts 3 s. The test
+  reads both values from Studio's layout and works out the time of the ident (the longer of the hold and
+  `sessionEndedAfterMs`). An ident that arrives inside our session is read as the start of a picture block (`P`), gets
+  no reply, and Studio gives up after its 8 s ident timeout; no flash is written, and a new connection works afterwards.
+  An ident at 3 s or later finds the session over and the Write completes. With `sessionEndedAfterMs` at 3.5 s (Studio
+  from PR 2083) every hold, 1.7 s to 4.0 s, completes; with 2.5 s (Studio before it) the holds of 1.7 s and 2.8 s fail
+  as described and 3.2 s and 4.0 s complete. Studio's Write stepper reconnects and re-reads when its Review step lasts
+  over 1.5 s (`programHoldSafeMs`), so the normal path should not land in that window; the protocol's own re-handshake
+  is the backstop that does.
+
+The zones sector `0xC000`-`0xCFFF`: `tests/studio_host.mjs` sets a zone intent on Studio's `Uv5rMiniProtocol`
+(`setZoneIntent`) and uploads. Studio sends its table frames, the header at `0xC000` first. Write verify passes, a read
+in the same session returns the table (blank past its end), the flash holds the encoded table after the session, a
+fresh session reads it back and Studio's zone reader decodes it, a shorter table over it leaves no stale bytes, and
+nothing outside `0x0000`-`0xAFFF` and `0xC000`-`0xCFFF` changes. The sector starts with a stale pattern. The firmware
+does not read the table yet (the reader comes in a later change). `tests/chirp_host.py` covers the sector with the same
+wire protocol: a short table over stale bytes leaves the rest blank, a read before the session ends returns what was
+written, a 4 KB table lands, and `W` at `0xB000`, `0xD000`, over the end of the sector, `0xEFC0` and `0xF000` is
+refused with the flash unchanged. `tests/fence_host.py` checks the fence itself: the real `fenced()` from
+`src/driver/extflash.c` against an independent list of the allowed ranges, including both ends of `0xC000`-`0xCFFF` and
+a write that runs past `0xD000`.
+
+Write ACK time of the first write in a new sector (computed, not a test): Studio waits 400 ms for each `W` ACK. The first `W` of a new sector flushes the
+dirty one first: erase 4 KB, program 16 pages with read-back, then read the new sector, about 13.4 KB over SPI.
+The emulator has no flash busy time, so this is computed. The chip's datasheet (Giantec GT25Q16A, V2.2) gives a
+sector erase of 2 ms typical, 7 ms maximum, and a page program of 1 ms typical, 1.5 ms maximum: 18 ms typical and 31 ms
+maximum of chip time. The bus time is 13.4 KB at an assumed under 5 us a byte on the SPI hardware (12 MHz) or
+under 15 us bit-banged (estimates, not counted from the driver): about 70 ms or 200 ms. The total stays under 250 ms in the worst case, inside the 400 ms. It is not measured
+on a radio, and it holds only for a chip with the datasheet's times (an older part with a 300 ms erase would not).

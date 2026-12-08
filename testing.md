@@ -11,18 +11,18 @@ For a radio that has not run an image in parts (core, system, apps) before. It r
 - \[-\] The radio starts and shows the main screen
 - \[-\] It starts as fast as before
 - \[-\] Switch off. Hold PTT-A + `=`, switch on: `UPDATE...` shows
-- \[ \] A full cable update from there works (**prove this before testing any patch**)
-- \[ \] Receive, transmit, menu, settings and channels are as before
-- \[ \] Every app opens: APPS, BLUETOOTH, ABOUT → SYSTEM INFO
-- \[ \] After a day of use: no restarts, nothing odd on the screen
+- [ ] A full cable update from there works (**prove this before testing any patch**)
+- [ ] Receive, transmit, menu, settings and channels are as before
+- [ ] Every app opens: APPS, BLUETOOTH, ABOUT → SYSTEM INFO
+- [ ] After a day of use: no restarts, nothing odd on the screen
 
 ## 2. Task manager (SYSTEM → TASK MANAGER)
 
-- \[ \] MEMORY: the numbers make sense; no bar is full
-- \[ \] STORAGE: core, system and apps
-- \[ \] RUNNING: CPU moves when you open SPECTRUM or FM RADIO
-- \[ \] APPS: the list is right; MENU opens one
-- \[ \] After 1.0.19 (TASK MANAGER is a module of the main flash now): it still opens from SYSTEM, the four pages as above, STACK is not 0
+- [ ] MEMORY: the numbers make sense; no bar is full
+- [ ] STORAGE: core, system and apps
+- [ ] RUNNING: CPU moves when you open SPECTRUM or FM RADIO
+- [ ] APPS: the list is right; MENU opens one
+- [ ] After 1.0.19 (TASK MANAGER is a module of the main flash now): it still opens from SYSTEM, the four pages as above, STACK is not 0
 
 ## 3. Updates in parts (charge the battery first)
 
@@ -30,459 +30,471 @@ On the page: Apps → connect. Or `python tools/radio_update.py`.
 
 By cable:
 
-- \[ \] Connecting shows the right apps and build
-- \[ \] With an older build in the radio, the radio shows UPDATE AVAILABLE
-- \[ \] EXIT on it: nothing changes
-- \[ \] Pressing MENU on the **page's** keypad does not start it
-- \[ \] The radio's screen stays on from the question to the restart, with BACKLIGHT at 5S and SLEEP on, also if the radio was asleep; a phone's screen too
-- \[ \] Updates over the cable no longer end with FAILED and `crc` (Sean saw it on every app): one small app, APRS, then the system
-- \[ \] Delete one app from the page (Sean: it failed on the build before this): the radio says DELETE THIS APP? and MENU DELETE, and it is gone after the restart
-- \[ \] Delete several from the page: DELETE THESE APPS? with their names
-- \[ \] Menu: hold EXIT on an app: DELETE?; EXIT keeps it; MENU deletes it, the radio carries on, the app sharing its flash sector still opens
-- \[ \] Menu: hold EXIT on FM RADIO: it asks before deleting it (an app since 1.0.22); a short EXIT on an app still goes back
-- \[ \] Menu: the version under OPEN
-- \[ \] After deleting on the radio: install the app again from the page
+- [ ] Connecting shows the right apps and build
+- [ ] With an older build in the radio, the radio shows UPDATE AVAILABLE
+- [ ] EXIT on it: nothing changes
+- [ ] Pressing MENU on the **page's** keypad does not start it
+- [ ] The radio's screen stays on from the question to the restart, with BACKLIGHT at 5S and SLEEP on, also if the radio was asleep; a phone's screen too
+- [ ] Updates over the cable no longer end with FAILED and `crc` (Sean saw it on every app): one small app, APRS, then the system
+- [ ] Delete one app from the page (Sean: it failed on the build before this): the radio says DELETE THIS APP? and MENU DELETE, and it is gone after the restart
+- [ ] Delete several from the page: DELETE THESE APPS? with their names
+- [ ] Menu: hold EXIT on an app: DELETE?; EXIT keeps it; MENU deletes it, the radio carries on, the app sharing its flash sector still opens
+- [ ] Menu: hold EXIT on FM RADIO: it asks before deleting it (an app since 1.0.22); a short EXIT on an app still goes back
+- [ ] Menu: the version under OPEN
+- [ ] After deleting on the radio: install the app again from the page
 - \[x\] First flash the build with layout 3: cause of the deletes coming back found (writes went 4 KB too low). The apps damaged before are back after it
-- \[ \] On an older build the Apps page says to flash once and offers nothing
+- [ ] On an older build the Apps page says to flash once and offers nothing
 - \[-\] Menu delete and page delete: the app is still gone after switching off and on (Sean: it came back). If it fails, note the words it shows (`FLASH LEFT ...`, `FLASH ERASE ...`)
 - \[x\] Install an app that was deleted: it is in the menu after the restart (Sean: it did not show up)
-- \[ \] FM RADIO stays open once it plays, with no signal and with the squelch at 1 (Sean: it fell back to the main screen)
-- \[ \] WATERFALL runs past 42 rows without starting again (Sean: reset after 3 lines)
-- \[ \] SPECTRUM, WEATHER and MARINE stay open 5 minutes with no call
-- \[ \] A real call in BREAKOUT, HAM REF or another app: the top bar turns green with A or B, the name or frequency and the strength; you hear it; the app goes on; its own bar is back 5 s after
-- \[ \] The same in FM RADIO, SPECTRUM and WATERFALL: the picture waits, you hear the call, and 5 s after it the app goes on (WATERFALL with its rows)
-- \[ \] The same for a call on the other side with dual watch: the bar says that side, and keys in a game don't cut the call
-- \[ \] PTT during such a call answers on the right side (PTT-A on A, PTT-B on B), the bar is red, the app stays open
-- \[ \] EXIT and MENU during such a call in SPECTRUM: EXIT closes the app, MENU goes to the main screen
-- \[ \] Main screen: after a call each side shows how long ago it was (seconds up to 60, then minutes); change channel and back: still there; nothing on a channel not heard; `0` in HEARD clears it
-- \[ \] TIMER: start it, leave the app: its time takes turns with the battery (3 s battery, 5 s timer) on the main screen, in the menu and in other apps
-- \[ \] TIMER: the countdown beeps at zero with the app closed, also with the screen asleep; `#` (again) starts it over
-- \[ \] EXIT is back everywhere: typing, then a page (FM RDS, APRS details and settings, BLE SCAN details), then the app, then the menu page it was opened from
-- \[ \] EXIT while MORSE or CW BEACON sends: stops; EXIT again leaves. SPECTRUM listening: EXIT sweeps again
-- \[ \] SYSTEM INFO and BT INFO: only EXIT leaves
-- \[ \] WEATHER and MARINE: no gap in the sound (Sean: a hiccup every second)
-- \[ \] After a full flash of the newest commit the page offers no update; a commit without firmware changes offers none either (Sean: it did)
-- \[ \] The question says what is new; UP and DOWN scroll it
-- \[ \] Update everything (system and apps): one MENU press, one restart, and it does not ask again after
-- \[ \] Connect again after an update: no second question for the same thing
-- \[ \] Install all the others: one restart
-- \[ \] A write that fails: the radio and the page say why (note the words here)
-- \[ \] Remove SNAKE: gone from the menu after the restart, all else there
-- \[ \] Install SNAKE again: it plays
-- \[ \] Several installs and deletes in one go: one MENU press, one restart
-- \[ \] The page connects again by itself after the restart (cable)
-- \[ \] Remove one small app: the one sharing its flash sector still opens (WEATHER and HEARD share one)
-- \[ \] Update one small app: the same
-- \[ \] Switch off right while an app is being written: the others still work (its sector neighbour may be gone)
-- \[ \] Update all apps
-- \[ \] Update one app
-- \[ \] Update the system: progress on the screen, then the new build in ABOUT
-- \[ \] Settings, channels and calibration are the same after it
-- \[ \] PTT-A + `=` still shows `UPDATE...` after it
-- \[ \] Pull the cable while an app is coming in: LINK LOST, the radio carries on
-- \[ \] Pull the cable while the system is coming in: the same
-- \[ \] Switch off in the middle of INSTALLING UPDATE, then on: it goes on and finishes
-- \[ \] The same three times, at different points
-- \[ \] With the battery under 20 %: refused
-- \[ \] PTT during an update: NO TX: UPDATING
-- \[ \] A long time without an answer: the question goes away
+- [ ] FM RADIO stays open once it plays, with no signal and with the squelch at 1 (Sean: it fell back to the main screen)
+- [ ] WATERFALL runs past 42 rows without starting again (Sean: reset after 3 lines)
+- [ ] SPECTRUM, WEATHER and MARINE stay open 5 minutes with no call
+- [ ] A real call in BREAKOUT, HAM REF or another app: the top bar turns green with A or B, the name or frequency and the strength; you hear it; the app goes on; its own bar is back 5 s after
+- [ ] The same in FM RADIO, SPECTRUM and WATERFALL: the picture waits, you hear the call, and 5 s after it the app goes on (WATERFALL with its rows)
+- [ ] The same for a call on the other side with dual watch: the bar says that side, and keys in a game don't cut the call
+- [ ] PTT during such a call answers on the right side (PTT-A on A, PTT-B on B), the bar is red, the app stays open
+- [ ] EXIT and MENU during such a call in SPECTRUM: EXIT closes the app, MENU goes to the main screen
+- [ ] Main screen: after a call each side shows how long ago it was (seconds up to 60, then minutes); change channel and back: still there; nothing on a channel not heard; `0` in HEARD clears it
+- [ ] TIMER: start it, leave the app: its time takes turns with the battery (3 s battery, 5 s timer) on the main screen, in the menu and in other apps
+- [ ] TIMER: the countdown beeps at zero with the app closed, also with the screen asleep; `#` (again) starts it over
+- [ ] EXIT is back everywhere: typing, then a page (FM RDS, APRS details and settings, BLE SCAN details), then the app, then the menu page it was opened from
+- [ ] EXIT while MORSE or CW BEACON sends: stops; EXIT again leaves. SPECTRUM listening: EXIT sweeps again
+- [ ] SYSTEM INFO and BT INFO: only EXIT leaves
+- [ ] WEATHER and MARINE: no gap in the sound (Sean: a hiccup every second)
+- [ ] After a full flash of the newest commit the page offers no update; a commit without firmware changes offers none either (Sean: it did)
+- [ ] The question says what is new; UP and DOWN scroll it
+- [ ] Update everything (system and apps): one MENU press, one restart, and it does not ask again after
+- [ ] Connect again after an update: no second question for the same thing
+- [ ] Install all the others: one restart
+- [ ] A write that fails: the radio and the page say why (note the words here)
+- [ ] Remove SNAKE: gone from the menu after the restart, all else there
+- [ ] Install SNAKE again: it plays
+- [ ] Several installs and deletes in one go: one MENU press, one restart
+- [ ] The page connects again by itself after the restart (cable)
+- [ ] Remove one small app: the one sharing its flash sector still opens (WEATHER and HEARD share one)
+- [ ] Update one small app: the same
+- [ ] Switch off right while an app is being written: the others still work (its sector neighbour may be gone)
+- [ ] Update all apps
+- [ ] Update one app
+- [ ] Update the system: progress on the screen, then the new build in ABOUT
+- [ ] Settings, channels and calibration are the same after it
+- [ ] PTT-A + `=` still shows `UPDATE...` after it
+- [ ] Pull the cable while an app is coming in: LINK LOST, the radio carries on
+- [ ] Pull the cable while the system is coming in: the same
+- [ ] Switch off in the middle of INSTALLING UPDATE, then on: it goes on and finishes
+- [ ] The same three times, at different points
+- [ ] With the battery under 20 %: refused
+- [ ] PTT during an update: NO TX: UPDATING
+- [ ] A long time without an answer: the question goes away
 
 By Bluetooth (BT SERIAL, press 9). The last try (1.0.0) lost the link after a few seconds; the fix is untried, so check that first:
 
-- \[ \] BT SERIAL stays connected for five minutes
-- \[ \] Connecting shows the apps
-- \[ \] The question shows on the radio and the link stays
-- \[ \] Update one app
-- \[ \] Update the system as a patch
-- \[ \] Update the whole system (1 to 2 minutes expected)
-- \[ \] Walk out of range in the middle: the radio carries on
+- [ ] BT SERIAL stays connected for five minutes
+- [ ] Connecting shows the apps
+- [ ] The question shows on the radio and the link stays
+- [ ] Update one app
+- [ ] Update the system as a patch
+- [ ] Update the whole system (1 to 2 minutes expected)
+- [ ] Walk out of range in the middle: the radio carries on
 
 Faster Bluetooth (1.0.9), BLUETOOTH ON, timed before and after:
 
-- \[ \] An app and a whole system over Bluetooth from the PC: quicker, no more lines sent again than before
-- \[ \] The link holds through it, and 5 minutes idle after it
-- \[ \] When the link stops in the middle, the page connects again by itself and the update goes on
-- \[ \] With 48 receive buffers (after 1.0.9): long sending as fast as the PC can no longer loses the link
-- \[ \] The remote's picture and keys are quicker
-- \[ \] The same from a phone
-- \[ \] BITCHAT beside it still works
+- [ ] An app and a whole system over Bluetooth from the PC: quicker, no more lines sent again than before
+- [ ] The link holds through it, and 5 minutes idle after it
+- [ ] When the link stops in the middle, the page connects again by itself and the update goes on
+- [ ] With 48 receive buffers (after 1.0.9): long sending as fast as the PC can no longer loses the link
+- [ ] The remote's picture and keys are quicker
+- [ ] The same from a phone
+- [ ] BITCHAT beside it still works
 
 Apps in the external flash (1.0.8). Keep the last cable-installable file at hand.
 
-- \[ \] After the system update everything that was in the radio still opens, before anything is moved
-- \[ \] The Apps page shows two memories; CALC and BITCHAT in the main flash say *Can move*; **Update everything** moves them, HAM REF too; all open after the restart
-- \[ \] The external flash's data is as before: calibration (power, squelch), channels, settings, power-on picture
-- \[ \] After the RAM fix for FM transmit (the power-on picture and calibration are read through the shared scratch RAM): the picture shows whole at power-on, HIGH/LOW power and the squelch act as before
-- \[ \] A build with FM transmit ticked on the web page builds and starts
-- \[ \] CALC, BREAKOUT, GLASS opened one after the other: each opens within a second (how long?), the right one, and works
-- \[ \] The same app again opens at once; after switching off and on too
-- \[ \] Thirty times back and forth between two of them: never a wrong screen, a hang or a restart
-- \[ \] Bluetooth on and the remote linked while one is opened: the link stays, or comes back
-- \[ \] FM radio playing, then an app opened from a key: the sound stops and it opens
-- \[ \] BITCHAT in the background, BREAKOUT opened and left: BITCHAT is back by itself
-- \[ \] A message for TEXT or AES TEXT by its calling tone opens it, AES TEXT from the external flash
-- \[ \] EXIT held on such an app in the menu, MENU: deleted; installed again from the page
-- \[ \] BUTTON MAP: a key on an app of the external flash opens it
-- \[ \] All fifteen of ours installed; TASK MANAGER: both bars, the apps with +, MENU opens one
-- \[ \] Power switched off while an app is being sent, and while one is opened: the radio starts, the app is the old or the new one, or says so
-- \[ \] The page: an app changed in UV-5R-Mini-Apps is offered within ten minutes
-- \[ \] An app over 16 KB (RX-P25 1.1, 38 KB) installs from the page and opens (from the big slot); then CALC, then it again: each the right one
-- \[ \] A system update with a big app installed: afterwards it opens again (it is copied back into the slot)
+- [ ] After the system update everything that was in the radio still opens, before anything is moved
+- [ ] The Apps page shows two memories; CALC and BITCHAT in the main flash say *Can move*; **Update everything** moves them, HAM REF too; all open after the restart
+- [ ] The external flash's data is as before: calibration (power, squelch), channels, settings, power-on picture
+- [ ] After the RAM fix for FM transmit (the power-on picture and calibration are read through the shared scratch RAM): the picture shows whole at power-on, HIGH/LOW power and the squelch act as before
+- [ ] A build with FM transmit ticked on the web page builds and starts
+- [ ] CALC, BREAKOUT, GLASS opened one after the other: each opens within a second (how long?), the right one, and works
+- [ ] The same app again opens at once; after switching off and on too
+- [ ] Thirty times back and forth between two of them: never a wrong screen, a hang or a restart
+- [ ] Bluetooth on and the remote linked while one is opened: the link stays, or comes back
+- [ ] FM radio playing, then an app opened from a key: the sound stops and it opens
+- [ ] BITCHAT in the background, BREAKOUT opened and left: BITCHAT is back by itself
+- [ ] A message for TEXT or AES TEXT by its calling tone opens it, AES TEXT from the external flash
+- [ ] EXIT held on such an app in the menu, MENU: deleted; installed again from the page
+- [ ] BUTTON MAP: a key on an app of the external flash opens it
+- [ ] All fifteen of ours installed; TASK MANAGER: both bars, the apps with +, MENU opens one
+- [ ] Power switched off while an app is being sent, and while one is opened: the radio starts, the app is the old or the new one, or says so
+- [ ] The page: an app changed in UV-5R-Mini-Apps is offered within ten minutes
+- [ ] An app over 16 KB (RX-P25 1.1, 38 KB) installs from the page and opens (from the big slot); then CALC, then it again: each the right one
+- [ ] A system update with a big app installed: afterwards it opens again (it is copied back into the slot)
 
 ## 4. Everyday use
 
-- \[ \] Dual watch: 2 s on a side after a signal, half a second after a transmission
-- \[ \] The DW tag goes away while dual watch is paused and comes back
+- [ ] Dual watch: 2 s on a side after a signal, half a second after a transmission
+- [ ] The DW tag goes away while dual watch is paused and comes back
 - \[x\] Dual watch while an app is open
-- \[ \] Fast scan: faster, stops on a signal, doesn't skip weak ones
-- \[ \] Scan with a signal on one channel and on one VFO frequency (squelch 3): it stops there and stays, with and without a receive tone (before 2026-12-02 it ran past)
-- \[ \] Another station stops sending: no rush of noise at the end (strong and weak signal, simplex and through a repeater); weak or moving signals are not chopped up
-- \[ \] A receive-only channel: a TX crossed out in red on the big line, left of its name or frequency; PTT still says RX ONLY CHANNEL
-- \[ \] Squelch tag at the right of each side's tags (SQ3), none in the top bar; with two different tones it is only the digit; the DW tag sits by the F
-- \[ \] Scan: skip a channel while scanning
-- \[ \] Scan from / scan to in the menu
-- \[ \] Reverse (listen on the repeater's input)
-- \[ \] Channel to VFO
-- \[ \] SHOW A / SHOW B in the menu
-- \[ \] A call while an app is open leaves the app open, with its state (see the green bar boxes in section 3)
-- \[ \] Each VFO keeps its own squelch
-- \[ \] Battery save and sleep; wakes for a call
-- \[ \] Sleep overnight on a full battery: what BATTERY says in the evening and the morning (before 2026-11-29 the battery was empty by morning)
-- \[ \] Asleep, no restart: ABOUT does not say RESTARTED after a night (the CPU now stops between ticks, new)
-- \[ \] Asleep: a key and both PTTs still wake it, the power switch still turns it off, and the cable remote still reaches it
-- \[ \] Woken by a call, it goes back to sleep about 15 s after the call
-- \[ \] Asleep with SPECTRUM or WATERFALL open: it sleeps, and a key brings the app back
-- \[ \] Asleep with FM RADIO or WEATHER open: it plays on
-- \[ \] First call after a sleep on VHF and on UHF: as strong as before (the receive switches are turned off asleep)
-- \[ \] Dual watch in SNAKE or BREAKOUT while pressing keys all the time
-- \[ \] Typing with the keys; `#` switches letters and numbers; caps
-- \[ \] Power-off with the switch
-- \[ \] MENU → SYSTEM: BATTERY, BAT SAVE, SLEEP, LOCK PTT, = PRESS, = DOUBLE, = HOLD keep what they were set to before this build, change, and stay after off and on (their code was rewritten for the Tools tab)
-- \[ \] MENU → SYSTEM → BUTTON MAP: opens, EXIT goes back to its row; = PRESS, = DOUBLE, = HOLD are as they were set before this build
-- \[ \] BUTTON MAP: an app on LAMP PRESS, A/B HOLD, V/M HOLD, MENU HOLD and the = keys opens; still set after off and on
-- \[ \] BUTTON MAP: A/B, V/M and MENU tapped work as before, also with a hold set; the flashlight key held is still the help page
-- \[ \] BUTTON MAP: MONITOR on a hold is open while the key is down; with an action on LAMP PRESS the light still works in apps and menus
-- \[ \] 840–1300 MHz: type `1296*5` MENU, 915000, 840000; UP over 660 goes to 840; something strong is heard (a 900 MHz signal near by); PTT there is refused
-- \[ \] The same in SPECTRUM and WATERFALL; 18–660 MHz is as before
-- \[ \] MENU: BANDWIDTH, MODULATION, SCAN MODE, TSCAN SAVE, RX TONE and TX TONE step through all values, both ways
-- \[ \] AM FIX (SYSTEM): airband, near and far stations, on and off: which sounds better; the squelch still opens and closes; the S-meter doesn't jump
-- \[ \] MODULATION, USB: an SSB station on 2 m or 70 cm (or another radio's carrier, which gives a tone that changes as you tune) with squelch 0; is speech understood
-- \[ \] USB: UP and DOWN tune by 0.1 to 4 kHz (a 25th of STEP); PTT says NO TX IN AM/USB
-- \[ \] After USB or AM, FM on the same side and the other side sounds as before, with dual watch too; the spectrum as before
-- \[ \] USB is still chosen after switching off and on
+- [ ] Fast scan: faster, stops on a signal, doesn't skip weak ones
+- [ ] Scan with a signal on one channel and on one VFO frequency (squelch 3): it stops there and stays, with and without a receive tone (before 2026-12-02 it ran past)
+- [ ] Another station stops sending: no rush of noise at the end (strong and weak signal, simplex and through a repeater); weak or moving signals are not chopped up
+- [ ] Frequency trim (`0xF216`, needs an SDR or a counter): on a radio with `F216 = 9`, the carrier on a known channel moves about +70 Hz at 145 MHz and +210 Hz at 435 MHz compared with the build before; TEXT and AES TEXT still receive on that channel
+- [ ] Squelch at 185 MHz (180-199 MHz) opens at the `0xF0C9` threshold less `0xF0F0`, whatever the level, on a radio whose `0xF0F9` differs from `0xF0F0`; below 130 MHz it is the same as before
+- [ ] A receive-only channel: a TX crossed out in red on the big line, left of its name or frequency; PTT still says RX ONLY CHANNEL
+- [ ] Squelch tag at the right of each side's tags (SQ3), none in the top bar; with two different tones it is only the digit; the DW tag sits by the F
+- [ ] Scan: skip a channel while scanning
+- [ ] Scan from / scan to in the menu
+- [ ] Reverse (listen on the repeater's input)
+- [ ] Channel to VFO
+- [ ] SHOW A / SHOW B in the menu
+- [ ] A call while an app is open leaves the app open, with its state (see the green bar boxes in section 3)
+- [ ] Each VFO keeps its own squelch
+- [ ] Battery save and sleep; wakes for a call
+- [ ] Sleep overnight on a full battery: what BATTERY says in the evening and the morning (before 2026-11-29 the battery was empty by morning)
+- [ ] Asleep, no restart: ABOUT does not say RESTARTED after a night (the CPU now stops between ticks, new)
+- [ ] Asleep: a key and both PTTs still wake it, the power switch still turns it off, and the cable remote still reaches it
+- [ ] Woken by a call, it goes back to sleep about 15 s after the call
+- [ ] Asleep with SPECTRUM or WATERFALL open: it sleeps, and a key brings the app back
+- [ ] Asleep with FM RADIO or WEATHER open: it plays on
+- [ ] First call after a sleep on VHF and on UHF: as strong as before (the receive switches are turned off asleep)
+- [ ] Dual watch in SNAKE or BREAKOUT while pressing keys all the time
+- [ ] Typing with the keys; `#` switches letters and numbers; caps
+- [ ] Power-off with the switch
+- [ ] MENU → SYSTEM: BATTERY, BAT SAVE, SLEEP, LOCK PTT, = PRESS, = DOUBLE, = HOLD keep what they were set to before this build, change, and stay after off and on (their code was rewritten for the Tools tab)
+- [ ] MENU → SYSTEM → BUTTON MAP: opens, EXIT goes back to its row; = PRESS, = DOUBLE, = HOLD are as they were set before this build
+- [ ] BUTTON MAP: an app on LAMP PRESS, A/B HOLD, V/M HOLD, MENU HOLD and the = keys opens; still set after off and on
+- [ ] BUTTON MAP: A/B, V/M and MENU tapped work as before, also with a hold set; the flashlight key held is still the help page
+- [ ] BUTTON MAP: MONITOR on a hold is open while the key is down; with an action on LAMP PRESS the light still works in apps and menus
+- [ ] 840–1300 MHz: type `1296*5` MENU, 915000, 840000; UP over 660 goes to 840; something strong is heard (a 900 MHz signal near by); PTT there is refused
+- [ ] The same in SPECTRUM and WATERFALL; 18–660 MHz is as before
+- [ ] MENU: BANDWIDTH, MODULATION, SCAN MODE, TSCAN SAVE, RX TONE and TX TONE step through all values, both ways
+- [ ] AM FIX (SYSTEM): airband, near and far stations, on and off: which sounds better; the squelch still opens and closes; the S-meter doesn't jump
+- [ ] MODULATION, USB: an SSB station on 2 m or 70 cm (or another radio's carrier, which gives a tone that changes as you tune) with squelch 0; is speech understood
+- [ ] USB: UP and DOWN tune by 0.1 to 4 kHz (a 25th of STEP); PTT says NO TX IN AM/USB
+- [ ] After USB or AM, FM on the same side and the other side sounds as before, with dual watch too; the spectrum as before
+- [ ] USB is still chosen after switching off and on
 
 ## 5. Apps
 
-- \[ \] WEATHER: finds the strongest channel; keys 1–7, up and down
-- \[ \] WEATHER 1.1: opens on the strongest channel every time (each read three times)
-- \[ \] A fading station is no longer cut into pieces: a dip under what was being heard is not cut (2026-12-05)
-- \[ \] The noise burst after a call is still gone: 100 ms of the level staying 8 dB under what was being heard mutes it, before the chip closes
-- \[ \] A strong signal is still heard on a radio whose RSSI reads under the squelch's open level: the two are never compared (2026-12-05, it went silent)
-- \[ \] Squelch 1 opens on a weak station the monitor hears (162.400 read -118 dBm), stays open while it is there and closes when it goes; 2 to 9 open on progressively stronger signals (2026-12-05: no level but 0 opened on it)
-- \[ \] TIMER: start it, EXIT, open TIMER again: it shows the time still running and keeps counting (the app takes the clocks back)
-- \[ \] DTMF: hold PTT and press a digit, * or #: the tone goes out while the key is down (1.0.20 sent none)
-- \[ \] An app that transmits (SPECTRUM or a game keys through its own leave, TONECALL): left with EXIT while it is keyed, the
+- [ ] WEATHER: finds the strongest channel; keys 1–7, up and down
+- [ ] WEATHER 1.1: opens on the strongest channel every time (each read three times)
+- [ ] A fading station is no longer cut into pieces: a dip under what was being heard is not cut (2026-12-05)
+- [ ] The noise burst after a call is still gone: 100 ms of the level staying 8 dB under what was being heard mutes it, before the chip closes
+- [ ] A strong signal is still heard on a radio whose RSSI reads under the squelch's open level: the two are never compared (2026-12-05, it went silent)
+- [ ] Squelch 1 opens on a weak station the monitor hears (162.400 read -118 dBm), stays open while it is there and closes when it goes; 2 to 9 open on progressively stronger signals (2026-12-05: no level but 0 opened on it)
+- [ ] TIMER: start it, EXIT, open TIMER again: it shows the time still running and keeps counting (the app takes the clocks back)
+- [ ] DTMF: hold PTT and press a digit, * or #: the tone goes out while the key is down (1.0.20 sent none)
+- [ ] An app that transmits (SPECTRUM or a game keys through its own leave, TONECALL): left with EXIT while it is keyed, the
   transmission ends with it, the red LED goes out and receive comes back
-- \[ \] TX TIMEOUT 0 (unlimited): a PTT held for two minutes is not cut, and the next PTT works
-- \[ \] TX TIMEOUT 3: a held PTT ends at 45 s; TX TIMEOUT 8: at 120 s, as before (the 60 s ceiling is the app's)
-- \[ \] An app's transmission (TONECALL, MORSE 1) ends by itself with TX TIME OUT and a beep: at 15 s X TX TIMEOUT when
+- [ ] TX TIMEOUT 0 (unlimited): a PTT held for two minutes is not cut, and the next PTT works
+- [ ] TX TIMEOUT 3: a held PTT ends at 45 s; TX TIMEOUT 8: at 120 s, as before (the 60 s ceiling is the app's)
+- [ ] An app's transmission (TONECALL, MORSE 1) ends by itself with TX TIME OUT and a beep: at 15 s X TX TIMEOUT when
   that is 1 to 3 (45 s at 3), else at 60 s (so the same at TX TIMEOUT 0 and 8); a PTT pressed under a `ptt_stays` app
   (SIGNAL METER) is still the radio's and keeps TX TIMEOUT
-- \[ \] FM RADIO's transmitter (`ENABLE_APP_FMTX`, dummy load): a broadcast is not cut after a minute
-- \[ \] VFO to channel mode goes back to the channel you were on, not channel 1
-- \[ \] ABOUT and SYSTEM INFO show the release number when installed from a release, the commit otherwise
-- \[ \] FM RADIO (an app since 1.0.22): opens with 0 on the main screen and from APPS; plays, seeks, RDS, volume, a call over it, plays on asleep, as before
-- \[ \] KEYS 1.2 (an example, on the page): the KEPT count goes up by one each time it opens — wait at least 5 s after
+- [ ] FM RADIO's transmitter (`ENABLE_APP_FMTX`, dummy load): a broadcast is not cut after a minute
+- [ ] VFO to channel mode goes back to the channel you were on, not channel 1
+- [ ] ABOUT and SYSTEM INFO show the release number when installed from a release, the commit otherwise
+- [ ] FM RADIO (an app since 1.0.22): opens with 0 on the main screen and from APPS; plays, seeks, RDS, volume, a call over it, plays on asleep, as before
+- [ ] KEYS 1.2 (an example, on the page): the KEPT count goes up by one each time it opens — wait at least 5 s after
   the previous save, or the save is refused and the screen's count leads the stored one — and is still there after
   EXIT and a restart (its own two sectors of the external flash); taking it off the shelf removes the count with it
-- \[ \] KEYS (an example, on the page): PTT and MENU are the app's — A and B count on PTT and the radio does not
+- [ ] KEYS (an example, on the page): PTT and MENU are the app's — A and B count on PTT and the radio does not
   transmit, MENU counts and the app stays, EXIT leaves; with PTT held at EXIT, the radio is still receiving and the next
   PTT is the radio's
-- \[ \] HEARD: lists calls; MENU goes to one; 0 clears
-- \[ \] FREQ COPY: frequency and tone of a nearby radio; the tone scan can be left with EXIT; MENU saves
-- \[ \] MORSE: reads code off the air; typing; 1 transmits; 2 plays; 3 practice
-- \[ \] CW decode on the main screen: no false letters on noise
-- \[ \] CW BEACON: one ID, then every 10 minutes
-- \[ \] APRS: the call sign, position and beacon set before this build are still there
-- \[ \] APRS: hears packets; sends a beacon that another station hears
-- \[ \] APRS: OK counts up on real packets in mode M1 (the new receive values)
-- \[ \] APRS: 2 opens messages; write one, SEND, the screen says IT WAS RECEIVED when the other station answers
-- \[ \] APRS: a message to you opens by itself; MENU answers it; a numbered one is acknowledged on the air
-- \[ \] APRS: EXIT steps back: typing, message, messages, list
-- \[ \] Menu: RX TONE, TX TONE, OFFSET and the rest show their values (Sean: all said 74)
-- \[ \] SUB-GHZ: decodes a remote
-- \[ \] SPECTRUM, SIGNAL METER, CHANNELS after the move to modules
-- \[ \] SPECTRUM (and WATERFALL) show bars and mark a strong signal, with Bluetooth connected and after FM RADIO too (the 3.2 ms settle now in real time)
-- \[ \] FM RADIO, its presets, and RDS on a strong station
+- [ ] HEARD: lists calls; MENU goes to one; 0 clears
+- [ ] FREQ COPY: frequency and tone of a nearby radio; the tone scan can be left with EXIT; MENU saves
+- [ ] MORSE: reads code off the air; typing; 1 transmits; 2 plays; 3 practice
+- [ ] CW decode on the main screen: no false letters on noise
+- [ ] CW BEACON: one ID, then every 10 minutes
+- [ ] APRS: the call sign, position and beacon set before this build are still there
+- [ ] APRS: hears packets; sends a beacon that another station hears
+- [ ] APRS: OK counts up on real packets in mode M1 (the new receive values)
+- [ ] APRS: 2 opens messages; write one, SEND, the screen says IT WAS RECEIVED when the other station answers
+- [ ] APRS: a message to you opens by itself; MENU answers it; a numbered one is acknowledged on the air
+- [ ] APRS: EXIT steps back: typing, message, messages, list
+- [ ] Menu: RX TONE, TX TONE, OFFSET and the rest show their values (Sean: all said 74)
+- [ ] SUB-GHZ: decodes a remote
+- [ ] SPECTRUM, SIGNAL METER, CHANNELS after the move to modules
+- [ ] SPECTRUM (and WATERFALL) show bars and mark a strong signal, with Bluetooth connected and after FM RADIO too (the 3.2 ms settle now in real time)
+- [ ] FM RADIO, its presets, and RDS on a strong station
 - \[x\] BREAKOUT
-- \[ \] SNAKE after the move to modules; a new game waits for the first steering key
-- \[ \] WATERFALL: colours match what is on the air; the marker and MENU tune there; it keeps up
-- \[ \] FREQ LIST: MENU tunes the VFO
-- \[ \] MARINE: a channel is heard; `=` ship / coast; UP and DOWN skip to the next valid one
-- \[ \] ANTENNA: typing a frequency, `*` the factor
-- \[ \] TIMER: both keep counting while closed; the beep at zero is heard; `#` starts again by itself; PTT leaves it open
-- \[ \] HAM REF: all four sections scroll to the end
-- \[ \] SERIAL (an example, on the page): the PC's terminal sees the line MENU sends, and what is typed there counts
+- [ ] SNAKE after the move to modules; a new game waits for the first steering key
+- [ ] WATERFALL: colours match what is on the air; the marker and MENU tune there; it keeps up
+- [ ] FREQ LIST: MENU tunes the VFO
+- [ ] MARINE: a channel is heard; `=` ship / coast; UP and DOWN skip to the next valid one
+- [ ] ANTENNA: typing a frequency, `*` the factor
+- [ ] TIMER: both keep counting while closed; the beep at zero is heard; `#` starts again by itself; PTT leaves it open
+- [ ] HAM REF: all four sections scroll to the end
+- [ ] SERIAL (an example, on the page): the PC's terminal sees the line MENU sends, and what is typed there counts
   in the app; with the app open, a CHIRP read over the cable still starts (its hello ends the app's session) and the
   radio does not transmit while the cable is in use
-- \[ \] KEYS (`web/examples`): PTT-A and PTT-B count in the app and do not key the radio; EXIT with PTT held leaves
+- [ ] KEYS (`web/examples`): PTT-A and PTT-B count in the app and do not key the radio; EXIT with PTT held leaves
   nothing transmitting, and PTT does nothing until it is pressed again; after the app leaves, a fresh PTT keys the radio
-- \[ \] PINS (PC6): an app that claims PC6 as an output drives a meter on pin 34, reads it back, and leaves it an input
+- [ ] PINS (PC6): an app that claims PC6 as an output drives a meter on pin 34, reads it back, and leaves it an input
   with no pulls after EXIT, after an eviction and after the power switch
-- \[ \] WIRE (PC6): an app's 24 kHz stream on the soldered wire shows the receiver's audio; it stops on EXIT and does
+- [ ] WIRE (PC6): an app's 24 kHz stream on the soldered wire shows the receiver's audio; it stops on EXIT and does
   not clash with FM or WIRE
-- \[ \] RF (APP_RF): an app declaring `APP_RF` keys only inside the amateur bands, at the channel's calibrated power,
+- [ ] RF (APP_RF): an app declaring `APP_RF` keys only inside the amateur bands, at the channel's calibrated power,
   and `key off`, RELEASE, EXIT, an eviction, the power switch and a CHIRP session all end in receive; a second request
   while it holds the radio is refused, and so is a request while it holds PC6, the wire or the fast clock; a
   transmission ended by the ceiling, TOT or low battery, and an app that stopped using the session, all leave receive and the
   frequency back (a tick that never returns needs the watchdog, DECISIONS 3)
-- \[ \] RF sidetone: the beep is heard and CANCEL stops it at once, with no click or held audio; the receive overlay
+- [ ] RF sidetone: the beep is heard and CANCEL stops it at once, with no click or held audio; the receive overlay
   refuses every mode but off, and off leaves the squelch as it was
-- \[ \] CW (MORSE → 5 → 1, a system with RF revision 2): PTT-A is a dit, PTT-B a dah, 7 flips iambic A/B, 8 swaps the
-  paddles, UP/DOWN sets 5-40 WPM; every mark is a carrier on the channel's own frequency and power, the sidetone is
-  heard on the speaker only, and between marks the receiver is back (QSK). 2 is local practice and never transmits
+- [ ] CW on MORSE 1.5 with RF revision 2. PTT-A is a dit and PTT-B a dah. Keys 7 and 8 select iambic A/B and swap the
+  paddles. Use 4 and 6 for WPM and UP/DOWN to tune. Check the keyed carrier at the displayed TX frequency, local
+  sidetone, and the 700 Hz receive beat at the RX frequency before and between marks when starting from an FM VFO.
+  Exit and check that ordinary FM audio returns.
+- [ ] In standalone WATERFALL, move the marker and press MENU: the main VFO opens at that frequency, also with MORSE
+  installed.
+- [ ] MORSE with dual watch on: no switching to the other side while sending or hearing; it resumes after 5 s of quiet.
+  Paddles plugged in at power-on work.
 - \[x\] NRFB, 2026-12-07: the operator confirmed the paddle response fix on CW3 with MORSE 1.5.
-- \[ \] Compare short taps on both paddles in LOCAL and QSK. Hold a paddle through EXIT and check that
+- [ ] Compare short taps on both paddles in LOCAL and QSK. Hold a paddle through EXIT and check that
   voice PTT waits for the next press.
-- \[ \] CW without a permit to transmit: a channel outside the amateur bands, a receive-only channel, an erased
-  calibration endpoint (`NO CW: CALIB FF`), low battery and an open cable session (`SERIAL WAIT`) each refuse before a
-  mark, and the screen says which; plugging the programming cable in during QSK stops it and the next mark needs both
-  paddles released
-- \[ \] CW capacity: hold PTT-A at 5 WPM for a minute (60 s ceiling), stop with the TOT, and EXIT mid-mark: each ends
+- [ ] CW without a permit to transmit: a channel outside the amateur bands, a receive-only channel, an erased
+  calibration endpoint (`NO CW: CALIB FF`) or low battery each refuses before a mark and the screen says which.
+- [ ] While MORSE owns both paddles, send data over the wired cable and check that CW continues. Leave MORSE and
+  retry a fresh wired monitor or CHIRP request. A Bluetooth update request should still close MORSE and ask for
+  approval with TX off.
+- [ ] CW capacity: hold PTT-A at 5 WPM for a minute (60 s ceiling), stop with the TOT, and EXIT mid-mark: each ends
   in receive with the PA off, and EXIT gives the paddles back without a voice PTT
-- \[ \] RF timings: `prepare` then `key` on a bench radio shows the CW build's 4 ms ramp down, 1 ms dead time and 5 ms
+- [ ] RF timings: `prepare` then `key` on a bench radio shows the CW build's 4 ms ramp down, 1 ms dead time and 5 ms
   settle (the requested 10 ms gap; the host test uses a stub clock), and the PA is off; the display and link are not
   deferred because the real-time session is refused (DECISIONS 9.2), so this box only confirms the PA and receive timing
-- \[ \] PERF: measure the timer's rate at level 1 on a radio (SYSTEM_Ms against a stopwatch; the arithmetic is
+- [ ] PERF: measure the timer's rate at level 1 on a radio (SYSTEM_Ms against a stopwatch; the arithmetic is
   2.5 MHz, bcast.c measures its own), set `PERF_FAST_MEASURED`, then level 1 makes the app's timing faster and level 0
   puts it back; with the level on, it is refused while BT SERIAL is connected, while CHIRP programs, while an update
   runs and while the wire samples; leaving the app, a call, programming taking the radio all restore the clock
   as voice again; the power switch still turns the radio off with the app open
-- \[ \] DODGE: keys are fast enough to play; MENU plays again
-- \[ \] REFLEX: green comes at random; the time looks right
+- [ ] DODGE: keys are fast enough to play; MENU plays again
+- [ ] REFLEX: green comes at random; the time looks right
 
 - \[x\] POWER TEST (`tests/powertest_app.c`): 1 LATCH, 2 SWITCH, 3 HANG (2026-12-01: POWER STAYED ON, OFF BY SWITCH, STOPPED AT 4.0 S)
 - \[x\] POWER TEST: 5 STAY ON: the radio keeps running with the switch off (2026-12-01)
-- \[ \] POWER TEST: 5 STAY ON: it goes on when it is switched on again; left alone, it is off after 60 s
-- \[ \] POWER TEST: after it the radio's name, channels and settings are as before
-- \[ \] Battery empty (6.0 V or less, half a minute): EMPTY: KEY = 5 MIN and beeps; a key: on for five minutes more
-- \[ \] No key: half a minute later it is dark and silent; a key or PTT shows BATTERY EMPTY and the voltage for five seconds
-- \[ \] Dark: the power switch turns it off; switched on again with the battery still empty: a minute, then dark again
-- \[ \] Dark, charger in: it starts by itself some time later (6.40 V for ten seconds); ABOUT does not say RESTARTED; settings as before
-- \[ \] It never says EMPTY on a battery that is not: transmitting at high power with the battery low, a day's use
-- \[ \] The voltage it shows against a meter; what it draws while it is dark; the pack's voltage after a night of it
-- \[ \] POWER TEST: 4 RUNDOWN keeps the lowest voltage and the time, also asleep and over a power-off
+- [ ] POWER TEST: 5 STAY ON: it goes on when it is switched on again; left alone, it is off after 60 s
+- [ ] POWER TEST: after it the radio's name, channels and settings are as before
+- [ ] Battery empty (6.0 V or less, half a minute): EMPTY: KEY = 5 MIN and beeps; a key: on for five minutes more
+- [ ] No key: half a minute later it is dark and silent; a key or PTT shows BATTERY EMPTY and the voltage for five seconds
+- [ ] Dark: the power switch turns it off; switched on again with the battery still empty: a minute, then dark again
+- [ ] Dark, charger in: it starts by itself some time later (6.40 V for ten seconds); ABOUT does not say RESTARTED; settings as before
+- [ ] It never says EMPTY on a battery that is not: transmitting at high power with the battery low, a day's use
+- [ ] The voltage it shows against a meter; what it draws while it is dark; the pack's voltage after a night of it
+- [ ] POWER TEST: 4 RUNDOWN keeps the lowest voltage and the time, also asleep and over a power-off
 
 ## 6. Computer and phone
 
-- \[ \] Web remote by cable: the real picture with colors, keys, long press
-- \[ \] Web remote by Bluetooth
-- \[ \] Web remote by cable: the screen follows at once; the radio stays quick (games, scan, menu) while it is watched
-- \[ \] Web remote by Bluetooth: the same
-- \[ \] Web remote: press a key many times fast: every press counts
-- \[ \] **PTT-B does not key by itself** while you spam keys in the remote, during an update, or with the cable just plugged in (use a dummy load)
-- \[ \] PTT-A and PTT-B still key at once, with and without the cable, on the main screen, in SPECTRUM and in WATERFALL
-- \[ \] PTT-A and PTT-B let go: transmit ends at once
-- \[ \] TASK MANAGER, APPS: each app shows its version and size
-- \[ \] Tools tab by cable: every setting shows the value the radio has; change a few of each kind, look in the menu, switch off and on
-- \[ \] Tools tab by Bluetooth: the same
-- \[ \] Tools tab: change RX tone while on a channel: it does; CH NAME and SCAN ADD are listed, and work
-- \[ \] Tools tab: change the squelch and frequency while dual watch is on: the right side changes
-- \[ \] Tools tab: change something while the radio sleeps: it wakes and takes it
-- \[ \] Tools tab: APRS and FM settings show up in the apps; a call sign set in the app shows on the page
-- \[ \] Tools tab: reading all settings doesn't make receive audio stutter badly
-- \[ \] Tools tab: a radio with a build from before it: the page says to update the system
-- \[ \] Tools tab: while scanning, in an app or in the menu it says why it can't; delete APRS and its settings are gone
-- \[ \] Tools tab: read, upload and remove the power-on picture (cable, then Bluetooth); it shows at power-on; pull the cable in the middle, then upload again
-- \[ \] The site on a phone: the bar at the bottom, the apps list, the remote's screen and keys in one view, the Tools settings
-- \[ \] On an Android phone by Bluetooth: connect, keys, hold a key, install an app
-- \[ \] CHIRP read and write by cable, then by Bluetooth
-- \[ \] Power-on picture from the flash page (the older way, cable only): send, read back, remove
-- \[ \] Flash stock V0.27 from the page, and your own `.ufw`
-- \[ \] BT SCAN, BT BEACON, BT INFO after the move to modules
-- \[ \] Pairing with a phone
-- \[ \] Rescue mode: ABOUT, `*`: the PC sees the USB device
-- \[ \] AUDIO LINK (wire needed for analog): Remote page by Bluetooth, Listen: an open squelch on the main screen plays on the phone; closed is silent
-- \[ \] AUDIO LINK: MODULATION RX-P25 or NXDN48: only the decoded voice plays on the phone, no hiss between calls
-- \[ \] AUDIO LINK: the app's MENU turns it on and off; EXIT keeps it sending; open SPECTRUM or another app: no clicks, the app still works
-- \[ \] App cache: open 6 installed apps in turn, then again: the second time each opens at once (no copy); power off and on: still at once
-- \[ \] App cache: BITCHAT in the background, then open 8 other apps one after another: BITCHAT still gets messages
-- \[ \] App cache: an app installed before 1.0.19 still opens (or asks for an update); update it from the Apps page: it opens
-- \[ \] App cache: a system patch while apps are cached in the big slot: they still open after it
-- \[ \] AUDIO LINK by cable with the DMR app decoding: the voice plays without gaps (before 1.0.20 about a quarter of it came through)
-- \[ \] DMR app with BLUETOOTH OFF: a call plays on the speaker and the radio doesn't restart; the same with NXDN and P25
-- \[ \] AUDIO LINK by cable: Listen plays too; the remote's screen still follows while it sends
+- [ ] Web remote by cable: the real picture with colors, keys, long press
+- [ ] Web remote by Bluetooth
+- [ ] Web remote by cable: the screen follows at once; the radio stays quick (games, scan, menu) while it is watched
+- [ ] Web remote by Bluetooth: the same
+- [ ] Web remote: press a key many times fast: every press counts
+- [ ] **PTT-B does not key by itself** while you spam keys in the remote, during an update, or with the cable just plugged in (use a dummy load)
+- [ ] PTT-A and PTT-B still key at once, with and without the cable, on the main screen, in SPECTRUM and in WATERFALL
+- [ ] PTT-A and PTT-B let go: transmit ends at once
+- [ ] TASK MANAGER, APPS: each app shows its version and size
+- [ ] Tools tab by cable: every setting shows the value the radio has; change a few of each kind, look in the menu, switch off and on
+- [ ] Tools tab by Bluetooth: the same
+- [ ] Tools tab: change RX tone while on a channel: it does; CH NAME and SCAN ADD are listed, and work
+- [ ] Tools tab: change the squelch and frequency while dual watch is on: the right side changes
+- [ ] Tools tab: change something while the radio sleeps: it wakes and takes it
+- [ ] Tools tab: APRS and FM settings show up in the apps; a call sign set in the app shows on the page
+- [ ] Tools tab: reading all settings doesn't make receive audio stutter badly
+- [ ] Tools tab: a radio with a build from before it: the page says to update the system
+- [ ] Tools tab: while scanning, in an app or in the menu it says why it can't; delete APRS and its settings are gone
+- [ ] Tools tab: read, upload and remove the power-on picture (cable, then Bluetooth); it shows at power-on; pull the cable in the middle, then upload again
+- [ ] The site on a phone: the bar at the bottom, the apps list, the remote's screen and keys in one view, the Tools settings
+- [ ] On an Android phone by Bluetooth: connect, keys, hold a key, install an app
+- [ ] CHIRP read and write by cable, then by Bluetooth
+- [ ] Codeplug Studio (stock target, UV-5R Mini) by cable: Read, edit a channel, Write, Read again; then a Write left idle on its Review step for 2 to 3 s before it starts (the re-handshake case, `docs/TESTING.md`, "Studio against our programming mode")
+- [ ] Power-on picture from the flash page (the older way, cable only): send, read back, remove
+- [ ] Flash stock V0.27 from the page, and your own `.ufw`
+- [ ] BT SCAN, BT BEACON, BT INFO after the move to modules
+- [ ] Pairing with a phone
+- [ ] Rescue mode: ABOUT, `*`: the PC sees the USB device
+- [ ] AUDIO LINK (wire needed for analog): Remote page by Bluetooth, Listen: an open squelch on the main screen plays on the phone; closed is silent
+- [ ] AUDIO LINK: MODULATION RX-P25 or NXDN48: only the decoded voice plays on the phone, no hiss between calls
+- [ ] AUDIO LINK: the app's MENU turns it on and off; EXIT keeps it sending; open SPECTRUM or another app: no clicks, the app still works
+- [ ] App cache: open 6 installed apps in turn, then again: the second time each opens at once (no copy); power off and on: still at once
+- [ ] App cache: BITCHAT in the background, then open 8 other apps one after another: BITCHAT still gets messages
+- [ ] App cache: an app installed before 1.0.19 still opens (or asks for an update); update it from the Apps page: it opens
+- [ ] App cache: a system patch while apps are cached in the big slot: they still open after it
+- [ ] AUDIO LINK by cable with the DMR app decoding: the voice plays without gaps (before 1.0.20 about a quarter of it came through)
+- [ ] DMR app with BLUETOOTH OFF: a call plays on the speaker and the radio doesn't restart; the same with NXDN and P25
+- [ ] AUDIO LINK by cable: Listen plays too; the remote's screen still follows while it sends
 
 ## 7. Off by default, or another radio
 
-- \[ \] FIND HUB: the key from the Tools page goes in with the app open (cable); without it open the page says so
-- \[ \] FIND HUB: typing a key on the radio; the key is still there after off and on, and after changing settings many times
-- \[ \] FIND HUB: the radio shows on a BLE scanner app 5 s a minute, with the app closed, asleep too; nothing hangs when Bluetooth goes on and off for hours
-- \[ \] FIND HUB: receive, dual watch, FM RADIO and the other Bluetooth apps work as before while it is on
-- \[ \] FIND HUB: a place shows up in GoogleFindMyTools
-- \[ \] FIND HUB: how much sooner the battery is empty with it on
-- \[ \] TEXT, between two of ours: a message arrives and shows as delivered; a long one (two parts); SYNC, OK and BAD count
-- \[ \] TEXT 5RM with a radio that has jakegarrett13-afk's mod, both ways
-- \[ \] TEXT K5 with a UV-K5 that has UV_K5_playground, both ways
-- \[ \] TEXT: ready messages, reading, no answer (8 tries, then `!`), EXIT stops it, PTT talks in it, the receiver is as before after EXIT
-- \[ \] Radio name: after the update the radio has one (MENU, SYSTEM, RADIO NAME), another on a second radio; the same after switching off and on
-- \[ \] Radio name: changed on the radio and on the web page's Tools tab; kept after switching off; channels, settings and DTMF codes are as before
-- \[ \] Radio name: BT SERIAL, BT CHIRP and BT BEACON show up under it on a phone
-- \[ \] TEXT: messages start with the name; 3 leaves it out; TEXT still opens after the update (its place in the flash moved)
-- \[ \] AES TEXT: installs from the Apps page, under Digital; an older AES TEXT is replaced
-- \[ \] AES TEXT, into dummy loads only: it opens (the AES block passes its test), two radios with the same password read each other, another password shows nothing
-- \[ \] AES TEXT, dummy loads: 3 changes the speed on both; which of 150 to 4800 baud get through, and which are the most reliable
-- \[ \] AES TEXT, dummy load and a meter: LOW and HIGH power
-- \[ \] AES TEXT, dummy loads: with CARRIER 500 the first message is heard; with none, is it?
-- \[ \] AES TEXT, dummy loads: three radios: both others answer, names show; 4 gets what a radio missed
-- \[ \] AES TEXT, dummy loads: two servers joined on one radio, messages from both and from several channels arrive; unread numbers, `*`, the line that says where
-- \[ \] AES TEXT: the servers are there after switching off and on; leaving one takes it away for good
-- \[ \] Make an app (web page): HELLO as it is, over the cable: it is in APPS after the restart and works; installed again with a change it replaces the old one
-- \[ \] Make an app: over Bluetooth; DICE and WATCH; deleted on the Apps page and in the menu; every other app still opens
-- \[ \] Make an app: an app with an endless loop in `tick`: the radio restarts, the app can be deleted
-- \[ \] Apps from other people: add a GitHub repository, install one app and then another, both open; Sync after a version was raised, Update
-- \[ \] Apps from other people: Update for several at once, one MENU press; Delete; a wrong link says what is wrong
-- \[ \] Extra apps: one installs from the Apps page and opens; EXIT leaves each and the radio receives as before
-- \[ \] GLASS: a strong station shows in its place; 1-7 change the band, MENU tunes to the peak
-- \[ \] LEVEL: readings 1 to 4 kept, the difference in dB makes sense with two antennas
-- \[ \] SAT: a real pass heard from rise to set; the Doppler shown goes from + to -
-- \[ \] MDC ID: a radio that sends MDC1200 is shown with its number (HEARD goes up without GOOD: bit order or tone is wrong, say so)
+- [ ] FIND HUB: the key from the Tools page goes in with the app open (cable); without it open the page says so
+- [ ] FIND HUB: typing a key on the radio; the key is still there after off and on, and after changing settings many times
+- [ ] FIND HUB: the radio shows on a BLE scanner app 5 s a minute, with the app closed, asleep too; nothing hangs when Bluetooth goes on and off for hours
+- [ ] FIND HUB: receive, dual watch, FM RADIO and the other Bluetooth apps work as before while it is on
+- [ ] FIND HUB: a place shows up in GoogleFindMyTools
+- [ ] FIND HUB: how much sooner the battery is empty with it on
+- [ ] TEXT, between two of ours: a message arrives and shows as delivered; a long one (two parts); SYNC, OK and BAD count
+- [ ] TEXT 5RM with a radio that has jakegarrett13-afk's mod, both ways
+- [ ] TEXT K5 with a UV-K5 that has UV_K5_playground, both ways
+- [ ] TEXT: ready messages, reading, no answer (8 tries, then `!`), EXIT stops it, PTT talks in it, the receiver is as before after EXIT
+- [ ] Radio name: after the update the radio has one (MENU, SYSTEM, RADIO NAME), another on a second radio; the same after switching off and on
+- [ ] Radio name: changed on the radio and on the web page's Tools tab; kept after switching off; channels, settings and DTMF codes are as before
+- [ ] Radio name: BT SERIAL, BT CHIRP and BT BEACON show up under it on a phone
+- [ ] TEXT: messages start with the name; 3 leaves it out; TEXT still opens after the update (its place in the flash moved)
+- [ ] AES TEXT: installs from the Apps page, under Digital; an older AES TEXT is replaced
+- [ ] AES TEXT, into dummy loads only: it opens (the AES block passes its test), two radios with the same password read each other, another password shows nothing
+- [ ] AES TEXT, dummy loads: 3 changes the speed on both; which of 150 to 4800 baud get through, and which are the most reliable
+- [ ] AES TEXT, dummy load and a meter: LOW and HIGH power
+- [ ] AES TEXT, dummy loads: with CARRIER 500 the first message is heard; with none, is it?
+- [ ] AES TEXT, dummy loads: three radios: both others answer, names show; 4 gets what a radio missed
+- [ ] AES TEXT, dummy loads: two servers joined on one radio, messages from both and from several channels arrive; unread numbers, `*`, the line that says where
+- [ ] AES TEXT: the servers are there after switching off and on; leaving one takes it away for good
+- [ ] Make an app (web page): HELLO as it is, over the cable: it is in APPS after the restart and works; installed again with a change it replaces the old one
+- [ ] Make an app: over Bluetooth; DICE and WATCH; deleted on the Apps page and in the menu; every other app still opens
+- [ ] Make an app: an app with an endless loop in `tick`: the radio restarts, the app can be deleted
+- [ ] Apps from other people: add a GitHub repository, install one app and then another, both open; Sync after a version was raised, Update
+- [ ] Apps from other people: Update for several at once, one MENU press; Delete; a wrong link says what is wrong
+- [ ] Extra apps: one installs from the Apps page and opens; EXIT leaves each and the radio receives as before
+- [ ] GLASS: a strong station shows in its place; 1-7 change the band, MENU tunes to the peak
+- [ ] LEVEL: readings 1 to 4 kept, the difference in dB makes sense with two antennas
+- [ ] SAT: a real pass heard from rise to set; the Doppler shown goes from + to -
+- [ ] MDC ID: a radio that sends MDC1200 is shown with its number (HEARD goes up without GOOD: bit order or tone is wrong, say so)
 - \[x\] TRUNK (the old P25 app, now RX-P25) opened and searched; no 800 MHz signal gets to the chip: every channel reads -132 dBm, the noise at 451 MHz -101 (2026-12-01). Its decoder read a live control channel from an SDR recording
 - \[x\] RX PATH (`tests/rxpath_app.c`, made on the page): which path, tuning and gain shows the most DB on a channel that is always there (one NRF radio: tuned to a third, about +2.5 dB on one control channel and +1.2 dB on another, gone 25 kHz away; far from the 14 dB TRUNK needs)
-- \[ \] RX PATH again with real 20 ms waits (those in the run above were about 3 ms: `SYSTEM_DelayUs` is several times too short at 120 MHz): the same result
+- [ ] RX PATH again with real 20 ms waits (those in the run above were about 3 ms: `SYSTEM_DelayUs` is several times too short at 120 MHz): the same result
 - \[x\] RX REG 1.1 (`tests/rxreg_app.c`, made on the page): tuned straight to a channel that is always there above 800 MHz (one NRF radio: +2.6 to +3.8 dB on one control channel with the UHF front end, +3.6 to +4.8 with the narrow filter, less 5 kHz off, 0 with the VHF one; no other setting beats BASE by more than 0.1 dB; EXIT gives back normal receive)
 - \[x\] CPU RX 1.1 (`tests/cpurx_app.c`, made on the page): tunes a broadcast station by hand to the FM code's own level; how low the VCO goes (one NRF radio: about 3830 MHz, up to 4400 or more, so straight to 800 MHz is out of reach with N 1; the 5th and 7th harmonics show no more at 869 to 894 MHz than beside it; the 9th shows the broadcast stations)
 - \[x\] CPU RX 1.2 (one NRF radio): the VCO goes up to about 4675 MHz; N 4 with the 3rd harmonic locks up to 874 MHz and shows no phone masts at 870 to 874; nothing of a weather station with N 6; no 6 MHz wide television at 482 to 547 or 192 to 217; single peaks in the 500 and 800 MHz bands come back in a second run, but are wider than a 3rd harmonic's signal could be when tuned 300 kHz off
 - \[x\] CPU OOK 1.1 (`tests/cpuook_app.c`, made on the page): N stays near 0 with no remote (one NRF radio: yes on the 3rd harmonic; the 5th harmonic and 162.4 to 163.6 MHz straight count pulses with none there, and a hiss learnt on one way spoils the next); a 315 MHz remote held next to the radio shows pulses (no: two minutes on the 3rd harmonic, both sides, 0 and 1 pulses and the same level)
-- \[ \] `tools/cable_bridge.py`: the radio on a laptop's cable, `radiomon.py` and an app's installation from another PC
-- \[ \] FM RADIO on a strong and a weak station, 10 minutes with no call: it never leaves by itself (the BK4819 now listens all the time, FM's noise may look like a call); a short call is heard, also on the other side with dual watch
-- \[ \] PC INSTALL on APPS+SYS: a system update by cable without MENU; deleting still asks
-- \[ \] PC INSTALL (power on with `=` held, MENU → SYSTEM): set to APPS with the radio's keys it stays over power-off; the cable then puts an app in the external flash without MENU; a system update and deleting still ask
+- [ ] `tools/cable_bridge.py`: the radio on a laptop's cable, `radiomon.py` and an app's installation from another PC
+- [ ] FM RADIO on a strong and a weak station, 10 minutes with no call: it never leaves by itself (the BK4819 now listens all the time, FM's noise may look like a call); a short call is heard, also on the other side with dual watch
+- [ ] PC INSTALL on APPS+SYS: a system update by cable without MENU; deleting still asks
+- [ ] PC INSTALL (power on with `=` held, MENU → SYSTEM): set to APPS with the radio's keys it stays over power-off; the cable then puts an app in the external flash without MENU; a system update and deleting still ask
 - \[x\] PIN LOOK 1.2 (`tests/pinlook_app.c`): MENU, cable out, quiet, then talk: PC6 does not move while PA1 does (one NRF radio: PC6 512 throughout, PA1 0 then 457)
 - \[x\] FLAT AUDIO 1.1 (`tests/flataudio_app.c`): keys 1 2 3 switch the receive filters off, 4 the audio's kind; recorded through a K1-to-TRRS cable, the noise gets wider (one NRF radio)
 - \[x\] P25 CPU (`tests/p25cpu_app.c`, `python tests/p25cpu_make.py`, `python tests/p25cpu.py send`): a P25 recording sent over the cable decodes as on the PC; with the float unit about 20 % of the CPU (one NRF radio)
 - \[x\] P25 LIVE 1.1 (`tests/p25live_app.c`, `python tests/p25live.py`): with the receive-audio wire to PC6, blocks at 24 000 a second reach the PC: quiet is flat, receiver noise is strong and reaches below 300 Hz (one NRF radio)
-- \[ \] P25 LIVE `live`: a strong P25 signal decodes on the radio from the wire (tried only on a weak 800 MHz one: nothing, and 14 % of the samples missed)
-- \[ \] The PC6 guard: after the system update the radio starts and works as before; with the wire, the speaker sounds the same
-- \[ \] The wire sampler (`WIRE_Start`, Timer 1): RX-P25 decodes for minutes with MISSED near 0; the keys, the screen and the battery reading go on; EXIT, then the radio as before
-- \[ \] RX-P25 (the wire and a system with `WIRE_Start`): MENU on a P25 control channel in VHF or UHF: NAC, SITE and MSGS count; 2 sweeps and finds it
-- \[ \] RX-P25: 3 follows a call to its voice channel, shows its talkgroup, comes back when it ends; ENC on an encrypted one
-- \[ \] RX-P25: `!app p` streams voice frames to the PC during a call
-- \[ \] RX-P25 1.1: the voice of a clear call on the speaker, no PC; the volume knob sets it; the raw buzz quiet under it; `!app s` gives voice, us, max
-- \[ \] Sound from an app (`FMRX_PcmStart`): stops when the app ends; FM RADIO and the key beeps as before
-- \[ \] NXDN48 1.0: MENU on an NXDN control channel shows its site; 1 scans the memory channels; 3 follows a call
-- \[ \] NXDN48: the voice of a clear call on the speaker, no PC; `!app s` gives voice, us, max (each frame under 20 000 us)
-- \[ \] MODULATION set to NXDN48 (1.0.11): the main screen shows NXDN48 in the tags; a call on that frequency is heard decoded; the raw buzz stays quiet
-- \[ \] The same with RX-P25 on a P25 frequency
-- \[ \] With a mode set: opening an app and leaving it, changing the frequency, sending, switching off and on: the mode comes back by itself, the radio as before
-- \[ \] MODULATION back to FM: the radio sounds as before (squelch, volume, the filters)
-- \[ \] Channel settings follow the channel: set MODULATION (e.g. NXDN48), STEP and SQUELCH on a channel, CH SAVE; another channel and back brings them; the VFO keeps its own (VFO on P25, a channel on FM: VFO/MR switches the mode)
-- \[ \] A channel saved with a mode while DUAL WATCH is on: the bottom line says DW PAUSED: NAME, and the mode plays
-- \[ \] Channels from CHIRP or stock (no settings of ours): AUTO, no mode, the side's step and squelch; CHIRP still reads and writes them
-- \[ \] VFO/MR to channels and back: the VFO is where it was tuned, not the channel's frequency (both sides; also after power-on in channel mode)
-- \[ \] Typing 462.5625 (4625625, MENU) and 446.00625 (44600625) tunes there; 146520 and a pause still works as before
-- \[ \] POWER: HIGH, LOW, OFF; OFF refuses PTT on that channel, is kept with the channel, and CHIRP reads it as duplex off; the POWER key only switches HIGH/LOW
-- \[ \] Two radios with BLUETOOTH ON: each shows under its own name on a phone (BT SERIAL open), and each pairs on its own; a phone paired before needs to forget the radio and pair again once
-- \[ \] Web page installed as an app: Bluetooth stays connected when switching Apps, Remote and Tools
-- \[ \] BLUETOOTH ON and MODULATION NXDN48 (or RX-P25): the mode starts (before: MODE DID NOT START); a phone on BT SERIAL meanwhile still works
-- \[ \] A mode with DUAL WATCH on: the DW tag goes while the side has a mode, and the mode plays (before, dual watch kept it off without a word)
-- \[ \] When a mode can't run, the bottom line says why once (MODE OFF: SCANNING, UPDATE WAITING, MODE APP NOT THERE, ...)
-- \[ \] RX-P25 1.3 / NXDN48 1.2 as a mode: a call shows `TG ... FROM ...` (or `GRP ...`) on the main screen's bottom once, not on every frame; an encrypted one says ENCRYPTED in yellow
-- \[ \] NXDN48 1.3: a 10 s call gives far more voice frames than 1.2 did (Sean saw 28 of about 500); `!app s` after it: lich and sacch mostly good, few bad. Between calls the speaker stays quiet (fewer false frames from noise)
-- \[ \] System 1.0.16 with NXDN 1.4 (was NXDN48): MODULATION lists NXDN48 and NXDN96; each runs as the mode and its name shows on the main screen; a channel saved with NXDN96 comes back as NXDN96, and so does the VFO after a restart
-- \[ \] NXDN 1.4 as an app: MENU listens until MENU again, the counts change while it listens; UP / DOWN tune (the frequency on the top line), listening goes on there
-- \[ \] 1.0.18: more than 32 apps installed (small ones), all in the menu after a restart
-- \[ \] 1.0.18: an app numbered over 39 (installed after 30-39 were taken) on a BUTTON MAP key, kept after power-off
-- \[ \] 1.0.18: BITCHAT going on in the background stays on while SNAKE, SUB-GHZ or another installed app is open (BITCHAT installed again after the system update: it moves to the big slot)
-- \[ \] 1.0.18: with APRS installed, the Remote page lists the APRS settings (call sign, SSID, icon, beacon, position) and changes them; without it, none
-- \[ \] 1.0.18: an update over Bluetooth carries on when the link drops for a moment (walk away and back while it sends)
-- \[ \] Apps moved to the apps repo (1.0.18): after the system update, MENU -> APPS has only WEATHER and HEARD (and FM RADIO); the Apps page offers SPECTRUM, SIGNAL METER and the other 18 to install, and no install or delete for WEATHER, HEARD, SYSTEM INFO; installed SPECTRUM opens from F+5; APRS on MODULATION; TIMER keeps counting after EXIT; BT CHIRP with CHIRP
-- \[ \] TX POWER follows the channel: on a channel set OFF, go to another channel and back: still OFF (no transmit); LOW the same; set HIGH again: it transmits on its receive frequency
-- \[ \] Squelch follows the channel: on a channel, change SQUELCH (menu or the SQL keys); another channel keeps its own; back on the first, it has the new one; VFO/MR back to the VFO brings the VFO's own. The same for STEP and MODULATION
-- \[ \] P25 1.4 (was RX-P25): UP / DOWN tune while it listens (MENU) or stands still
-- \[ \] After installing NXDN and P25: delete the old NXDN48 and RX-P25 apps; MODULATION then lists only the new names
-- \[ \] MODULATION set to APRS on the APRS frequency: the packet sound is off; a station heard shows on the bottom with distance and direction (your position set) or what it sent
-- \[ \] APRS mode: a message to you shows `MSG FROM ...` with the envelope, is acknowledged on the air, and is unread in the APRS app
-- \[ \] APRS mode with BEACON set: the beacon goes out on time, with no CTCSS tone or PTT ID on it, and waits while someone else is on the channel
-- \[ \] APRS mode: open the APRS app: the stations heard meanwhile are on its list; leave it: the mode comes back
-- \[ \] FSK LOOK (`tests/fsklook_app.c`, driven over the cable): the level on a busy and an empty frequency differ; sync words found on a known 1200 bit/s FSK signal, none on an empty one
-- \[ \] CPU LAB 1.1 (`tests/cpulab_app.c`, made on the page, driven by `python tests/cpulab.py COM4 map out.json`): the sweep runs from 66 to 1160 MHz; what stands out, with the antenna on and off
-- \[ \] P25 FM (`p25fm` in UV-5R-Mini-Apps, needs a system with `FMRX_Tap`): it starts, the sound of the FM receiver is there, the keys still answer, EXIT gives back the radio and the key beeps
-- \[ \] P25 FM on a P25 signal in the FM band (a test transmitter): FRAMES counts; on a control channel above 108 MHz: whether FRAMES ever counts
-- \[ \] TONECALL: 1750 Hz opens a repeater that wants it (into a dummy load first); refused outside the TX lock
-- \[ \] CALC, METRONOME, MINES: played with; the metronome is steady
-- \[ \] Apps page: a 1.0.3 radio is offered 1.0.4; "Update everything" puts it in and the radio starts; then BITCHAT installs (or says what to delete)
-- \[ \] **The crystal fix (after 1.0.5), first of all:** BT SERIAL shows on this PC's scanner, which never heard the radio; nRF Connect shows its service 6E400001 and stays connected for a minute
-- \[ \] **The link fix (after the crystal fix):** BT SERIAL with a phone and with Windows: connected for five minutes; after disconnecting, it can be found again without EXIT
-- \[ \] The link fix: BT SERIAL, 9 REMOTE: the web remote by Bluetooth shows the screen and presses keys; the radio doesn't hang
-- \[ \] The crystal fix: FM RADIO: a weak station sounds the same or better, and RDS
-- \[ \] The crystal fix: pairing (press 5) with a phone and with Windows
-- \[ \] Paired-only builds (the default): BT SERIAL from an unpaired PC is refused ("insufficient authentication"); after 5 and pairing, with the code typed on the PC, it links and installs an app
-- \[ \] Apps page on a radio flashed elsewhere (a release): "Update everything" says it is building the system the radio runs and sends about 30 KB, not the full cable flash; the radio restarts on the newer system
-- \[ \] Apps page from a second browser, on a radio the first one flashed with switches off their defaults: the log says the switches it read from the build name, and it sends a small patch, not the whole system
-- \[ \] A build name carrying a compiler id the site does not publish (`v1.0.21-web-<other>`): the page names the missing id instead of building; with that compiler kept (`mksite.py --toolchain-keep <dir>`) the same radio is rebuilt and patched
-- \[ \] SLEEP NOW and waking with BT SERIAL's link, with BITCHAT and with BLUETOOTH on: no restart (1.0.5 and before restarted)
-- \[ \] MENU, BLUETOOTH, BLUETOOTH ON: the phone finds the radio by name, asks for the code the radio's main screen shows, and the remote works
-- \[ \] The radio off and on: Bluetooth is on again and the page connects without pairing
-- \[ \] After two minutes: a BLE scanner shows no name, and another address a quarter of an hour later; the paired phone still connects
-- \[ \] A phone that isn't paired: no remote, and it is dropped after 20 s
-- \[ \] BLUETOOTH ON and BITCHAT in the background together: both work for half an hour
-- \[ \] BLUETOOTH ON: how much sooner the battery is empty
-- \[ \] The page installed on an Android phone: it asks, opens on the remote control, starts without a network
-- \[ \] Installed app: radio off, or walk away and come back: it connects again by itself; screen of the phone off for ten minutes, then back
-- \[ \] Remote page refreshed while connected by cable: it connects again by itself; after Disconnect it does not; the cable pulled and put back: it connects again
-- \[ \] Remote page refreshed while connected by Bluetooth: it connects again by itself, or says that this browser cannot (say which browser)
-- \[ \] The letters on the remote's keys match what the radio types
-- \[ \] Charger plugged in on the main screen, radio quiet: within ten seconds the battery in the top bar has a bolt; pulled: it goes
-- \[ \] The same with the screen dark, with percent or volts shown (green), with Bluetooth on, with the battery nearly full, with another charger
-- \[ \] Charger in while a station is heard, while an app is open, or before switching on: the bolt comes in three to ten minutes (or not: say so)
-- \[ \] No bolt without a charger in a day's use: after transmitting, FM radio, flashlight, scanning, sleep
+- [ ] P25 LIVE `live`: a strong P25 signal decodes on the radio from the wire (tried only on a weak 800 MHz one: nothing, and 14 % of the samples missed)
+- [ ] The PC6 guard: after the system update the radio starts and works as before; with the wire, the speaker sounds the same
+- [ ] The wire sampler (`WIRE_Start`, Timer 1): RX-P25 decodes for minutes with MISSED near 0; the keys, the screen and the battery reading go on; EXIT, then the radio as before
+- [ ] RX-P25 (the wire and a system with `WIRE_Start`): MENU on a P25 control channel in VHF or UHF: NAC, SITE and MSGS count; 2 sweeps and finds it
+- [ ] RX-P25: 3 follows a call to its voice channel, shows its talkgroup, comes back when it ends; ENC on an encrypted one
+- [ ] RX-P25: `!app p` streams voice frames to the PC during a call
+- [ ] RX-P25 1.1: the voice of a clear call on the speaker, no PC; the volume knob sets it; the raw buzz quiet under it; `!app s` gives voice, us, max
+- [ ] Sound from an app (`FMRX_PcmStart`): stops when the app ends; FM RADIO and the key beeps as before
+- [ ] NXDN48 1.0: MENU on an NXDN control channel shows its site; 1 scans the memory channels; 3 follows a call
+- [ ] NXDN48: the voice of a clear call on the speaker, no PC; `!app s` gives voice, us, max (each frame under 20 000 us)
+- [ ] MODULATION set to NXDN48 (1.0.11): the main screen shows NXDN48 in the tags; a call on that frequency is heard decoded; the raw buzz stays quiet
+- [ ] The same with RX-P25 on a P25 frequency
+- [ ] With a mode set: opening an app and leaving it, changing the frequency, sending, switching off and on: the mode comes back by itself, the radio as before
+- [ ] MODULATION back to FM: the radio sounds as before (squelch, volume, the filters)
+- [ ] Channel settings follow the channel: set MODULATION (e.g. NXDN48), STEP and SQUELCH on a channel, CH SAVE; another channel and back brings them; the VFO keeps its own (VFO on P25, a channel on FM: VFO/MR switches the mode)
+- [ ] A channel saved with a mode while DUAL WATCH is on: the bottom line says DW PAUSED: NAME, and the mode plays
+- [ ] Channels from CHIRP or stock (no settings of ours): AUTO, no mode, the side's step and squelch; CHIRP still reads and writes them
+- [ ] VFO/MR to channels and back: the VFO is where it was tuned, not the channel's frequency (both sides; also after power-on in channel mode)
+- [ ] Typing 462.5625 (4625625, MENU) and 446.00625 (44600625) tunes there; 146520 and a pause still works as before
+- [ ] POWER: HIGH, LOW, OFF; OFF refuses PTT on that channel, is kept with the channel, and CHIRP reads it as duplex off; the POWER key only switches HIGH/LOW
+- [ ] Two radios with BLUETOOTH ON: each shows under its own name on a phone (BT SERIAL open), and each pairs on its own; a phone paired before needs to forget the radio and pair again once
+- [ ] Web page installed as an app: Bluetooth stays connected when switching Apps, Remote and Tools
+- [ ] BLUETOOTH ON and MODULATION NXDN48 (or RX-P25): the mode starts (before: MODE DID NOT START); a phone on BT SERIAL meanwhile still works
+- [ ] A mode with DUAL WATCH on: the DW tag goes while the side has a mode, and the mode plays (before, dual watch kept it off without a word)
+- [ ] When a mode can't run, the bottom line says why once (MODE OFF: SCANNING, UPDATE WAITING, MODE APP NOT THERE, ...)
+- [ ] RX-P25 1.3 / NXDN48 1.2 as a mode: a call shows `TG ... FROM ...` (or `GRP ...`) on the main screen's bottom once, not on every frame; an encrypted one says ENCRYPTED in yellow
+- [ ] NXDN48 1.3: a 10 s call gives far more voice frames than 1.2 did (Sean saw 28 of about 500); `!app s` after it: lich and sacch mostly good, few bad. Between calls the speaker stays quiet (fewer false frames from noise)
+- [ ] System 1.0.16 with NXDN 1.4 (was NXDN48): MODULATION lists NXDN48 and NXDN96; each runs as the mode and its name shows on the main screen; a channel saved with NXDN96 comes back as NXDN96, and so does the VFO after a restart
+- [ ] NXDN 1.4 as an app: MENU listens until MENU again, the counts change while it listens; UP / DOWN tune (the frequency on the top line), listening goes on there
+- [ ] 1.0.18: more than 32 apps installed (small ones), all in the menu after a restart
+- [ ] 1.0.18: an app numbered over 39 (installed after 30-39 were taken) on a BUTTON MAP key, kept after power-off
+- [ ] 1.0.18: BITCHAT going on in the background stays on while SNAKE, SUB-GHZ or another installed app is open (BITCHAT installed again after the system update: it moves to the big slot)
+- [ ] 1.0.18: with APRS installed, the Remote page lists the APRS settings (call sign, SSID, icon, beacon, position) and changes them; without it, none
+- [ ] 1.0.18: an update over Bluetooth carries on when the link drops for a moment (walk away and back while it sends)
+- [ ] Apps moved to the apps repo (1.0.18): after the system update, MENU -> APPS has only WEATHER and HEARD (and FM RADIO); the Apps page offers SPECTRUM, SIGNAL METER and the other 18 to install, and no install or delete for WEATHER, HEARD, SYSTEM INFO; installed SPECTRUM opens from F+5; APRS on MODULATION; TIMER keeps counting after EXIT; BT CHIRP with CHIRP
+- [ ] TX POWER follows the channel: on a channel set OFF, go to another channel and back: still OFF (no transmit); LOW the same; set HIGH again: it transmits on its receive frequency
+- [ ] Squelch follows the channel: on a channel, change SQUELCH (menu or the SQL keys); another channel keeps its own; back on the first, it has the new one; VFO/MR back to the VFO brings the VFO's own. The same for STEP and MODULATION
+- [ ] P25 1.4 (was RX-P25): UP / DOWN tune while it listens (MENU) or stands still
+- [ ] After installing NXDN and P25: delete the old NXDN48 and RX-P25 apps; MODULATION then lists only the new names
+- [ ] MODULATION set to APRS on the APRS frequency: the packet sound is off; a station heard shows on the bottom with distance and direction (your position set) or what it sent
+- [ ] APRS mode: a message to you shows `MSG FROM ...` with the envelope, is acknowledged on the air, and is unread in the APRS app
+- [ ] APRS mode with BEACON set: the beacon goes out on time, with no CTCSS tone or PTT ID on it, and waits while someone else is on the channel
+- [ ] APRS mode: open the APRS app: the stations heard meanwhile are on its list; leave it: the mode comes back
+- [ ] FSK LOOK (`tests/fsklook_app.c`, driven over the cable): the level on a busy and an empty frequency differ; sync words found on a known 1200 bit/s FSK signal, none on an empty one
+- [ ] CPU LAB 1.1 (`tests/cpulab_app.c`, made on the page, driven by `python tests/cpulab.py COM4 map out.json`): the sweep runs from 66 to 1160 MHz; what stands out, with the antenna on and off
+- [ ] P25 FM (`p25fm` in UV-5R-Mini-Apps, needs a system with `FMRX_Tap`): it starts, the sound of the FM receiver is there, the keys still answer, EXIT gives back the radio and the key beeps
+- [ ] P25 FM on a P25 signal in the FM band (a test transmitter): FRAMES counts; on a control channel above 108 MHz: whether FRAMES ever counts
+- [ ] TONECALL: 1750 Hz opens a repeater that wants it (into a dummy load first); refused outside the TX lock
+- [ ] CALC, METRONOME, MINES: played with; the metronome is steady
+- [ ] Apps page: a 1.0.3 radio is offered 1.0.4; "Update everything" puts it in and the radio starts; then BITCHAT installs (or says what to delete)
+- [ ] **The crystal fix (after 1.0.5), first of all:** BT SERIAL shows on this PC's scanner, which never heard the radio; nRF Connect shows its service 6E400001 and stays connected for a minute
+- [ ] **The link fix (after the crystal fix):** BT SERIAL with a phone and with Windows: connected for five minutes; after disconnecting, it can be found again without EXIT
+- [ ] The link fix: BT SERIAL, 9 REMOTE: the web remote by Bluetooth shows the screen and presses keys; the radio doesn't hang
+- [ ] The crystal fix: FM RADIO: a weak station sounds the same or better, and RDS
+- [ ] The crystal fix: pairing (press 5) with a phone and with Windows
+- [ ] Paired-only builds (the default): BT SERIAL from an unpaired PC is refused ("insufficient authentication"); after 5 and pairing, with the code typed on the PC, it links and installs an app
+- [ ] Apps page on a radio flashed elsewhere (a release): "Update everything" says it is building the system the radio runs and sends about 30 KB, not the full cable flash; the radio restarts on the newer system
+- [ ] Apps page from a second browser, on a radio the first one flashed with switches off their defaults: the log says the switches it read from the build name, and it sends a small patch, not the whole system
+- [ ] A build name carrying a compiler id the site does not publish (`v1.0.21-web-<other>`): the page names the missing id instead of building; with that compiler kept (`mksite.py --toolchain-keep <dir>`) the same radio is rebuilt and patched
+- [ ] SLEEP NOW and waking with BT SERIAL's link, with BITCHAT and with BLUETOOTH on: no restart (1.0.5 and before restarted)
+- [ ] MENU, BLUETOOTH, BLUETOOTH ON: the phone finds the radio by name, asks for the code the radio's main screen shows, and the remote works
+- [ ] The radio off and on: Bluetooth is on again and the page connects without pairing
+- [ ] After two minutes: a BLE scanner shows no name, and another address a quarter of an hour later; the paired phone still connects
+- [ ] A phone that isn't paired: no remote, and it is dropped after 20 s
+- [ ] BLUETOOTH ON and BITCHAT in the background together: both work for half an hour
+- [ ] BLUETOOTH ON: how much sooner the battery is empty
+- [ ] The page installed on an Android phone: it asks, opens on the remote control, starts without a network
+- [ ] Installed app: radio off, or walk away and come back: it connects again by itself; screen of the phone off for ten minutes, then back
+- [ ] Remote page refreshed while connected by cable: it connects again by itself; after Disconnect it does not; the cable pulled and put back: it connects again
+- [ ] Remote page refreshed while connected by Bluetooth: it connects again by itself, or says that this browser cannot (say which browser)
+- [ ] The letters on the remote's keys match what the radio types
+- [ ] Charger plugged in on the main screen, radio quiet: within ten seconds the battery in the top bar has a bolt; pulled: it goes
+- [ ] The same with the screen dark, with percent or volts shown (green), with Bluetooth on, with the battery nearly full, with another charger
+- [ ] Charger in while a station is heard, while an app is open, or before switching on: the bolt comes in three to ten minutes (or not: say so)
+- [ ] No bolt without a charger in a day's use: after transmitting, FM radio, flashlight, scanning, sleep
 - \[x\] SLEEP NOW, then the charger in: the screen comes on (2026-11-30)
-- \[ \] It comes on within half a second (a second while it listens), with the bolt; it sleeps again by itself; pulled: it stays asleep, the bolt is gone at the next wake
-- \[ \] CHG SLEEP OFF (SYSTEM) and SLEEP 1 MIN, charger in: still awake after two minutes; pulled: asleep a minute later (15 s if the charger had woken it)
-- \[ \] The same with the charger pulled while an app is open: it still goes to sleep later
-- \[ \] CHG SLEEP is kept over power-off; with it OFF, SLEEP NOW still sleeps while charging
-- \[ \] Charging with the bolt, then an update (a restart) with the charger left in: the bolt is there again after ten seconds
-- \[ \] Asleep for a night without a charger: the screen does not come on by itself
-- \[ \] Screen dark but not asleep, charger in: the light comes on within ten seconds
-- \[ \] On an iPhone's home screen: opens on the remote control and says that Safari can't reach the radio
-- \[ \] Top bar: Bluetooth's sign, blue with a link, grey while waiting, gone when off; on the main screen and in apps; F still shows instead while on
-- \[ \] BT SERIAL, remote control linked, EXIT: the link stays and the remote works on every screen; it opens FM RADIO and comes back after it; five minutes after the PC goes, Bluetooth is off
-- \[ \] BITCHAT 3.1 (C++): installs over 3.0; public chat, private chat and the background work as before
-- \[ \] Make an app: COIN (several files) and BALL (C++) build, install, open and close on the radio
-- \[ \] BITCHAT 3.0: installs on the new system; opens in a second or two; the public chat works as before, with a phone
-- \[ \] BITCHAT 3.0: 2, MENU on the phone's name, write: the phone shows it as a private message; the radio's line ends in + and then ++ (say iPhone or Android)
-- \[ \] BITCHAT 3.0: a private message from the phone: shown with *, a higher beep; the phone shows delivered, and read once the chat is on the screen
-- \[ \] BITCHAT 3.0: 2 in the private chat: THEIRS and OURS are what the phone shows as fingerprints
-- \[ \] BITCHAT 3.0: the phone app closed for good and opened again: the next private message still arrives, either way
-- \[ \] BITCHAT 3.0: a private message in the background: envelope, beep; read only after the app is opened
-- \[ \] BITCHAT 3.0: two radios: a private chat, each reads the other; a third one between them shows nothing of it
-- \[ \] BITCHAT 3.0: the links hold while keys are agreed on (about a second), nothing restarts
-- \[ \] BITCHAT 2.5: EXIT, then a message: screen on, three green blinks, a beep, the envelope; opening BITCHAT shows the message and the envelope goes
-- \[ \] BITCHAT 2.5 in the background: receive, transmit, scan, dual watch and games as before; FM RADIO, BLE SCAN and BT SERIAL work, and it links again after them
-- \[ \] BITCHAT 2.5: AES TEXT or SUB-GHZ open meanwhile: both work, BITCHAT starts anew after them; 9, EXIT: it ends
-- \[ \] BITCHAT 2.5: how much sooner the battery is empty with it in the background
-- \[ \] TEXT 1.2, two radios: the other on its main screen: a message opens TEXT there and arrives; asleep, with dual watch on the other side, with a CTCSS tone; it closes by itself when nothing comes; 4 turns it off
-- \[ \] AES TEXT 2.1, dummy loads: a message opens AES TEXT on the other radio's main screen; after `*` it arrives
+- [ ] It comes on within half a second (a second while it listens), with the bolt; it sleeps again by itself; pulled: it stays asleep, the bolt is gone at the next wake
+- [ ] CHG SLEEP OFF (SYSTEM) and SLEEP 1 MIN, charger in: still awake after two minutes; pulled: asleep a minute later (15 s if the charger had woken it)
+- [ ] The same with the charger pulled while an app is open: it still goes to sleep later
+- [ ] CHG SLEEP is kept over power-off; with it OFF, SLEEP NOW still sleeps while charging
+- [ ] Charging with the bolt, then an update (a restart) with the charger left in: the bolt is there again after ten seconds
+- [ ] Asleep for a night without a charger: the screen does not come on by itself
+- [ ] Screen dark but not asleep, charger in: the light comes on within ten seconds
+- [ ] On an iPhone's home screen: opens on the remote control and says that Safari can't reach the radio
+- [ ] Top bar: Bluetooth's sign, blue with a link, grey while waiting, gone when off; on the main screen and in apps; F still shows instead while on
+- [ ] BT SERIAL, remote control linked, EXIT: the link stays and the remote works on every screen; it opens FM RADIO and comes back after it; five minutes after the PC goes, Bluetooth is off
+- [ ] BITCHAT 3.1 (C++): installs over 3.0; public chat, private chat and the background work as before
+- [ ] Make an app: COIN (several files) and BALL (C++) build, install, open and close on the radio
+- [ ] BITCHAT 3.0: installs on the new system; opens in a second or two; the public chat works as before, with a phone
+- [ ] BITCHAT 3.0: 2, MENU on the phone's name, write: the phone shows it as a private message; the radio's line ends in + and then ++ (say iPhone or Android)
+- [ ] BITCHAT 3.0: a private message from the phone: shown with *, a higher beep; the phone shows delivered, and read once the chat is on the screen
+- [ ] BITCHAT 3.0: 2 in the private chat: THEIRS and OURS are what the phone shows as fingerprints
+- [ ] BITCHAT 3.0: the phone app closed for good and opened again: the next private message still arrives, either way
+- [ ] BITCHAT 3.0: a private message in the background: envelope, beep; read only after the app is opened
+- [ ] BITCHAT 3.0: two radios: a private chat, each reads the other; a third one between them shows nothing of it
+- [ ] BITCHAT 3.0: the links hold while keys are agreed on (about a second), nothing restarts
+- [ ] BITCHAT 2.5: EXIT, then a message: screen on, three green blinks, a beep, the envelope; opening BITCHAT shows the message and the envelope goes
+- [ ] BITCHAT 2.5 in the background: receive, transmit, scan, dual watch and games as before; FM RADIO, BLE SCAN and BT SERIAL work, and it links again after them
+- [ ] BITCHAT 2.5: AES TEXT or SUB-GHZ open meanwhile: both work, BITCHAT starts anew after them; 9, EXIT: it ends
+- [ ] BITCHAT 2.5: how much sooner the battery is empty with it in the background
+- [ ] TEXT 1.2, two radios: the other on its main screen: a message opens TEXT there and arrives; asleep, with dual watch on the other side, with a CTCSS tone; it closes by itself when nothing comes; 4 turns it off
+- [ ] AES TEXT 2.1, dummy loads: a message opens AES TEXT on the other radio's main screen; after `*` it arrives
 - \[x\] BITCHAT 2.2: a message while the screen is dark: the screen comes on, three fast green blinks (Sean, 2026-11-29)
-- \[ \] BITCHAT 2.2: a message while the radio sleeps: the screen comes on, three fast green blinks, a beep; a key then works at once
-- \[ \] BITCHAT 2.3: each person's messages in a colour of their own, on every line of them; what the radio says is grey
-- \[ \] BITCHAT 2.2: the phone's name stays (not ?199C) after ten minutes linked
-- \[ \] BITCHAT 2.0: installs after the page says what to delete; opens at once and says LOOKING FOR OTHERS
-- \[ \] BITCHAT 2.0: one radio and a phone with Bitchat open: they link with nothing to do on either; a message each way; say iPhone or Android, and what the bottom line says
-- \[ \] BITCHAT 2.0: two radios, no phone: they find each other (how long?), a message each way
-- \[ \] BITCHAT 2.0: two radios and a phone that only one of them reaches: messages go through
-- \[ \] BITCHAT 2.0: two phones at once, out of each other's reach: the radio passes messages on
-- \[ \] BITCHAT 2.0: the radio's name shows on the phone; 3 changes it everywhere; stays linked for five minutes; comes back after going out of reach
-- \[ \] BITCHAT 2.0: after EXIT the radio receives as before, and BLE SCAN, BT SERIAL and BT BEACON work as before
+- [ ] BITCHAT 2.2: a message while the radio sleeps: the screen comes on, three fast green blinks, a beep; a key then works at once
+- [ ] BITCHAT 2.3: each person's messages in a colour of their own, on every line of them; what the radio says is grey
+- [ ] BITCHAT 2.2: the phone's name stays (not ?199C) after ten minutes linked
+- [ ] BITCHAT 2.0: installs after the page says what to delete; opens at once and says LOOKING FOR OTHERS
+- [ ] BITCHAT 2.0: one radio and a phone with Bitchat open: they link with nothing to do on either; a message each way; say iPhone or Android, and what the bottom line says
+- [ ] BITCHAT 2.0: two radios, no phone: they find each other (how long?), a message each way
+- [ ] BITCHAT 2.0: two radios and a phone that only one of them reaches: messages go through
+- [ ] BITCHAT 2.0: two phones at once, out of each other's reach: the radio passes messages on
+- [ ] BITCHAT 2.0: the radio's name shows on the phone; 3 changes it everywhere; stays linked for five minutes; comes back after going out of reach
+- [ ] BITCHAT 2.0: after EXIT the radio receives as before, and BLE SCAN, BT SERIAL and BT BEACON work as before
 - \[x\] FM broadcast transmit (`ENABLE_APP_FMTX`), into a dummy load only
-- \[ \] `ENABLE_DEBUGGING=1` build starts
+- [ ] `ENABLE_DEBUGGING=1` build starts
 - \[-\] NRFB radio (stock V0.04): flash from the page with NRFB picked, then the same list from section 1. A user did: it starts, CALIB OK ([issue 1](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/1), 2026-12-03); the rest of the list not reported yet
-- \[ \] NRFB: the microphone is as loud as on stock V0.04 (the 6-bit gain), and the V0.04-only init registers did not make receive or transmit worse
-- \[ \] NRFB: back to stock V0.04 from the page
-- \[ \] Receive (1.0.22): a station that gets much weaker mid-transmission but keeps the squelch open is still heard
-- \[ \] NRFB V0.05: flash from the page with stock V0.05 picked: it starts, CALIB OK, receive and transmit
-- \[ \] NRFB V0.05: update mode again (PTT-A + `=`), a second flash works, and back to stock V0.05 from the page
+- [ ] NRFB: the microphone is as loud as on stock V0.04 (the 6-bit gain), and the V0.04-only init registers did not make receive or transmit worse
+- [ ] NRFB (test build `nrfb-rxtx`, on Clear, V0.05): receive and transmit set-up as stock V0.04 (REG_4F per band, 47, 43, 52, 51, 25, 24). In SDR Workbench against `nrfb-filters` and against stock on Black: a weak station on 145 and 435 MHz (and one outside the ham bands, such as airband or 400 MHz) is received as well or better; transmit deviation (wide and narrow) is as stock or nearer; a CTCSS tone (88.5 and 131.8 Hz) is sent at the right frequency and a station using it opens the squelch; DCS normal and inverted are both sent and decoded between this radio and a second one; DTMF still decodes; DTMF and call tones transmit (the `REG_24` value for them is unconfirmed); transmit start: with the debug build's register view, `REG_52` reads the tone's value after PTT with CTCSS and 0 with DCS
+- [ ] NRFB (test build `nrfb-filters`, on Clear, V0.05; Clear's filter bytes are all 0, so set 0: `54/44 = 9009`, `55/45 = 31A9`, `75/74 = F50B`): receive on a weak station on 145 and 435 MHz is as in `nrfb-init` or better, no new noise or deafness; check the filter registers in the debug build's register view: the six read as above
+- [ ] NRFB (test build `nrfb-init`, on Clear, V0.05): the BK4819 start-up values are stock V0.04's. In SDR Workbench against the build before: a weak station on 145 and 435 MHz is received as well or better, and transmit deviation on the SDR is as before or nearer stock; CW and AM FIX (airband) still work
+- [ ] NRFB: back to stock V0.04 from the page
+- [ ] Receive (1.0.22): a station that gets much weaker mid-transmission but keeps the squelch open is still heard
+- [ ] NRFB V0.05: flash from the page with stock V0.05 picked: it starts, CALIB OK, receive and transmit
+- [ ] NRFB V0.05: update mode again (PTT-A + `=`), a second flash works, and back to stock V0.05 from the page
 - \[x\] NRFB V0.05: MENU, ABOUT shows `NRFB V0.05 HW V1.7` (Clear, a V0.05 radio, 2026-12-07, build `423b53f`); on a V0.04 radio it must show `NRFB V0.04 HW V1.7`, and on NRF `NRF V0.27 HW V1.7`
 - \[ \] NRFB V0.05: one of our builds goes over another on the same radio (Open to Open, cable or page): it starts and ABOUT still says V0.05
 - \[ \] The page refuses the other NRFB base's stock file: pick V0.05 and load `stock-nrfb-v0.04.ufw` (and the reverse); nothing is built
@@ -491,9 +503,88 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 
 - \[x\] NRF (this radio, 2026-12-06, `fee54e6-web-9269a36c-c5e5edf`): a page change paints over the old one; scrolling one row and five; EXIT back to the main screen; the apps as before
 - \[x\] NRFB (samuelson's radio, 2026-12-05, as reported in the pull request)
-- \[ \] Both kinds, a long menu: hold DOWN at the last row and at the first, and MENU on a page: nothing on the panel is left from the page before
+- [ ] Both kinds, a long menu: hold DOWN at the last row and at the first, and MENU on a page: nothing on the panel is left from the page before
 
 ## 9. Flasher, either kind
 
 - \[ \] `python tools/uv5r_flasher.py --radio nrf`, `--radio nrfb` and `--radio nrfb05` on a radio of each kind: the kind is named before anything is sent, and a file of the other kind is refused
 - \[ \] The same for a `.json` patch: an image that is not MM9PDY's to-stock one is refused for its update mode
+
+## Layout 4 (bigger firmware)
+
+- [ ] Full cable update from 1.0.22: the radio starts, settings and channels are as before.
+- [ ] Apps installed before the update still open (or the Apps page says which to install again).
+- [x] After that, a system update from the Apps page installs (the patch waits in the external flash). NRF, 2026-12-08.
+- [x] Power cut during that install (battery out): it carries on at the next power-on. The power switch alone does not stop it. NRF, 2026-12-08.
+- [ ] Back to stock from layout 4.
+- [ ] The Apps page on a radio still on the old layout shows the cable update notice.
+
+## Apps opening apps
+
+- [ ] RELAY (`web/examples/launch.c`, built on the make page): MENU reopens it with HOP 1, FROM RELAY; EXIT goes to the radio screen
+- [ ] An RF app asking RF_POWER_LOW with the channel on HIGH transmits at low power, and the channel is HIGH again after
+- [ ] MEMORY 999 (`web/examples/memory.c`): MENU saves channel 999 and it shows in channel mode; MENU again removes it
+
+## 10. System room build (`ld -O2`, `-Oz` for `io.c` and `bt_le.c`)
+
+No change for people. The linker and the compiler treat these files differently, so check what they drive.
+
+- [ ] Bluetooth: CHIRP over BLE (or the web remote) connects, reads and writes, and stays linked for a few minutes
+- [ ] The speaker: key beeps, a received call and a transmit tone are heard at the right level; the amplifier switches on and off
+
+## 11. Programming mode accepts the zones sector (`0xC000`-`0xCFFF`)
+
+Do this with the Studio build that has the MM9PDY target. (The system now reads the table, section 12; without the ZONES app nothing picks a zone.)
+
+- [ ] Codeplug Studio's MM9PDY target writes the zone table to Open: the write completes and Studio's read-back verify passes
+- [ ] CHIRP still reads and writes channels, and a channel upload does not touch the zone sector
+
+## 12. Zones: the system (`src/app/zones.c`, `ENABLE_ZONES`) and the ZONES app (UV-5R-Mini-Apps, `zones/`)
+
+The ZONES app checks the table, lists the zones that have a channel and puts a side in one; the system keeps each side's zone
+and does the stepping. Without the app, or before a table it has accepted, every side is in ALL CHANNELS and the main screen is
+as before. Tick only what a person has tried on a radio.
+
+Before the boxes:
+
+1. The system: a build of the fork's `feat/zones-app-tests` branch (it has the zone hook, which no release has), one `.ufw` for
+   the kind of radio: `open-uv5r-mini-nrf-zones-<sha>.ufw` for NRF, `open-uv5r-mini-nrfb-zones-<sha>.ufw` or
+   `open-uv5r-mini-nrfb-v0.05-zones-<sha>.ufw` for NRFB (stock V0.04 and V0.05). Never put one kind's file on the other.
+2. The table: write a zone table with Codeplug Studio's "Baofeng UV-5R Mini (MM9PDY modded firmware)" target (section 11) first,
+   with at least 2 zones that hold channels, one of them with "Scan in this zone" set.
+3. The app: ZONES is in no site, and upstream's page cannot offer it (its sources have no zone feature table). Build a page from
+   the fork branch, over an apps clone that has no `zones` folder (with one, the repository link below is refused as the name
+   of a site app), with `--no-market` (without it the build compiles every app for every release, a long run; with it the
+   page lists ZONES but cannot install it from the site, only from the repository link). The toolchain and builtins come from
+   the main checkout's `build/site`, so nothing is compiled. In a checkout of the fork branch with `build/sdk` copied in
+   (`cp -r <main checkout>/build/sdk build/`):
+
+   ```
+   S=<main checkout>/build/site/toolchain; Z=/tmp/zs
+   mkdir -p $Z/wasm/clang-include $Z/llvm; gunzip -c $S/llvm.wasm.gz > $Z/wasm/llvm.wasm
+   python3 -c "import json,os;[open(os.path.join('$Z/wasm/clang-include',k),'w',newline='').write(v) for k,v in json.load(open('$S/clang-include.json')).items()]"
+   cp $S/LICENSE.TXT $Z/llvm/
+   python web/tools/mksite.py --toolchain-wasm $Z/wasm --llvm-release $Z/llvm --builtins $S/libclang_rt.builtins.a \
+       --apps <a clone of UV-5R-Mini-Apps without a zones folder, e.g. MegaTheLEGEND's main> --no-market -o $Z/site
+   python3 -m http.server 8766 -d $Z/site
+   ```
+
+   Open `http://localhost:8766/remote.html#apps` in Chrome. Under "Apps from other people" paste
+   `https://github.com/pskillen/UV-5R-Mini-Apps/tree/912cbe36f40be09b1903bbbac4547855cfdd4ad5/zones` (the apps commit, not the
+   branch name: `feat/zones-app` has a slash and the page does not parse it). The ZONES card appears with Install. Connect the
+   radio by cable and press Install. Do not press "Update the system". The page was tried up to the ZONES card; the Install
+   click has not been tried on a radio.
+
+- [ ] With a table written by Codeplug Studio and ZONES never opened: UP and DOWN on the main screen, CH-DEL and the channel scan work as before (every channel)
+- [ ] A radio without a table (never written, or Studio wrote none): the same; ZONES says NO ZONES, WRITE ZONES FROM CODEPLUG STUDIO
+- [ ] A build with `ENABLE_ZONES=0` (`make ... ENABLE_ZONES=0`): UP, DOWN and the scan work as before; ZONES says NO ZONE SUPPORT IN THIS SYSTEM
+- [ ] ZONES opened on a table it has not seen: the list is ALL CHANNELS and each zone with at least one filled channel (index, name, number of filled channels); each side's zone is the first one that holds its channel (A on its channel's zone, a side in VFO mode in ALL CHANNELS); the cursor is on the selected side's zone
+- [ ] A zone picked with MENU on the selected side: the main screen shows "ZONE A: <name>" at the bottom for about 8 seconds and "SAVED" does not replace it, the side is on its current channel if that is a member, else on the zone's first filled channel
+- [ ] After that, UP and DOWN visit only that zone's filled channels, in slot order, and the scan visits that zone's scan set (what Studio's "Scan in this zone" chose); the other side is unchanged
+- [ ] In the list: A/B changes the side the list sets (the title shows A or B, the other side's zone is on the row below the list); 1 to 9 and 0 jump to a zone, two digits for 10 to 24 (a lone 1 or 2 waits about 1.5 seconds); EXIT leaves with nothing changed
+- [ ] A zone picked for the other side: ZONES leaves the list (to the menu when opened from the menu, to the main screen when opened with the `=` key), and that side moves into its zone at its next UP or DOWN
+- [ ] The zone is back after switching the radio off and on, and again after a CHIRP or Studio session that did not change the zones
+- [ ] After Studio writes different zones, both sides are in ALL CHANNELS until ZONES is opened once
+- [ ] A table that was cut off while Studio wrote it: ZONES says ZONE TABLE IS BAD, and no side stays in a zone
+- [ ] Deleting a zone's last channel (CH-DEL): the side goes back to ALL CHANNELS
+- [ ] The name, AES TEXT servers and the mode of each side are still there after a zone pick (the pick rewrites the `0xA000` sector)

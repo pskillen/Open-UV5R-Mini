@@ -126,6 +126,7 @@ everything that uses a changed switch is rebuilt.
 | `ENABLE_APP_MORSE` | 1 | MENU → APPS → MORSE: Morse heard on the selected side as text, the typed text sent on the air or played on the speaker, practice groups (`src/app/morseapp.c`, ROADMAP 3.18) |
 | `ENABLE_CW_DECODE` | 1 | Morse heard on receive read live on the main screen's bottom line, as DTMF is ("CW ..."; `src/radio/morse.c`, ROADMAP 3.18) |
 | `ENABLE_FAST_SCAN` | 1 | scanning looks only at the level (about 4 ms a frequency or channel) until something reaches the squelch's level (ROADMAP 3.8) |
+| `ENABLE_ZONES` | 1 | zones: UP, DOWN, CH-DEL and the channel scan stay inside the zone a side is in, and the feature table apps use to pick one (ROADMAP 5.6, [ZONES-FORMAT.md](ZONES-FORMAT.md)); 0 leaves `src/app/zones.c` out, with the keys as before |
 | `ENABLE_RX_PRIORITY` | 1 | a call while an app is open plays, and the app's top bar turns green with its side, name or frequency and strength until 5 s after it; never during cable programming or transmitting (ROADMAP 3.17) |
 | `ENABLE_REMOTE` | 1 | remote control: screen text, state, keys and settings over the cable and over Bluetooth (BLUETOOTH in the menu), for `web/remote.html`, `tools/radiomon.py` and `tools/radio_mcp.py`. Reads, key presses, settings and the power-on picture; memory and register writes need `ENABLE_DEBUGGING` |
 | `ENABLE_BT_LE` | 1 | the BLE backend: Bluetooth Low Energy on JieLi's controller library, run from our main loop (`src/platform/jl_sdk/bt_le.c`, [BLUETOOTH.md](BLUETOOTH.md)). Needs `build/sdk/btctrler.a` (`sh tools/sdk/fm_libs.sh <clone>` copies it with the FM libraries) and `ENABLE_APP_FM`; without them the build has no Bluetooth (`src/bt/bt_none.c`) and the Bluetooth apps say so. About 40 KB of code |
@@ -176,6 +177,7 @@ jl-uboot-tool. Make it again after every build.
 make check
 python tests/update_host.py      # update mode against the real flasher
 python tests/chirp_host.py       # CHIRP's own driver against our programming mode (needs a CHIRP checkout)
+node tests/studio_host.mjs       # Codeplug Studio's own UV-5R Mini code against it (needs a codeplug-studio checkout, `npm ci`)
 python tests/settings_host.py    # saving, against your flash dump if you have one
 ```
 

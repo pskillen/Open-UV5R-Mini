@@ -66,7 +66,7 @@ static uint32_t in_byte(Work_t *w)
 		uint32_t n = w->in_end - w->in_at;
 		if (n > INBUF)
 			n = INBUF;
-		if (!n || w->port->read(MAP_FL(MAP_STAGE) + w->in_at, w->in, n)) {
+		if (!n || w->port->stage(w->in_at, w->in, n)) {
 			w->err = 1;
 			return 0;
 		}
@@ -395,7 +395,7 @@ static uint32_t stage_crc(Work_t *w, uint32_t len)
 
 	for (uint32_t o = 0; o < len; o += 256u) {
 		uint32_t n = len - o < 256u ? len - o : 256u;
-		if (w->port->read(MAP_FL(MAP_STAGE) + o, w->tmp, n))
+		if (w->port->stage(o, w->tmp, n))
 			return ~0u;
 		crc = PATCH_Crc32(crc, w->tmp, n);
 	}

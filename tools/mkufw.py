@@ -4,7 +4,7 @@
 usage:
   python tools/mkufw.py --base stock-nrf-v0.27.ufw --app build/fw/firmware.bin -o build/open-uv5r-mini.ufw
 
-Everything outside the app.bin slot (bootloader, isd_config, key_mac, ota.bin, the VM settings area and the
+Everything outside the app.bin slot (bootloader, isd_config, key_mac, ota.bin, the VM area (JieLi SDK state) and the
 resource directory after the app area) is kept byte for byte. The stock .ufw itself is never modified.
 
 Format (docs/FIRMWARE.md):
@@ -32,7 +32,7 @@ APP_BIN_OFFSET = 0x100     # app.bin inside the app area (runs at 0x01E00100)
 
 
 def base_vm(ufw, flash_rec):
-    """The VM (settings) entry's flash address in the base's app-area directory: 0x94000 on NRF, 0x95000 on NRFB."""
+    """The VM entry's flash address in the base's app-area directory: 0x94000 on NRF, 0x95000 on NRFB."""
     _, frec, _ = flash_rec
     f_off, f_len = struct.unpack_from('<II', frec, 8)
     area = app_area_crypt(bytes(ufw[f_off + APP_AREA:f_off + APP_AREA + 0x400]), 0)

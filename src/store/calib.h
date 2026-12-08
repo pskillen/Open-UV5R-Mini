@@ -10,6 +10,8 @@
  *   Squelch: open thresholds by level 0-9 at 0xF0C0, close at 0xF0D0, minus a per-frequency offset: UHF 0xF0E0
  *     ((MHz - 400) / 10), VHF 0xF0F0 ((MHz - 130) / 5, at most 9), 200 MHz 0xF100, 350 MHz 0xF110 ((MHz - x) / 5).
  *     Below 130 MHz and at 180-199 MHz the level is ignored: open = level-9 entry, close = open - 3.
+ *     The offset there is the first VHF one (0xF0F0).
+ *   Crystal trim: 0xF216, 17 steps of 5 parts in 10 million (CALIB_TrimFreq).
  *   0xF000 = 0xFF means not calibrated.
  */
 #ifndef APP_CALIB_H
@@ -28,6 +30,7 @@ bool    CALIB_Present(void);
 uint8_t CALIB_PaBias(uint32_t freq_10hz, uint8_t power);
 uint8_t CALIB_PaGain(uint8_t power);
 void    CALIB_Squelch(uint32_t freq_10hz, uint8_t level, uint8_t *open, uint8_t *close);
+uint32_t CALIB_TrimFreq(uint32_t freq_10hz);       /* 0xF216 crystal trim, for REG_38/39 */
 uint8_t CALIB_CtcssLevel(void);                     /* 0xF211, sub-audio deviation for CTCSS */
 uint8_t CALIB_DcsLevel(void);                       /* 0xF212, for DCS */
 uint8_t CALIB_MicGain(void);                        /* 0xF210: 5 bits on V0.27, 6 on V0.04 */

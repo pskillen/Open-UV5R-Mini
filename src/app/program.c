@@ -21,7 +21,9 @@
  * last 64 at 0x8000 are VFO A and B), settings 0x9000 (64 bytes), DTMF and ANI 0xA000-0xA1BF. Channels and 0xA000
  * are written in place, through a 4 KB sector buffer (a sector is erased only if a byte in it changed); VFO and
  * settings live in stock's two logs (store/settings.h), so 0x8000 and 0x9000 read and write the current slot.
- * Nothing else is written; the external-flash driver refuses anything past 0xAFFF anyway (calibration at 0xF000).
+ * The zones table at 0xC000-0xCFFF (MM9PDY format, written by Codeplug Studio) is one more in-place sector: a W at
+ * 0xC000 starts it blank, so a shorter table leaves no stale bytes, and R returns the pending sector until it is saved.
+ * Nothing else is written; the external-flash driver refuses anything else past 0xAFFF (calibration at 0xF000).
  *
  * Two links (PROGRAM_BT, the Bluetooth edition only): the same protocol also comes over Bluetooth SPP, as stock's
  * "Wireless Cps" (docs/BLUETOOTH.md). The SPP glue hands received bytes to PROGRAM_BtReceive, which queues them; the
@@ -35,6 +37,7 @@
 #include <stdbool.h>
 #include "app/program.h"
 #include "app/io.h"
+#include "app/monitor.h"
 #include "app/rf.h"
 #include "app/serial.h"
 #include "app/serialguard.h"
@@ -104,6 +107,7 @@ static const uint8_t KEY[4] = { 'C', 'O', ' ', '7' };
 #define SEND_LEN 25u                 /* "SEND!" and 20 more bytes */
 
 enum { LINK_UART, LINK_BT };
+enum { CABLE_UNREADY, CABLE_READY, CABLE_PAUSED };
 static uint8_t  s_link;              /* the link the current session came over; replies go back on it */
 static uint8_t  s_window[16];        /* the last 16 bytes from the cable, for the hello */
 static uint8_t  s_in[4 + 0x80];
@@ -111,7 +115,7 @@ static uint32_t s_in_n;
 static uint8_t  s_sec[SECTOR];
 static int32_t  s_sec_addr = -1;
 static bool     s_sec_dirty, s_failed, s_written;
-static bool     s_up;                /* PROGRAM_Init ran: the cable's pins are set up (PROGRAM_Ready, app/serial.c) */
+static uint8_t  s_cable;             /* readiness and the wired receive pause (PROGRAM_Ready, app/serial.c) */
 
 #ifndef PROGRAM_HOST_TEST
 /* ------------------------------------------------------------------------------------------- pin clash finder
@@ -194,7 +198,7 @@ static void lcd_step(const char *label)
  * (shows only if the fix works). The "CHIRP CABLE" result screen shows only when the pin check found a problem. */
 void PROGRAM_Init(void)
 {
-	s_up = true;
+	s_cable = CABLE_READY;
 #if PROGRAM_SCREEN_TEST
 	lcd_step("T1 BOOT");
 #endif
@@ -221,6 +225,7 @@ void PROGRAM_Init(void)
 void PROGRAM_Init(void)
 {
 	UART_Init(PROGRAM_BAUD);
+	s_cable = CABLE_READY;
 }
 #endif
 
@@ -271,7 +276,8 @@ static int load_sector(uint32_t addr)
 
 static bool in_place(uint32_t a, uint32_t n)
 {
-	return (a + n <= CH_END) || (a >= DTMF_ADDR && a + n <= DTMF_END);
+	return (a + n <= CH_END) || (a >= DTMF_ADDR && a + n <= DTMF_END) ||
+	       (a >= EXTFLASH_ZONES_LO && a + n <= EXTFLASH_ZONES_HI);
 }
 
 /* ------------------------------------------------------------------------------------------- blocks */
@@ -312,6 +318,16 @@ static bool write_block(uint32_t a, const uint8_t *d, uint32_t n)
 	return false;                         /* built without saving (features.mk): CHIRP's upload stops at once */
 #else
 	if (in_place(a, n)) {
+		/* The zones table: a W at its start begins the sector blank, as an erase would. This is on every W at
+		 * EXTFLASH_ZONES_LO, so a client sends 0xC000 once, first, per session, then the rest of the table (Studio
+		 * does; CHIRP never writes it). Sent again after later blocks, it blanks them. */
+		if (a == EXTFLASH_ZONES_LO) {
+			if (load_sector(a))
+				return false;
+			for (uint32_t i = 0; i < SECTOR; i++)
+				s_sec[i] = 0xFF;
+			s_sec_dirty = true;
+		}
 		for (uint32_t i = 0; i < n; i++) {
 			if (load_sector(a + i))
 				return false;
@@ -610,7 +626,23 @@ static bool s_busy;                    /* inside a session: PROGRAM_Busy, for th
 
 bool PROGRAM_Busy(void) { return s_busy; }
 
-bool PROGRAM_Ready(void) { return PROGRAM_ENABLE && s_up && !s_off; }
+bool PROGRAM_Ready(void) { return PROGRAM_ENABLE && s_cable == CABLE_READY && !s_off; }
+
+void PROGRAM_PauseCable(bool pause)
+{
+	uint8_t state = pause ? CABLE_PAUSED : CABLE_READY;
+
+	if (s_cable == state || s_cable == CABLE_UNREADY || s_off || s_busy)
+		return;
+	s_cable = state;
+	UART_PauseRx(pause);
+	for (unsigned i = 0; i < sizeof s_window; i++)
+		s_window[i] = 0;
+	SERIALGUARD_Reset();
+#if MON_ENABLE
+	MON_ResetCableInput();
+#endif
+}
 
 static int start(uint8_t link)
 {
@@ -636,7 +668,7 @@ int PROGRAM_Poll(void)
 	if ((got = PROGRAM_PollBt()) != PROGRAM_IDLE)
 		return got;
 #endif
-	if (s_off)
+	if (s_off || s_cable == CABLE_PAUSED)
 		return PROGRAM_IDLE;
 	got = UART_Receive(b, sizeof b, 0);
 	return PROGRAM_PollBytes(b, got);
@@ -656,7 +688,7 @@ int PROGRAM_PollBt(void)
 
 int PROGRAM_PollBytes(const uint8_t *b, int got)
 {
-	if (s_off)
+	if (s_off || s_cable == CABLE_PAUSED)
 		return PROGRAM_IDLE;
 	SERIALGUARD_Feed(b, (unsigned)got, SYSTEM_Ms());   /* cable, or noise on an unplugged plug (app/serialguard.c) */
 #ifndef PROGRAM_HOST_TEST

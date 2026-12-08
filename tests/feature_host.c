@@ -12,9 +12,12 @@
 #include "app/appdata.h"
 #include "app/input.h"
 #include "app/io.h"
+#include "app/launch.h"
 #include "app/light.h"
+#include "app/memory.h"
 #include "app/rf.h"
 #include "app/serial.h"
+#include "app/zones.h"
 #include "module/feature.h"
 
 static int fails;
@@ -53,6 +56,22 @@ bool RF_Overlay(uint8_t m) { (void)m; return false; }
 bool RF_Sidetone(uint16_t hz, uint16_t ms) { (void)hz; (void)ms; return false; }
 void RF_Cancel(void) { }
 const char *RF_Why(void) { return 0; }
+
+/* app/launch.c's: tests/launch_host.py tests it */
+bool LAUNCH_To(const char *n, const void *m, uint8_t l) { (void)n; (void)m; (void)l; return false; }
+int LAUNCH_Read(void *b, uint8_t m, char *f) { (void)b; (void)m; (void)f; return -1; }
+
+/* app/app.c's: the memory channels */
+bool APP_MemorySave(uint16_t n, const Channel_t *c) { (void)n; (void)c; return false; }
+bool APP_MemoryRemove(uint16_t n) { (void)n; return false; }
+
+/* app/zones.c's and app/app.c's: tests/zones_host.py tests zones.c; here only what SYS_Feature hands out */
+bool ZONES_Read(uint16_t o, void *b, uint16_t l) { (void)o; (void)b; (void)l; return false; }
+uint8_t ZONES_Get(uint8_t s, uint32_t *st) { (void)s; *st = 0; return 0; }
+bool ZONES_Set(uint8_t s, uint8_t z, uint16_t sc, uint32_t st) { (void)s; (void)z; (void)sc; (void)st; return false; }
+int APP_SideChannel(uint8_t s) { (void)s; return -1; }
+char APP_Side(void) { return 'A'; }
+bool CHANNEL_Load(uint16_t n, Channel_t *c) { (void)n; (void)c; return false; }
 
 /* app/light.c's: this test asks what SYS_Feature hands out, not what the lamps do (tests/feature_host.py builds
  * the table; the drivers are the firmware's) */
@@ -103,6 +122,18 @@ int main(void)
 	ok(li && (li->backlight(false), !s_back), "and off");
 	ok(li && (li->led(true, true), s_red && s_green), "both LEDs through one call");
 	ok(li && (li->led(false, false), !s_red && !s_green), "and both off");
+
+	/* zones: the table is there at its revision and size, with the members in the order the apps were built for */
+	{
+		const ZoneFeature_t *z = SYS_Feature(SYS_FEATURE_ZONE, ZONE_FEATURE_REV);
+
+		ok(SYS_FEATURE_ZONE == 10, "zones: the id is 10 (8 and 9 are launch and memory)");
+		ok(z && z->size == sizeof(ZoneFeature_t) && z->rev == ZONE_FEATURE_REV, "the zones feature, at its revision and size");
+		ok(SYS_Feature(SYS_FEATURE_ZONE, ZONE_FEATURE_REV + 1) == 0, "a newer zones revision: NULL");
+		ok(z && z->read == ZONES_Read && z->load == CHANNEL_Load && z->side == APP_Side && z->channel == APP_SideChannel
+		   && z->get == ZONES_Get && z->set == ZONES_Set, "its members are the system's, in the table's order");
+		ok(z && z->channel(0) == -1 && z->side() == 'A', "channel(side) and side() are callable through it");
+	}
 
 	/* the table is the open app's, like the core's own functions */
 	INPUT_Tick(10, KEY_INVALID, 0, 0);

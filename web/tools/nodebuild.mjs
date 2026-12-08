@@ -1,5 +1,6 @@
 // Builds a version with the site's WebAssembly toolchain in Node, as the page does: for mkmarket.mjs and
 // tests/web_build.mjs. site: the folder mksite.py makes; sha: one of its versions/.
+import { layoutOf } from '../lib/patch.js';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { cpus } from 'node:os';
@@ -51,8 +52,12 @@ parentPort.on('message', job => { const r = compile(workerData.module, fs, job);
 }
 
 // One app for the external flash, against a version's sources; null: that system doesn't have what it needs. files: as in
+const shelfOf = files => {
+  const L = layoutOf(+/#define MAP_LAYOUT\s+(\d+)u/.exec(files['src/module/map.h'] || '')?.[1]);
+  return { run: L.run, len: 0x4000, free: 255, of: 255, max: 32, big: L.big, blen: 0xC000 };
+};
 // versions/<sha>.json. A pretend radio with an empty shelf takes it, so its id is the first free one.
-export async function buildApp(site, files, code, shelf = { run: 0x1E42000, len: 0x4000, free: 255, of: 255, max: 32, big: 0x1E54000, blen: 0xC000 }) {
+export async function buildApp(site, files, code, shelf = shelfOf(files)) {
   const rd = p => new Uint8Array(readFileSync(`${site}/${p}`));
   module = module || await WebAssembly.compile(gunzipSync(readFileSync(`${site}/toolchain/llvm.wasm.gz`)));
   if (!files[HEADER] || !hasNeeds(files, code)) return null;

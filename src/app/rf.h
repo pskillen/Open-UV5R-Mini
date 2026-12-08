@@ -5,7 +5,7 @@
  * radio's own checks (RADIO_TxRefusalAt, RADIO_StartTx/EndTx).
  *
  * What ships refused, on purpose:
- *  - any power but 0 ("the channel's calibrated power"), any mode but 0 ("as the radio is") or 1 (CW), any max_ms of 0
+ *  - any power but 0 (the channel's), 1 (low) or 2 (high), any mode but 0 ("as the radio is") or 1 (CW), any max_ms of 0
  *    or over APPTX_CEILING_MS, and any receive-overlay mode above USB/700 Hz;
  *  - an app that did not declare APP_RF in its image (MODULES_RfAllowed, the one predicate every grant consults);
  *  - a band the radio refuses at that frequency, a core that has the radio (programming, an update, the picture), a
@@ -25,7 +25,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define RF_POWER_CALIBRATED 0u        /* the channel's calibrated power; anything else is refused */
+#define RF_POWER_CALIBRATED 0u        /* the channel's power setting */
+#define RF_POWER_LOW        1u        /* the radio's two calibrated levels, whatever the channel says; revision 3. */
+#define RF_POWER_HIGH       2u        /* The band's rules for the level are checked as for PTT. Others: refused. */
 #define RF_MODE_AS_IS       0u        /* the radio's current demodulation */
 #define RF_MODE_CW          1u        /* a CW carrier (radio.h RADIO_CwPrepare/RADIO_CwKeyTx): the PA gated, the bias
                                        * ramped, receive back after each mark. Revision 2 of the table; the channel's
@@ -51,7 +53,8 @@ typedef struct {
 } RfFeature_t;
 /* Revision 2 adds RF_MODE_CW (a value of the request's mode, not a member): an app that needs CW asks for revision 2
  * and a system that answers 1 refuses the mode, as a system that has no CW to offer. */
-#define RF_FEATURE_REV 2u
+/* Revision 3 adds RF_POWER_LOW and RF_POWER_HIGH, values of the request's power. */
+#define RF_FEATURE_REV 3u
 
 void RF_Init(void);                  /* once at start-up: .ram2 is not cleared */
 void RF_Open(const void *owner);

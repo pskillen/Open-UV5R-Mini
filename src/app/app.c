@@ -22,9 +22,12 @@
 #include "app/apptx.h"
 #include "app/scratch.h"
 #include "app/tot.h"
+#include "app/zones.h"
 #include "store/calib.h"
 #include "store/channels.h"
 #include "app/keys.h"
+#include "app/launch.h"
+#include "app/memory.h"
 #if KEYTEST_ENABLE
 #include "app/keytest.h"
 #endif
@@ -1864,6 +1867,44 @@ static void channel_show(int n)
 		RADIO_Apply();
 }
 
+/* app/memory.h: an app's writes to the memory channels. The channel on the screen follows. */
+static bool memory_put(uint16_t n, const Channel_t *ch)
+{
+#if SETTINGS_ENABLE_SAVE
+	if (!s_xf_ok || n >= CHANNEL_COUNT || PROGRAM_Busy() || RADIO_State() == RADIO_TX)
+		return false;
+	if (ch) {
+		if (!FREQ_OK(ch->rx) || ch->rx > FREQ_SAVED_MAX || (ch->tx && (!FREQ_OK(ch->tx) || ch->tx > FREQ_SAVED_MAX)))
+			return false;
+		if (CHANNEL_Save(n, ch) != 0)
+			return false;
+	} else if (CHANNEL_Delete(n) != 0) {
+		return false;
+	}
+	if (s_mr && s_ch == (int)n) {
+		int next = ch ? (int)n : CHANNEL_Next(s_ch, +1);
+
+		if (next >= 0) {
+			channel_show(next);
+		} else {                           /* no channel left: back to VFO */
+			s_mr = false;
+			s_ch = -1;
+			gVfo.tx_freq = 0;
+			gVfo.rx_only = false;
+			RADIO_Apply();
+		}
+	}
+	return true;
+#else
+	(void)n;
+	(void)ch;
+	return false;
+#endif
+}
+
+bool APP_MemorySave(uint16_t n, const Channel_t *ch) { return ch && memory_put(n, ch); }
+bool APP_MemoryRemove(uint16_t n) { return memory_put(n, 0); }
+
 static void entry_finish(void)
 {
 	if (s_mr) {
@@ -2037,6 +2078,8 @@ static void sweep_end(void)
 
 static void scan_map(void)
 {
+	if (ZONES_ScanMap(s_active, s_scan_map))
+		return;
 	for (unsigned n = 0; n < CHANNEL_COUNT; n++) {
 		Channel_t ch;
 		uint8_t bit = (uint8_t)(1u << (n & 7u));
@@ -2279,7 +2322,7 @@ static void key_main(KEY_Code_t k)
 		return;
 	}
 	if ((k == KEY_ACT_UP || k == KEY_ACT_DOWN) && s_mr)
-		channel_show(CHANNEL_Next(s_ch, k == KEY_ACT_UP ? +1 : -1));
+		channel_show(ZONES_Next(s_active, s_ch, k == KEY_ACT_UP ? +1 : -1));
 	else if (k == KEY_ACT_UP)
 		freq_step(+1);
 	else if (k == KEY_ACT_DOWN)
@@ -2382,7 +2425,7 @@ void APP_SetChannelMode(bool mr)
 void APP_Step(int dir)                   /* the next channel, or a frequency step */
 {
 	if (s_mr)
-		channel_show(CHANNEL_Next(s_ch, dir));
+		channel_show(ZONES_Next(s_active, s_ch, dir));
 	else
 		freq_step(dir);
 }
@@ -2408,6 +2451,15 @@ bool APP_TuneFreq(uint32_t f)            /* VFO mode; false outside the receiver
 }
 
 char         APP_Side(void) { return s_active ? 'B' : 'A'; }
+#if ZONES_ENABLE
+int          APP_SideChannel(uint8_t side)      /* the channel a side is on, -1 in VFO mode (app/zones.h) */
+{
+	side &= 1u;
+	if (side == s_active)
+		return s_mr ? s_ch : -1;           /* the active side: the working copy, also while dual watch peeks (gVfo only is the other's) */
+	return s_side[side].mr ? s_side[side].ch : -1;
+}
+#endif
 const Vfo_t *APP_Vfo(void) { return s_peek ? &s_side[s_active].vfo : &gVfo; }
 void         APP_OwnSide(void) { dw_end(); }
 
@@ -2843,12 +2895,16 @@ static void app_open(const AppDef_t *a)
 	} else
 		MODULES_Open(a);
 #if INPUT_ENABLE
+	/* An app may claim the PTT contacts: set their pull-ups again (a paddle plugged in at power-on lost them). */
+	GPIO_ConfigInput(PIN_PTT, true);
+	GPIO_ConfigInput(PIN_PTT2, true);
 	INPUT_Open(a);                       /* the contacts are this app's from here (app/input.c) */
 #endif
 	SERIAL_Open(a);                      /* and the cable's session, if it claims it (app/serial.c) */
 	IO_Open(a);                          /* and the pins, the wire and the clock (app/io.c) */
 	RF_Open(a);                          /* and the radio, if it declares APP_RF (app/rf.c) */
 	APPDATA_Open(a);                     /* and its own bytes in the flash, if it is on the shelf (app/appdata.c) */
+	LAUNCH_Opening(a);                   /* a message another app left for it (app/launch.c) */
 	a->enter();
 	go(SCREEN_APP);
 }
@@ -3102,7 +3158,7 @@ static void menu_enter(void)
 		}
 		s_menu_edit = 0;
 		if (CHANNEL_Delete((uint16_t)s_ch) == 0) {
-			int n = CHANNEL_Next(s_ch, +1);
+			int n = ZONES_Next(s_active, s_ch, +1);
 			note("CHANNEL DELETED", COLOR_WARN);
 			if (n >= 0)
 				channel_show(n);
@@ -3663,6 +3719,7 @@ static bool splash(void)
 
 static void start_from_stock(void)
 {
+	ZONES_Load();                           /* each side's zone, before anything picks a channel */
 	SETTINGS_Defaults();
 	s_active = 0;
 	side_save();                            /* without stock settings both sides start as the default VFO */
@@ -3759,7 +3816,7 @@ static void start_side(uint8_t side)
 	if ((gStock.raw[SET_WORK_MODE] >> (side ? 4 : 0) & 0xFu) == 1) {
 		int saved = ext_ok() ? (int)(gStock.ext[EXT_CH_A + 2 * side] | gStock.ext[EXT_CH_A + 2 * side + 1] << 8) : -1;
 		int n = saved >= 0 && saved < (int)CHANNEL_COUNT && CHANNEL_Next(saved - 1, +1) == saved
-		        ? saved : CHANNEL_Next(-1, +1);     /* the saved channel if it is still filled, else the first */
+		        ? saved : ZONES_Next(side, -1, +1);     /* the saved channel if it is still filled, else the first in the zone */
 		if (n >= 0) {
 			s_vfo_keep[side] = gVfo;         /* the VFO from the stock log, for VFO/MR later */
 			s_vfo_kept[side] = true;
@@ -3923,8 +3980,10 @@ static void save_now(void)
 		note(m, COLOR_TX);
 		RADIO_Beep(300, 400);
 	} else {
-		note("SAVED", COLOR_ACCENT);
-		s_note_ms = 1000u;
+		if (s_note_ms <= 1000u) {          /* a note with more than a second left (APP_ModeSay) stays */
+			note("SAVED", COLOR_ACCENT);
+			s_note_ms = 1000u;
+		}
 	}
 }
 
@@ -3992,6 +4051,7 @@ void APP_Init(void)
 		CALIB_Set(cal);
 		NAME_Load();
 	}
+	BK4819_Filters();                    /* once: NRFB's per-radio filter sets, from the calibration just read */
 	ADC_Init();
 	BATTERY_Set(ADC_Read(ADC_CH_BATTERY, 8));
 	RADIO_Init();
@@ -4267,10 +4327,11 @@ AppTxRefusal_t APP_TxRefusal(void)
 	return APP_TX_OK;
 }
 
-/* MORSE debounces both paddles itself (its CW RADIO screen): raw levels only while it owns both. */
-#define IS_MORSE (s_app && s_app == MODULES_Find(MOD_MORSE))
+/* An app that declares APP_RF drives the radio itself: what it hears is its own business. */
+#define IS_RF_APP (s_app && MODULES_RfAllowed(s_app))
 #if INPUT_ENABLE
-#define PTT_PADDLE (IS_MORSE && INPUT_Claimed(INPUT_PTT))
+/* An app that claims both PTT contacts has them as paddles: raw levels, and it debounces them itself. */
+#define PTT_PADDLE INPUT_Claimed(INPUT_PTT)
 
 /* The core's contacts during a bounded radio wait (radio.h, APP_ContactPoll): a CW session's tick is 2 ms, but a mark's
  * 4 ms ramp and its 1 + 5 ms settle run inside RADIO_CwKeyTx, and a tap there must still reach the app. Reads the
@@ -4687,9 +4748,9 @@ static void bc_tick(void)
 #define IS_OWN_RX (s_app && s_app->busy && s_app != MODULES_Find(MOD_FINDHUB))
 #define IS_BTCHIRP (s_app && s_app == MODULES_Find(MOD_BTCHIRP))
 
-/* an app with the selected side (MORSE, SIGNAL METER) or the receiver on its own frequency (APRS, SUB-GHZ, FREQ
+/* an app with the selected side (APP_RF, SIGNAL METER) or the receiver on its own frequency (APRS, SUB-GHZ, FREQ
  * COPY) or the selected side's modem (TEXT): what it hears is its own business, so it is left open */
-static bool hears(void) { return s_app == &APP_UPDATE || IS_MORSE || IS_METER || IS_APRS || IS_SUBGHZ || IS_FCOPY || IS_TEXT || IS_OWN_RX; }
+static bool hears(void) { return s_app == &APP_UPDATE || IS_RF_APP || IS_METER || IS_APRS || IS_SUBGHZ || IS_FCOPY || IS_TEXT || IS_OWN_RX; }
 
 /* the receiver is free for the duty cycle: no app plays or records with it */
 static bool sleep_rx_free(void)
@@ -4706,7 +4767,7 @@ static bool sleep_rx_free(void)
 }
 
 /* dual watch in the open app: not in one that has the receiver or its own frequency, nor the signal meter (the level
- * would jump), nor while BT CHIRP reads the settings. MORSE: after 5 s without a signal, so a message isn't cut. */
+ * would jump), nor while BT CHIRP reads the settings. APP_RF: after 5 s without a signal, so a message isn't cut. */
 static bool dw_in_app(void)
 {
 	static uint16_t quiet_ms;
@@ -4715,10 +4776,10 @@ static bool dw_in_app(void)
 		return false;
 	if (IS_BTCHIRP)
 		return false;
-	if (IS_MORSE) {
+	if (IS_RF_APP) {                     /* dual watch after 5 s with nothing heard, sent or busy */
 		if (s_peek)
 			return true;
-		if (RADIO_Carrier() || (s_app->busy && s_app->busy()))
+		if (RADIO_Carrier() || RADIO_CwActive() || (s_app->busy && s_app->busy()))
 			quiet_ms = 0;
 		else if (quiet_ms < 5000u)
 			quiet_ms = (uint16_t)(quiet_ms + APP_TICK_MS);
@@ -4798,8 +4859,8 @@ static bool incoming(void)
 static bool in_app(void) { return s_app && (s_screen == SCREEN_APP || s_screen == SCREEN_HELP); }
 
 /* no ticks and keys for the app: it was left for a call, the call is on the other side and the app listens to the
- * receiver itself (MORSE), or the call is being answered */
-static bool app_frozen(void) { return s_paused || s_ptt_call || (IS_MORSE && s_peek_held); }
+ * receiver itself (APP_RF), or the call is being answered */
+static bool app_frozen(void) { return s_paused || s_ptt_call || (IS_RF_APP && s_peek_held); }
 
 /* the games and the like: their keys have nothing to do with the sides, so a call on the other one goes on, and so does
  * looking there (in a game keys come faster than DW_ACTIVE_MS: it never got to look) */
@@ -4921,7 +4982,7 @@ static void app_result(AppsResult_t r)
 	if (r != APPS_STAY) {
 		const AppDef_t *next;
 		app_close(r);
-		if ((next = TASKS_Chosen()) != 0)   /* TASK MANAGER: MENU on an app */
+		if ((next = TASKS_Chosen()) != 0 || (next = LAUNCH_Next()) != 0)   /* TASK MANAGER, or the app asked for one */
 			app_open(next);
 	}
 }
@@ -4947,23 +5008,34 @@ void APP_Tick(void)
 	if (!RF_SessionActive() || RF_ServiceDue(RF_SERVICE_BT))
 		BTLE_Tick();                     /* the Bluetooth controller, while an app has it on (10 ms while in a session) */
 #endif
+#if INPUT_ENABLE
+	/* A guarded RF app that owns both paddle inputs has the accessory to itself. */
+	bool pause_cable = INPUT_Claimed(INPUT_PTT) && s_app && MODULES_RfAllowed(s_app)
+	                   && !UPD_Busy() && !REMSET_Busy();
+#else
+	const bool pause_cable = false;
+#endif
+	if (PROGRAM_ENABLE)
+		PROGRAM_PauseCable(pause_cable);
 
 	if (PROGRAM_ENABLE && s_xf_ok && RADIO_State() != RADIO_TX
 	    && (!RF_SessionActive() || RF_ServiceDue(RF_SERVICE_SERIAL))) {
 #if MON_ENABLE
-		uint8_t mb[32];
-		int mn = UART_Receive(mb, sizeof mb, 0);
-		int p;
-		if (mn > 0) {
-			s_cable_ms = gAppsUptimeMs;
-			s_cable_used = true;
+		int p = PROGRAM_IDLE;
+		if (!pause_cable) {
+			uint8_t mb[32];
+			int mn = UART_Receive(mb, sizeof mb, 0);
+			if (mn > 0) {
+				s_cable_ms = gAppsUptimeMs;
+				s_cable_used = true;
+			}
+			MON_Feed(mb, mn);           /* monitor commands first, then CHIRP sees the same bytes */
+			for (int more = 0; (UPD_Busy() || REMSET_Busy()) && mn > 0 && more < 64; more++) {
+				mn = UART_Receive(mb, sizeof mb, 0);
+				MON_Feed(mb, mn);
+			}
+			p = UPD_Busy() || REMSET_Busy() ? PROGRAM_IDLE : PROGRAM_PollBytes(mb, mn);
 		}
-		MON_Feed(mb, mn);                /* the PC's monitor commands ('!' lines), then CHIRP sees the same bytes */
-		for (int more = 0; (UPD_Busy() || REMSET_Busy()) && mn > 0 && more < 64; more++) {   /* an update coming in: not 32 bytes a tick */
-			mn = UART_Receive(mb, sizeof mb, 0);
-			MON_Feed(mb, mn);
-		}
-		p = UPD_Busy() || REMSET_Busy() ? PROGRAM_IDLE : PROGRAM_PollBytes(mb, mn);
 		if (UPD_Busy() || REMSET_Busy() || p != PROGRAM_IDLE) {
 			SERIAL_LinkTaken();          /* an update, a picture or a session (Bluetooth too) has the link (app/serial.c) */
 			IO_LinkTaken();              /* and the app's pin, stream and fast clock go with it (app/io.c) */
@@ -5014,7 +5086,7 @@ void APP_Tick(void)
 	 * until it is let go. */
 	bool raw_a = KEYBOARD_IsPttPressed(), raw_b = KEYBOARD_IsPtt2Pressed();
 #if INPUT_ENABLE
-	/* MORSE debounces both paddles itself. The 40/150 ms voice filter can miss taps and hide release gaps. */
+	/* A paddle app debounces for itself. The 40/150 ms voice filter can miss taps and hide release gaps. */
 	bool paddle = PTT_PADDLE;
 	uint32_t raw_ptt = INPUT_PttMask(raw_a, raw_b);
 #else

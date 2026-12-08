@@ -1,0 +1,76 @@
+{
+  "about": "How to use the Open UV-5R Mini firmware: the screen, the keys, every menu item, the features and the apps.",
+  "descriptions": {
+    "home": "The Open UV-5R Mini wiki: what the firmware is, how to use the radio, what it can do and where its apps come from.",
+    "install": "How to put the Open UV-5R Mini firmware on a Baofeng UV-5R Mini, which of the two kinds of radio you have, and the first start.",
+    "screen": "What each part of the radio's main screen shows.",
+    "keys": "Every key of the UV-5R Mini, what it does, what it does when held, and how to type on the keypad.",
+    "menu": "The radio's menu, section by section: CHANNEL, SCAN, TRANSMIT, APPS, BLUETOOTH, SYSTEM, BUTTON MAP and ABOUT.",
+    "hidden": "The three settings behind a power-on key: REGION, TX LOCK and PC INSTALL, and what each value does.",
+    "features": "What the firmware can do and what has been tried on a radio so far.",
+    "apps": "The apps built into the radio, how apps behave, and an index of every app with its own keys.",
+    "apps-listen": "Every receive-only app: marine, GLASS, satellites, P25, NXDN, DMR, pager and MPT 1327.",
+    "apps-tools": "The measurement and lookup apps: spectrum, waterfall, signal meter, channels, frequency list and the rest.",
+    "apps-digital": "APRS, Morse, CW beacon, text messages, AES text, MDC ID and sub-GHz remotes.",
+    "apps-games": "Snake, breakout, dodge, reflex and mines.",
+    "apps-bluetooth": "Bluetooth apps: scan, beacon, serial, CHIRP, info, find hub, Bitchat, audio link and BLE spam.",
+    "bluetooth": "Bluetooth on the UV-5R Mini: the menu, pairing, and the serial link.",
+    "computer": "The web page: building and flashing, installing apps, settings and the remote control.",
+    "updates": "Updating the firmware and its apps, by cable or Bluetooth, without flashing again.",
+    "help": "If something goes wrong: crashes, a radio that will not start, recovery and the messages the radio shows.",
+    "contribute": "Working on the firmware and on this wiki."
+  },
+  "groups": [
+    {
+      "name": "Start here",
+      "pages": [
+        "home",
+        "install",
+        "screen",
+        "keys",
+        "memory-map"
+      ]
+    },
+    {
+      "name": "Using the radio",
+      "pages": [
+        "menu",
+        "hidden",
+        "features"
+      ]
+    },
+    {
+      "name": "Apps",
+      "pages": [
+        "apps",
+        "apps-listen",
+        "apps-tools",
+        "apps-digital",
+        "apps-games",
+        "apps-bluetooth",
+        "bluetooth"
+      ]
+    },
+    {
+      "name": "Computer and cable",
+      "pages": [
+        "computer",
+        "updates"
+      ]
+    },
+    {
+      "name": "Make apps",
+      "pages": [
+        "make-apps",
+        "app-api"
+      ]
+    },
+    {
+      "name": "Help and work",
+      "pages": [
+        "help",
+        "contribute"
+      ]
+    }
+  ]
+}
