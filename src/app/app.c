@@ -22,6 +22,7 @@
 #include "app/apptx.h"
 #include "app/scratch.h"
 #include "app/tot.h"
+#include "app/zones.h"
 #include "store/calib.h"
 #include "store/channels.h"
 #include "app/keys.h"
@@ -2077,6 +2078,8 @@ static void sweep_end(void)
 
 static void scan_map(void)
 {
+	if (ZONES_ScanMap(s_active, s_scan_map))
+		return;
 	for (unsigned n = 0; n < CHANNEL_COUNT; n++) {
 		Channel_t ch;
 		uint8_t bit = (uint8_t)(1u << (n & 7u));
@@ -2319,7 +2322,7 @@ static void key_main(KEY_Code_t k)
 		return;
 	}
 	if ((k == KEY_ACT_UP || k == KEY_ACT_DOWN) && s_mr)
-		channel_show(CHANNEL_Next(s_ch, k == KEY_ACT_UP ? +1 : -1));
+		channel_show(ZONES_Next(s_active, s_ch, k == KEY_ACT_UP ? +1 : -1));
 	else if (k == KEY_ACT_UP)
 		freq_step(+1);
 	else if (k == KEY_ACT_DOWN)
@@ -2422,7 +2425,7 @@ void APP_SetChannelMode(bool mr)
 void APP_Step(int dir)                   /* the next channel, or a frequency step */
 {
 	if (s_mr)
-		channel_show(CHANNEL_Next(s_ch, dir));
+		channel_show(ZONES_Next(s_active, s_ch, dir));
 	else
 		freq_step(dir);
 }
@@ -2448,6 +2451,15 @@ bool APP_TuneFreq(uint32_t f)            /* VFO mode; false outside the receiver
 }
 
 char         APP_Side(void) { return s_active ? 'B' : 'A'; }
+#if ZONES_ENABLE
+int          APP_SideChannel(uint8_t side)      /* the channel a side is on, -1 in VFO mode (app/zones.h) */
+{
+	side &= 1u;
+	if (side == (uint8_t)(s_active ^ (s_peek ? 1u : 0u)))
+		return s_mr ? s_ch : -1;           /* the side tuned now: the working copy */
+	return s_side[side].mr ? s_side[side].ch : -1;
+}
+#endif
 const Vfo_t *APP_Vfo(void) { return s_peek ? &s_side[s_active].vfo : &gVfo; }
 void         APP_OwnSide(void) { dw_end(); }
 
@@ -3146,7 +3158,7 @@ static void menu_enter(void)
 		}
 		s_menu_edit = 0;
 		if (CHANNEL_Delete((uint16_t)s_ch) == 0) {
-			int n = CHANNEL_Next(s_ch, +1);
+			int n = ZONES_Next(s_active, s_ch, +1);
 			note("CHANNEL DELETED", COLOR_WARN);
 			if (n >= 0)
 				channel_show(n);
@@ -3707,6 +3719,7 @@ static bool splash(void)
 
 static void start_from_stock(void)
 {
+	ZONES_Load();                           /* each side's zone, before anything picks a channel */
 	SETTINGS_Defaults();
 	s_active = 0;
 	side_save();                            /* without stock settings both sides start as the default VFO */
@@ -3803,7 +3816,7 @@ static void start_side(uint8_t side)
 	if ((gStock.raw[SET_WORK_MODE] >> (side ? 4 : 0) & 0xFu) == 1) {
 		int saved = ext_ok() ? (int)(gStock.ext[EXT_CH_A + 2 * side] | gStock.ext[EXT_CH_A + 2 * side + 1] << 8) : -1;
 		int n = saved >= 0 && saved < (int)CHANNEL_COUNT && CHANNEL_Next(saved - 1, +1) == saved
-		        ? saved : CHANNEL_Next(-1, +1);     /* the saved channel if it is still filled, else the first */
+		        ? saved : ZONES_Next(side, -1, +1);     /* the saved channel if it is still filled, else the first in the zone */
 		if (n >= 0) {
 			s_vfo_keep[side] = gVfo;         /* the VFO from the stock log, for VFO/MR later */
 			s_vfo_kept[side] = true;
