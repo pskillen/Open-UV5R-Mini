@@ -484,8 +484,8 @@ in ALL CHANNELS.
   the table has no scan sets: SCAN ADD decides), `ZONE_SCAN_ALL` (0xFFFE, kind 0: every member scans) or the bit offset of
   the zone's first bit in the scan block's data (kind 1, the sum of the member counts of the earlier kind 1 zones). `stamp`
   is the one the app computed from the table it checked: call `set` only for a table that passed the checks. False for a
-  side over 1, a zone over 24 or a `scan` of 4432 up to 0xFFFD (nothing changes), or when the save failed (the zone holds until power-off). It does not
-  move the channel: the app returns `APPS_CHANNEL` for that. Each call erases a flash sector: set when the user picks.
+  side over 1, a zone over 24 or a `scan` of 4432 up to 0xFFFD (nothing changes), or when the save failed (the zone
+  holds until power-off). It does not move the channel: the app returns `APPS_CHANNEL` for that. Each call erases a flash sector: set when the user picks.
 
 A zone with no live member drops to ALL CHANNELS on the next step or scan, until the next `set` or a restart.
 
