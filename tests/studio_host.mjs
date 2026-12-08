@@ -15,8 +15,8 @@
 //
 // Checks: Read equals the flash; model and stock detection; an unchanged Write erases and changes nothing; an
 // edited Write lands in flash and nothing at or past 0xB000 (calibration 0xF000) changes; a second Read returns what
-// was written; and the re-handshake timing of docs/TESTING.md (Studio re-handshakes 2.5 s after its last
-// frame, Open ends its session after 3 s of quiet).
+// was written; and the re-handshake timing of docs/TESTING.md (Studio re-handshakes after its layout's
+// sessionEndedAfterMs, Open ends its session after 3 s of quiet; the expectation is derived from both).
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -273,7 +273,7 @@ async function readWrite() {
   }
 }
 
-// ---------------------------------------------------------------------------------------------- re-handshake after 2.5 s
+// ---------------------------------------------------------------------------------------------- re-handshake timing
 /** Read, hold the session idle for holdMs, then Write: Studio re-handshakes (after sessionEndedAfterMs) if it has to. */
 async function s2(holdMs) {
   const radio = new Radio(startFlash());
@@ -314,19 +314,30 @@ async function s2(holdMs) {
 }
 
 async function s2all() {
-  console.log('--- Studio re-handshake after 2.5 s against Open\'s 3 s session (real time, cases side by side)');
-  console.log(`    Studio: sessionIdleMs ${layout.sessionIdleMs}, sessionEndedAfterMs ${layout.sessionEndedAfterMs}, identTimeoutMs ${layout.identTimeoutMs}; Open: 3000 ms`);
-  const [a, b, c] = await Promise.all([s2(1700), s2(2800), s2(3200)]);
-  for (const r of [a, b]) {
-    const when = r.holdMs === 1700 ? 'idle 1.7 s (Studio waits, ident at 2.5 s)' : 'idle 2.8 s (ident at 2.8 s)';
+  const OPEN_SESSION_MS = 3000;
+  const idleMs = layout.sessionIdleMs;
+  const endedMs = layout.sessionEndedAfterMs ?? idleMs ?? 0;
+  console.log(`--- Studio re-handshake after sessionEndedAfterMs ${endedMs} ms against Open's ${OPEN_SESSION_MS} ms session (real time, cases side by side)`);
+  console.log(`    Studio: sessionIdleMs ${idleMs}, sessionEndedAfterMs ${layout.sessionEndedAfterMs}, identTimeoutMs ${layout.identTimeoutMs}; Open: ${OPEN_SESSION_MS} ms`);
+  const holds = [1700, 2800, 3200, 4000];
+  const results = await Promise.all(holds.map((h) => s2(h)));
+  for (const r of results) {
+    // Studio sends the ident at max(hold, sessionEndedAfterMs) when the hold is over sessionIdleMs, and none when it
+    // reuses the live session. An ident that lands while Open's session lasts is read as a picture block and fails.
+    const identAt = idleMs !== undefined && r.holdMs <= idleMs ? null : Math.max(r.holdMs, endedMs);
+    const expectFail = identAt !== null && identAt < OPEN_SESSION_MS;
+    const when = `idle ${(r.holdMs / 1000).toFixed(1)} s (${identAt === null ? 'session reused' : `ident at ${(identAt / 1000).toFixed(1)} s`})`;
     console.log(`    ${when}: ${r.ok ? 'Write ok' : r.error}; after ${r.secs.toFixed(1)} s; radio sent ${r.replyBytes} bytes; ` +
-      `flash ${r.unchanged ? 'unchanged' : 'CHANGED'}; reconnect afterwards ${r.recovered ? 'works' : 'FAILS'}`);
-    check(`re-handshake ${when}: ident gets no ACK, Write stops`, !r.ok && /ident failed/.test(r.error));
-    check(`re-handshake ${when}: no flash write, no reply bytes`, r.unchanged && r.replyBytes === 0 && r.refused === 0);
-    check(`re-handshake ${when}: a new connection works afterwards`, r.recovered);
+      `flash ${r.unchanged ? 'unchanged' : 'CHANGED'}${r.ok ? '' : `; reconnect afterwards ${r.recovered ? 'works' : 'FAILS'}`}`);
+    if (expectFail) {
+      check(`re-handshake ${when}: ident gets no ACK, Write stops`, !r.ok && /ident failed/.test(r.error));
+      check(`re-handshake ${when}: no flash write, no reply bytes`, r.unchanged && r.replyBytes === 0 && r.refused === 0);
+      check(`re-handshake ${when}: a new connection works afterwards`, r.recovered);
+    } else {
+      check(`re-handshake ${when}: Write completes`, r.ok);
+      check(`re-handshake ${when}: the unchanged Write leaves the flash as it was`, r.unchanged && r.refused === 0);
+    }
   }
-  console.log(`    idle 3.2 s (ident at 3.2 s): ${c.ok ? 'Write ok' : c.error}; ${c.secs.toFixed(1)} s`);
-  check('re-handshake idle 3.2 s: re-handshake accepted, Write completes', c.ok && c.unchanged);
 }
 
 // ---------------------------------------------------------------------------------------------- run

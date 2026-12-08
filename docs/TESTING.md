@@ -83,12 +83,16 @@ session, so it can fail on a loaded machine; run it alone or through `jobq`. Che
 - Write: an unchanged library erases and changes nothing; an edited and an added channel land in flash with one erase
   for the one changed sector; nothing at or past `0xB000` changes (calibration `0xF000`); a second Read returns what was
   written.
-- Re-handshake after 2.5 s: Studio redoes the ident 2.5 s after its last frame when a Write follows an idle Review (its
-  `sessionEndedAfterMs`), while our session lasts 3 s. An ident that arrives inside our session (idle 1.7 s, so ident at
-  2.5 s, and idle 2.8 s) is read as the start of a picture block (`P`), gets no reply, and Studio gives up after its 8 s
-  ident timeout; no flash is written, and a new connection works afterwards. At 3.2 s the session is over and the
-  Write completes. Studio's Write stepper reconnects and re-reads when its Review step lasts over 1.5 s (`programHoldSafeMs`), so the
-  normal path should not land in that window; the protocol's own re-handshake is the backstop that does.
+- Re-handshake timing: when a Write follows an idle Review longer than Studio's `sessionIdleMs` (1.5 s), Studio waits
+  until its `sessionEndedAfterMs` after the last frame and then redoes the ident. Our session lasts 3 s. The test
+  reads both values from Studio's layout and works out the time of the ident (the longer of the hold and
+  `sessionEndedAfterMs`). An ident that arrives inside our session is read as the start of a picture block (`P`), gets
+  no reply, and Studio gives up after its 8 s ident timeout; no flash is written, and a new connection works afterwards.
+  An ident at 3 s or later finds the session over and the Write completes. With `sessionEndedAfterMs` at 3.5 s (Studio
+  from PR 2083) every hold, 1.7 s to 4.0 s, completes; with 2.5 s (Studio before it) the holds of 1.7 s and 2.8 s fail
+  as described and 3.2 s and 4.0 s complete. Studio's Write stepper reconnects and re-reads when its Review step lasts
+  over 1.5 s (`programHoldSafeMs`), so the normal path should not land in that window; the protocol's own re-handshake
+  is the backstop that does.
 
 Write ACK time of the first write in a new sector (computed, not a test): Studio waits 400 ms for each `W` ACK. The first `W` of a new sector flushes the
 dirty one first: erase 4 KB, program 16 pages with read-back, then read the new sector, about 13.4 KB over SPI.
