@@ -105,7 +105,7 @@ static void rx_restart(TextCore_t *t)
 
 static void rx_arm(TextCore_t *t)
 {
-	uint32_t f = gVfo.freq + (uint32_t)(t->offset / 10);
+	uint32_t f = CALIB_TrimFreq(gVfo.freq + (uint32_t)(t->offset / 10));
 
 	if (BK4819_ReadRegister(BK4819_REG_38) != (f & 0xFFFFu) || BK4819_ReadRegister(BK4819_REG_39) != f >> 16) {
 		BK4819_WriteRegister(BK4819_REG_38, (uint16_t)f);
