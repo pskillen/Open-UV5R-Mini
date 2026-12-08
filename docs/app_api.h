@@ -310,6 +310,8 @@ uint16_t BK4819_TakeFlags(uint16_t mask);            /* only these flags, taken 
 void     BK4819_CssScanStart(void);   /* frozen */
 /* BK4819_TONE_DCS_N: *value = the 23-bit word heard; BK4819_TONE_CTCSS: *value = 0.1 Hz; BK4819_TONE_OFF: nothing */
 BK4819_Tone_t BK4819_CssScanRead(uint32_t *value);   /* frozen */
+/* the receive frequency in 10 Hz, with the calibration's trim (0x216); writes REG_38 and REG_39 only. Not frozen until the release */
+void     BK4819_SetFrequency(uint32_t freq_10hz);
 
 /* ==== driver/crash.h ==== */
 bool CRASH_Restarted(void);          /* the last run ended in a restart (exception or watchdog) */   /* frozen */
