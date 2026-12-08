@@ -92,13 +92,14 @@ $(BUILD)/src/app/version.o: CFLAGS += -DFW_SHOW='"$(FW_SHOW)"'
 
 # The system's files where size matters more than speed: a whole system has to fit the patch stage (tools/mkpatch.py)
 # and the system's flash has little room left. driver/io.o and platform/jl_sdk/bt_le.o save 208 bytes (NRFB debug).
-# Left out on purpose, because they hold timing or interrupt code: system.c, st7735s.c, uart.c, fmrx.c, bk4819.c, rds.c.
+# Left out on purpose, because they hold timing or interrupt code: system.c, st7735s.c, fmrx.c, bk4819.c. (uart.c and rds.c are
+# on the list since upstream e9ae795; rds.c's RAM code stays where it was, checked in the map.)
 SMALL := $(addprefix $(BUILD)/src/,app/app.o app/version.o app/updater.o app/monitor.o app/remset.o app/program.o app/keytest.o \
   app/taskman.o store/name.o store/channels.o app/btpair.o ui/screen_main.o ui/screen_menu.o ui/status.o ui/textentry.o bt/gatt.o bt/smp.o \
   module/loader.o module/shelf.o app/apps.o app/bcast.o app/flat.o app/fmradio.o app/monpic.o app/textcore.o store/settings.o ui/screen_apps.o \
   bt/le_adv.o driver/crash.o driver/aes.o radio/aprs.o radio/ax25.o radio/dtmfseq.o radio/dualwatch.o radio/scan.o radio/txlock.o \
   radio/txt.o radio/txtaes.o platform/jl_sdk/bt_glue.o platform/jl_sdk/fm_glue.o \
-  driver/io.o platform/jl_sdk/bt_le.o)
+  platform/jl_sdk/bt_le.o radio/radio.o radio/rds.o app/rf.o app/apptx.o app/appdata.o driver/extflash.o driver/uart.o driver/crypt.o app/serialguard.o driver/io.o)
 $(SMALL): CFLAGS += -Oz
 $(BUILD)/src/app/version.o: FORCE
 FORCE:

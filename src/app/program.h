@@ -49,6 +49,8 @@ bool PROGRAM_Busy(void);
 /* The cable's path is there: this build has the programming path and the flash check has not switched it off. The
  * app's serial session is refused when it is not (app/serial.c). */
 bool PROGRAM_Ready(void);
+/* Suspend wired input during paddle use and restore it with a clean receive buffer. */
+void PROGRAM_PauseCable(bool pause);
 /* the same with bytes already read from the cable (the debug monitor reads them first, app/monitor.h) */
 /* The power-on picture a piece at a time, for the remote link (app/remset.c). Writes gather in the sector buffer until
  * another sector is touched or PictureEnd. */

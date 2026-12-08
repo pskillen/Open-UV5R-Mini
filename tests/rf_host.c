@@ -292,8 +292,9 @@ int main(void)
 	gAppsUptimeMs += 200u;
 	h = RF_Request(14550000u, 0, RF_MODE_CW, 5000u);
 	ok(h, "CW: granted a handle");
-	ok(RF_Prepare(h) && s_cw_prep == 1 && RADIO_State() == RADIO_TX && gVfo.freq == 14550000u,
-	   "CW prepare: the radio's PA-off TX path on the request's frequency");
+	ok(RF_Prepare(h) && s_cw_prep == 1 && RADIO_State() == RADIO_TX &&
+	   gVfo.freq == 43350000u && gVfo.tx_freq == 14550000u,
+	   "CW prepare: the request selects the PA-off TX path and keeps the original RX frequency");
 	ok(RF_Sidetone(700u, 20u) && s_beep >= 1,
 	   "CW prepared: the sidetone is allowed before the first mark (the keyer asks for it first)");
 	{

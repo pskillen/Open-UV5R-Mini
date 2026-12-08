@@ -59,8 +59,8 @@ def main():
     rc |= ok(feature_ptt in tick and tick.index(feature_ptt) < tick.index('ptt_a = ptt_a && !INPUT_Taken'),
              'app.c: the feature sees the contact before the claim takes it out of the radio\'s own handling')
     rc |= ok('bool paddle = PTT_PADDLE;' in tick
-             and '#define PTT_PADDLE (IS_MORSE && INPUT_Claimed(INPUT_PTT))' in app,
-             'app.c: raw paddle levels are limited to MORSE while it owns both contacts')
+             and '#define PTT_PADDLE INPUT_Claimed(INPUT_PTT)' in app,
+             'app.c: raw paddle levels go to any app while it owns both contacts, and to no app by name')
     poll = body(app, 'void APP_ContactPoll(void)')
     rc |= ok('uint32_t shown = INPUT_PttShown(raw, s_ptt_filtered, PTT_PADDLE, s_ptt_armed, PTT_LOCKED);' in poll
              and 'INPUT_Tick(gAppsUptimeMs, s_key_held, shown, raw | s_ptt_filtered);' in poll,

@@ -302,6 +302,17 @@ void UART_Enable(int on, int dma)
 	       | (on ? CON_EN : 0u) | (dma ? CON_RXDMA : 0u);
 }
 
+void UART_PauseRx(int pause)
+{
+	UART_Enable(1, 0);
+	s_tail = s_head;
+	s_quiet_ms = 0;
+	CON0 |= CON_CLR_OT;
+	rx_arm();
+	if (!pause)
+		UART_Enable(1, 1);
+}
+
 uint32_t UART_Stats(void) { return (s_flagged & 0xFFFFu) << 16 | (s_backstops & 0xFFFFu); }
 
 uint32_t UART_Dropped(void)

@@ -55,6 +55,12 @@ class Pipe:
     def write(self, data):
         self.feed(bytes(data), len(data))
 
+    def reset_input_buffer(self):
+        self.buf = b''
+        buffer = ctypes.create_string_buffer(4096)
+        while self.lib.test_take(buffer, len(buffer)):
+            pass
+
     def read(self, n):
         end = time.monotonic() + self.timeout
         while len(self.buf) < n and time.monotonic() < end:

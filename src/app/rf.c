@@ -308,9 +308,10 @@ bool RF_Prepare(uint8_t h)
 			why_set(REASON_CW);
 			return false;
 		}
-		gVfo.tx_freq = 0;
-		gVfo.freq = s_rf.freq;
+		gVfo.tx_freq = s_rf.freq;      /* the CW gap still listens on the original receive frequency */
 		if (!RADIO_CwPrepare()) {
+			gVfo.tx_freq = s_rf.old_tx;
+			s_rf.flags &= (uint8_t)~S_TUNED;
 			why_set(REASON_CW);
 			return false;
 		}

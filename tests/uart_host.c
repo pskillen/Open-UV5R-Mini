@@ -32,7 +32,7 @@ static uint8_t *dma_base(void)
 static void deliver(void)
 {
 	while (in_i < in_n && in_at[in_i] <= now) {
-		if (dma_pos < 0x220) {
+		if ((CON0 & 0x0040u) && dma_pos < 0x220) {
 			dma_base()[dma_pos++] = in_q[in_i];
 			if (dma_pos == 0x220)
 				CON0 |= 0x4000;
@@ -115,6 +115,22 @@ int main(void)
 	reset();
 	queue(ping, 7, 5, 1);
 	CHECK(read_all(buf, 7, 200) == 7 && !memcmp(buf, ping, 7), "ping with time-out flag");
+
+	/* Pause drops a partially drained FIFO, an in-flight DMA burst and bytes received while paused. */
+	reset();
+	queue(ping, 7, now + 1, 1);
+	uart_test_delay_ms(12);
+	CHECK(UART_Receive(buf, 1, 0) == 1, "one byte consumed before the wired pause");
+	queue(ping, 7, now + 1, 1);
+	uart_test_delay_ms(3);
+	UART_PauseRx(1);
+	CHECK((CON0 & 0x0041u) == 1u, "pause leaves the UART enabled with receive DMA off");
+	uart_test_delay_ms(12);
+	UART_PauseRx(0);
+	CHECK((CON0 & 0x0041u) == 0x0041u, "resume enables receive DMA again");
+	CHECK(UART_Receive(buf, sizeof buf, 10) == 0, "resume starts with empty DMA and FIFO buffers");
+	queue(ping, 7, now + 1, 1);
+	CHECK(read_all(buf, 7, 200) == 7 && !memcmp(buf, ping, 7), "fresh cable input works after resume");
 
 	/* 3. no time-out flag at all: the backstop still hands the bytes on */
 	reset();
