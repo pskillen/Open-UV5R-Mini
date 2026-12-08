@@ -2,7 +2,7 @@
  * behaves like NOR (program only clears bits, erase sets a 4 KB sector to FF) and refuses what the real driver
  * refuses, and a fake UART (with PROGRAM_BT also a fake SPP link) as two byte queues the Python side fills and
  * empties while PROGRAM_Poll runs. */
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(_DEFAULT_SOURCE)
 #define _DEFAULT_SOURCE                  /* usleep, clock_gettime under -std=c11 on Linux */
 #endif
 #include <stdbool.h>

@@ -502,3 +502,10 @@ No change for people. The linker and the compiler treat these files differently,
 
 - \[ \] Bluetooth: CHIRP over BLE (or the web remote) connects, reads and writes, and stays linked for a few minutes
 - \[ \] The speaker: key beeps, a received call and a transmit tone are heard at the right level; the amplifier switches on and off
+
+## 11. Programming mode accepts the zones sector (`0xC000`-`0xCFFF`)
+
+No change for people yet: the firmware does not read the zone table. Do this with the Studio build that has the MM9PDY target.
+
+- \[ \] Codeplug Studio's MM9PDY target writes the zone table to Open: the write completes and Studio's read-back verify passes
+- \[ \] CHIRP still reads and writes channels, and a channel upload does not touch the zone sector

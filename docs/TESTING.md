@@ -94,6 +94,12 @@ session, so it can fail on a loaded machine; run it alone or through `jobq`. Che
   over 1.5 s (`programHoldSafeMs`), so the normal path should not land in that window; the protocol's own re-handshake
   is the backstop that does.
 
+The zones sector `0xC000`-`0xCFFF` (an MM9PDY-profile Write) is not driven from Studio here: its stock target never
+writes it, and the full MM9PDY Write is tested with the zone reader. `tests/chirp_host.py` covers the sector with the
+same wire protocol: a short table over stale bytes leaves the rest blank, a read before the session ends returns what
+was written, a 4 KB table lands, and `W` at `0xB000`, `0xD000`, over the end of the sector, `0xEFC0` and `0xF000` is
+refused with the flash unchanged.
+
 Write ACK time of the first write in a new sector (computed, not a test): Studio waits 400 ms for each `W` ACK. The first `W` of a new sector flushes the
 dirty one first: erase 4 KB, program 16 pages with read-back, then read the new sector, about 13.4 KB over SPI.
 The emulator has no flash busy time, so this is computed. The chip's datasheet (Giantec GT25Q16A, V2.2) gives a

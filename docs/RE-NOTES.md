@@ -727,6 +727,25 @@ The top megabyte is blank, so the 1 MB dump in briand's issue #2 likely has ever
 Every pin the firmware uses exists on the LQFP48 package: keypad PA6–PA9 and PC2–PC5, BK4819 PA10, PC0, PC1,
 LCD PB4 and PB5 (PB5 = pin 48, LCD chip select), power PB10 and PB11, PTT-B PA12.
 
+### External flash: what programming mode and the driver write
+
+The write fence in `src/driver/extflash.c` (`fenced()`) allows these ranges and nothing else. Calibration (`0xF000`),
+the fonts and everything not listed stay refused.
+
+| Range | What | Who writes it |
+| --- | --- | --- |
+| `0x0000`-`0xAFFF` (`EXTFLASH_WRITE_LO/HI`) | channels, the two settings logs, DTMF, our small records | the app, and CHIRP or Codeplug Studio through programming mode |
+| `0xC000`-`0xCFFF` (`EXTFLASH_ZONES_LO/HI`) | the MM9PDY zone table, one sector (format: the MM9PDY zones format document) | Codeplug Studio's MM9PDY target through programming mode |
+| `0x0C0000`-`0x0C7FFF` | power-on picture | the web page, `P`/`Q` commands |
+| `0x100000`-`0x1FFFFF` | apps | the app shelf |
+
+Programming mode (`src/app/program.c`) takes `W` and `R` in place for `0xC000`-`0xCFFF` as it does for the channels: through
+the 4 KB sector buffer, erased only if a byte changed, and `R` returns the pending sector while it is pending. A `W` at
+`0xC000` itself starts the sector blank (all `FF`), so a table shorter than the one before leaves no stale bytes. A block
+that crosses the end of the sector, or lies at `0xB000`, `0xD000`, `0xEFC0` or `0xF000`, is refused. A session that wrote
+only the zones sector ends as written, so the app reloads its channels and settings. The firmware does not read the table
+yet.
+
 ### From the issues on briand's repo
 
 - **MCU:** [issue #3](https://github.com/briand/uv5r_mini_hardware/issues/3) suggests an Artery AT32WB415 (ARM),
