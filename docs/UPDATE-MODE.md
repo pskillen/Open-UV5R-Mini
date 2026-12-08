@@ -35,7 +35,7 @@ The store runs inside the closed library, at 0x01E691BE–0x01E693D8:
 
 1. **Choose an address**: `sub_01E42AF2(…)` returns the destination in an out-parameter. It is **not a fixed
    address**. It reads two flash queries through `sub_01E42264` (ioctl 0x40045602, and 103, likely the flash
-   size). It also reads the settings-store (VM) bank state at 0x198C0 + 4·{1523, 1526, 1677} and the bank
+   size). It also reads the VM store bank state at 0x198C0 + 4·{1523, 1526, 1677} and the bank
    selector at 0x198C0 + 6713. Areas are aligned to 128 KB (`& 0xFFFE0000`), and sizes are rounded to the
    flash's erase unit (`sub_01E42970`). When there isn't room, it **moves settings data in 512-byte chunks**
    (`sub_01E425EC` read, `sub_01E425DE` write) to make space. Result codes: 0xFE / 0xFF for no room
@@ -51,7 +51,7 @@ The store runs inside the closed library, at 0x01E691BE–0x01E693D8:
 Flash driver functions used: read `sub_01E421F6(buf, addr, len)`, write `sub_01E4256C`, erase command
 `sub_01E423A2(cmd, addr)`, ioctl `sub_01E42264(cmd, arg)`.
 
-So the address depends on the radio's current settings layout, in the VM area (0x94000–0xFE000 on NRF). `UPDATE_StoreLoader` writes the same
+So the address depends on the radio's current VM layout, in the VM area (0x94000–0xFE000 on NRF). `UPDATE_StoreLoader` writes the same
 bytes at the same addresses: the rule was learnt by running `sub_01E42AF2` in the emulator (`emu/loader_store.py`).
 
 ## Our flash driver and hand-over

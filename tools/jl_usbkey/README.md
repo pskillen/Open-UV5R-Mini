@@ -2,8 +2,8 @@
 
 **Worked on one NRF V0.27 radio (2026-11-21):** the PC showed `BR23 UBOOT1.00` and a full 1 MB read was clean
 (see [RE-NOTES](../../docs/RE-NOTES.md#rom-usb-download-mode-works-read-and-write)). Wired with 220 Ω resistors.
-The goal is to read a backup of the AC695N's internal flash (firmware, calibration,
-settings) over USB, with kagaimiq's [jl-uboot-tool](https://github.com/kagaimiq/jl-uboot-tool), which lists the
+The goal is to read a backup of the AC695N's internal flash (firmware and the JieLi
+SDK state) over USB, with kagaimiq's [jl-uboot-tool](https://github.com/kagaimiq/jl-uboot-tool), which lists the
 AC695N (BR23) as working. Read only: don't write or erase anything with it.
 
 The AC695N's mask ROM has a USB download mode. To start it, something must send a 16-bit key (`0x16EF`) on the USB
