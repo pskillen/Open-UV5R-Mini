@@ -70,6 +70,7 @@ static int css_mode;     /* 0 off, 1 CTCSS, 2 DCS N, 3 DCS I */
 void BK4819_SetCtcss(uint16_t t, uint8_t l) { (void)l; css_mode = 1; css_tenths = t; }
 void BK4819_SetDcs(uint32_t w, bool inv, uint8_t l) { (void)l; css_mode = inv ? 3 : 2; css_word = w; }
 void BK4819_CssOff(void) { css_mode = 0; }
+void BK4819_RxBand(uint32_t f) { (void)f; }
 static int dtmf_on, dtmf_code = -1;
 void BK4819_DtmfRxOn(void) { dtmf_on = 1; }
 void BK4819_DtmfRxOff(void) { dtmf_on = 0; }

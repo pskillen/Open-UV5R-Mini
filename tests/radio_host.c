@@ -124,6 +124,8 @@ static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
 
 static void at(uint32_t f) { gVfo.freq = f; RADIO_Apply(); }
+static uint32_t rxband_f, rxband_n;
+void BK4819_RxBand(uint32_t f) { rxband_f = f; rxband_n++; }
 static void ticks(int n) { while (n--) RADIO_Tick(); }
 
 /* A made-up calibration with the shape of a real one (no radio's own data is kept in the repo). */
@@ -153,8 +155,10 @@ int main(void)
 	/* band switch outputs on receive */
 	at(14552000u);
 	CHECK(test_pins[PIN_RX_FRONT] && !(reg33 & BK4819_GPIO_RX_UHF), "VHF receive front end");
+	CHECK(rxband_n && rxband_f == 14552000u, "the receive set-up sets REG_4F for the band (%u calls, %u)", rxband_n, rxband_f);
 	at(44600000u);
 	CHECK(!test_pins[PIN_RX_FRONT] && (reg33 & BK4819_GPIO_RX_UHF), "UHF receive front end");
+	CHECK(rxband_f == 44600000u, "and again for UHF (%u)", rxband_f);
 	CHECK(!(reg33 & (BK4819_GPIO_TX_VHF | BK4819_GPIO_TX_UHF)), "no TX path on receive");
 
 	/* squelch: closed on noise, opens on a strong signal, closes again */

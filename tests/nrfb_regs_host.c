@@ -96,6 +96,8 @@ static void scenario(bool init_only)
 	BK4819_TxTonesOn(true);
 	BK4819_TxTonesOn(false);
 	BK4819_Filters();                    /* NRF writes nothing here */
+	BK4819_RxBand(14500000u);            /* nor here */
+	BK4819_RxBand(43500000u);
 }
 
 /* Registers at the end of the start-up: { register, NRF, NRFB }. NRF is what the V0.27-derived code writes (0 = not
@@ -204,6 +206,76 @@ static void check_filters(void)
 #endif
 }
 
+/* The receive and transmit set-up: stock V0.04's values on NRFB (emulated, docs/RE-NOTES.md), V0.27's on NRF */
+static void check_rxtx(void)
+{
+	static const struct { uint32_t f; uint16_t reg4f; } BAND[] = {   /* frequency in 10 Hz, stock V0.04's REG_4F */
+		{ 1800000u, 0x2F2E }, { 12000000u, 0x2F2E }, { 12999999u, 0x2F2E }, { 13000000u, 0x2827 },
+		{ 15000000u, 0x2827 }, { 17999999u, 0x2827 }, { 18000000u, 0x2F2E }, { 18500000u, 0x2F2E },
+		{ 19999999u, 0x2F2E }, { 20000000u, 0x2827 }, { 25000000u, 0x2827 }, { 29999999u, 0x2827 },
+		{ 30000000u, 0x2F2E }, { 35000000u, 0x2F2E }, { 39999999u, 0x2F2E }, { 40000000u, 0x2928 },
+		{ 43500000u, 0x2928 }, { 130000000u, 0x2928 },
+	};
+	static const struct { uint16_t tenths, reg52; } CTCSS[] = {
+		{ 670, 0x0049 }, { 700, 0x0049 }, { 701, 0x014A }, { 885, 0x014A }, { 1000, 0x014A }, { 1001, 0x01CC },
+		{ 1318, 0x01CC }, { 1999, 0x01CC }, { 2000, 0x028F }, { 2541, 0x028F },
+	};
+#ifdef KIND_NRFB
+	const bool b = true;
+#else
+	const bool b = false;
+#endif
+
+	memset(regs, 0, sizeof regs);
+	scenario(true);
+
+	/* REG_4F at each receive set-up, by band */
+	for (unsigned i = 0; i < sizeof BAND / sizeof BAND[0]; i++) {
+		regs[0x4F] = 0x3732;
+		BK4819_RxBand(BAND[i].f);
+		CHECK(regs[0x4F] == (b ? BAND[i].reg4f : 0x3732), "%s REG_4F at %u (10 Hz) = %04X, wanted %04X", b ? "NRFB" : "NRF",
+		      BAND[i].f, regs[0x4F], b ? BAND[i].reg4f : 0x3732);
+	}
+	/* REG_47 = base | type << 8 */
+	for (unsigned af = 0; af < 7; af++) {
+		BK4819_SetAF((BK4819_AF_t)af);
+		CHECK(regs[0x47] == (uint16_t)((b ? 0x6042u : 0x6040u) | af << 8), "REG_47 for type %u = %04X", af, regs[0x47]);
+	}
+	/* REG_43: narrow differs, wide is the same */
+	BK4819_SetFilterBandwidth(true);
+	CHECK(regs[0x43] == (b ? 0x4008 : 0x4048), "REG_43 narrow = %04X", regs[0x43]);
+	BK4819_SetFilterBandwidth(false);
+	CHECK(regs[0x43] == 0x3028, "REG_43 wide = %04X", regs[0x43]);
+	/* REG_52 from the CTCSS tone (NRF: always 0x0292), REG_25 with a tone (NRFB only) */
+	for (unsigned i = 0; i < sizeof CTCSS / sizeof CTCSS[0]; i++) {
+		regs[0x25] = 0x6DBA;
+		BK4819_SetCtcss(CTCSS[i].tenths, 0x28);
+		CHECK(regs[0x52] == (b ? CTCSS[i].reg52 : 0x0292), "CTCSS %u.%u Hz: REG_52 = %04X", CTCSS[i].tenths / 10, CTCSS[i].tenths % 10, regs[0x52]);
+		CHECK(regs[0x25] == (b ? 0xE1BA : 0x6DBA), "CTCSS: REG_25 = %04X", regs[0x25]);
+		CHECK(regs[0x51] == 0x9028, "CTCSS: REG_51 = %04X", regs[0x51]);
+	}
+	/* REG_51 for a DCS code: the polarity bits are the other way round on NRFB; REG_52 is left, REG_25 as a tone */
+	regs[0x52] = 0x1234;
+	regs[0x25] = 0x6DBA;
+	BK4819_SetDcs(0x763813u, false, 0x28);
+	CHECK(regs[0x51] == (b ? 0xA028 : 0x8028), "DCS normal: REG_51 = %04X", regs[0x51]);
+	CHECK(regs[0x25] == (b ? 0xE1BA : 0x6DBA) && regs[0x52] == 0x1234, "DCS: REG_25 = %04X REG_52 = %04X", regs[0x25], regs[0x52]);
+	BK4819_SetDcs(0x763813u, true, 0x28);
+	CHECK(regs[0x51] == (b ? 0x8028 : 0xA028), "DCS inverted: REG_51 = %04X", regs[0x51]);
+	/* no tone: REG_51 off; NRFB also REG_25 and REG_52 as stock sets them with none */
+	regs[0x52] = 0x1234;
+	regs[0x25] = 0x6DBA;
+	BK4819_CssOff();
+	CHECK(regs[0x51] == 0, "no tone: REG_51 = %04X", regs[0x51]);
+	CHECK(regs[0x25] == (b ? 0xADA0 : 0x6DBA) && regs[0x52] == (b ? 0x0049 : 0x1234), "no tone: REG_25 = %04X REG_52 = %04X",
+	      regs[0x25], regs[0x52]);
+	/* REG_24: the DTMF decoder on receive, the tones sent on transmit */
+	BK4819_DtmfRxOn();
+	CHECK(regs[0x24] == (b ? 0x87FF : 0x8A7F), "DTMF receive: REG_24 = %04X", regs[0x24]);
+	BK4819_TxTonesOn(true);
+	CHECK(regs[0x24] == (b ? 0x87DF : 0x8A7F), "DTMF transmit: REG_24 = %04X", regs[0x24]);
+}
+
 int main(void)
 {
 	scenario(true);
@@ -223,6 +295,7 @@ int main(void)
 	CHECK(regs[0x40] == 0x94D2, "NRF REG_40 = %04X, wanted 94D2", regs[0x40]);
 #endif
 	check_filters();
+	check_rxtx();
 	/* the whole script: NRF writes what it wrote before NRFB was set up like stock */
 	memset(regs, 0, sizeof regs);
 	nwrites = 0;

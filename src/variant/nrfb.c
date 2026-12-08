@@ -9,7 +9,8 @@ const uint32_t gVariantKind __attribute__((section(".syshead.kind"), used)) = SY
  * write wins), so that the registers end at stock's values: the 13 that list sets differently, then the 16 it has no
  * value for. REG_40 (a read-modify-write) is gVariantRf.reg40; REG_47 and REG_48 are rewritten by BK4819_SetAF and
  * BK4819_SetVolume; REG_21, 26, 36, 5C, 5D and 72 are ours only (stock's init leaves them). Nothing later rewrites
- * 0x4D, 0x4E or 0x4F (BK4819_SetupSquelch has no caller); 0x73 and 0x7E are read-modify-written by the AM/USB path. */
+ * 0x4D or 0x4E (BK4819_SetupSquelch has no caller); 0x4F is rewritten by band at every receive set-up (VARIANT_RxBand);
+ * 0x73 and 0x7E are read-modify-written by the AM/USB path. */
 static const uint16_t NRFB_INIT_EXTRA[][2] = {
 	{ 0x10, 0x0318 }, { 0x11, 0x033A }, { 0x12, 0x03DB }, { 0x13, 0x03DE }, { 0x14, 0x0210 }, { 0x1F, 0x1657 },
 	{ 0x28, 0x0B40 }, { 0x2A, 0x6600 }, { 0x3E, 0x94C6 }, { 0x49, 0x2A32 }, { 0x4F, 0x2A28 }, { 0x7B, 0x73DC },
@@ -31,6 +32,12 @@ const Variant_t gVariant = {
 const VariantRf_t gVariantRf = {
 	.reg40 = 0x050Au,
 	.agc13 = 0x03DEu,
+	.af = 0x6042u,
+	.narrow = 0x4008u,
+	.dcs_n = 0xA000u,       /* V0.04's listing (0x01E4DB00-0x01E4DB0C) has the two the other way round from V0.27's */
+	.dcs_i = 0x8000u,
+	.dtmf_rx = 0x87FFu,
+	.dtmf_tx = 0x87DFu,
 };
 
 /* The eight filter sets of the V0.04 stock app (the routine at 0x01E46AEE, values read out of it for each selector).
@@ -56,3 +63,28 @@ const uint16_t (*const gVariantInitExtra)[2] = NRFB_INIT_EXTRA;
 const uint8_t gVariantInitExtraN = (uint8_t)(sizeof NRFB_INIT_EXTRA / sizeof NRFB_INIT_EXTRA[0]);
 
 const char UPDATE_Marker[] = "OPENUV5R-UPDATE-MODE/1 writes=A000-7B000,F9000-FD000;";
+
+/* REG_4F at every receive set-up of the V0.04 stock app (the squelch routine at 0x01E50C4E, which also writes REG_78),
+ * by the frequency band: 130-179.99 MHz and 200-299.99 MHz 0x2827, 400 MHz and up 0x2928, the rest (under 130, 180-199.99
+ * and 300-399.99 MHz) 0x2F2E. Emulated at 120, 150, 178, 185, 195 and 435 MHz; the 300-399 MHz value is from the listing. */
+void VARIANT_RxBand(VariantWrite_t write, uint32_t freq_10hz)
+{
+	write(0x4F, freq_10hz >= 40000000u ? 0x2928 :
+	            freq_10hz >= 30000000u ? 0x2F2E :
+	            freq_10hz >= 20000000u ? 0x2827 :
+	            freq_10hz >= 18000000u ? 0x2F2E :
+	            freq_10hz >= 13000000u ? 0x2827 : 0x2F2E);
+}
+
+/* Sub-audio set-up (V0.04 listing 0x01E4DC46-0x01E4DC66, and the emulated set-ups): REG_52 from the CTCSS tone, 0x0049 up
+ * to 70.0 Hz or with none, 0x014A to 100.0 Hz, 0x01CC under 200.0 Hz, 0x028F above; a DCS code leaves it. Then REG_25
+ * 0xE1BA with a tone, 0xADA0 without. */
+void VARIANT_Css(VariantWrite_t write, unsigned kind, uint16_t tenths)
+{
+	if (kind != VARIANT_CSS_DCS) {
+		if (kind == VARIANT_CSS_NONE)
+			tenths = 0;
+		write(0x52, tenths > 1999 ? 0x028F : tenths > 1000 ? 0x01CC : tenths > 700 ? 0x014A : 0x0049);
+	}
+	write(0x25, kind == VARIANT_CSS_NONE ? 0xADA0 : 0xE1BA);
+}

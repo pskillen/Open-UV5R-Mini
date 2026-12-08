@@ -681,6 +681,7 @@ static void squelch_levels(void)
 		c = (uint8_t)(o - 6u);
 	}
 	BK4819_WriteRegister(BK4819_REG_78, (uint16_t)(o << 8 | c));
+	BK4819_RxBand(gVfo.freq);            /* REG_4F by band (stock V0.04 writes it with REG_78; NRF none) */
 }
 
 /* A signal is there, tone or not: the chip's own squelch result (REG_0C bit 1, no tone in it). Dual watch uses it

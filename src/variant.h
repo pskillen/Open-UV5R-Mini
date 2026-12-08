@@ -38,6 +38,12 @@ extern const uint8_t  gVariantInitExtraN;
 typedef struct {
 	uint16_t reg40;     /* REG_40's low 12 bits at init (the top 4 stay as the chip has them: bit 12 is TX deviation) */
 	uint16_t agc13;     /* REG_13 at init, and what AM FIX puts back on leaving */
+	uint16_t af;        /* REG_47 = af | type << 8 */
+	uint16_t narrow;    /* REG_43 with the narrow filter (the wide one is 0x3028 on both) */
+	uint16_t dcs_n;     /* REG_51 = dcs_n | level for a normal DCS code, dcs_i for an inverted one */
+	uint16_t dcs_i;
+	uint16_t dtmf_rx;   /* REG_24 with the DTMF decoder on, receiving */
+	uint16_t dtmf_tx;   /* REG_24 for the tones sent while transmitting */
 } VariantRf_t;
 
 extern const VariantRf_t gVariantRf;
@@ -47,6 +53,13 @@ extern const VariantRf_t gVariantRf;
  * function, not data: the registers a byte selects are not one value. */
 typedef void (*VariantWrite_t)(uint8_t reg, uint16_t value);
 void VARIANT_Filters(VariantWrite_t write, const uint8_t sel[4]);
+
+/* What a kind writes beyond gVariantRf at each receive and sub-audio set-up (both through `write`): REG_4F for the band
+ * of the frequency (in 10 Hz) at every receive set-up, NRFB only; and REG_52 / REG_25 at each sub-audio set-up: `kind`
+ * is what was set, `tenths` the CTCSS tone in 0.1 Hz. NRF has V0.27's: REG_52 = 0x0292 with a CTCSS tone, nothing else. */
+enum { VARIANT_CSS_NONE, VARIANT_CSS_CTCSS, VARIANT_CSS_DCS };
+void VARIANT_RxBand(VariantWrite_t write, uint32_t freq_10hz);
+void VARIANT_Css(VariantWrite_t write, unsigned kind, uint16_t tenths);
 
 /* Read by tools/uv5r_flasher.py before it sends an image (roadmap 1.9): this app has our update mode, and these are
  * the only flash windows its code can erase or program. Must match WRITABLE in driver/flash.c (the core's):
