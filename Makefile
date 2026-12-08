@@ -259,6 +259,7 @@ check:
 	$(PYTHON) tests/serial_session_host.py
 	$(PYTHON) tests/io_host.py
 	$(PYTHON) tests/fence_host.py
+	$(PYTHON) tests/radio_update_host.py
 	$(PYTHON) tests/rf_host.py
 	$(PYTHON) tests/cw_chain_host.py
 	$(PYTHON) tests/rf_cleanup_host.py

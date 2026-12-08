@@ -10,7 +10,8 @@
     python tools/radio_update.py remove --port COM5 SNAKE
 
 The radio asks on its screen first: press MENU on it. --from is the firmware.bin the radio runs now: the patch is then a
-few KB; without it the whole system is sent (about 130 KB). The radio must run a build with patches (1.1 on); the first
+few KB; without it the whole system is sent (about 130 KB). `system` also sends the image's own apps that differ from
+the radio's (a new system can need the new copy of a built-in app). The radio must run a build with patches (1.1 on); the first
 one goes on with a full cable update. The same link as radiomon.py: stop that first. Over Bluetooth: tools/ble_serial.py
 and --port socket://localhost:PORT.
 """
@@ -257,7 +258,7 @@ def main():
             raise Refused('--image is needed')
         show = lambda x, n: print('\r  %3d %%' % (100 * x // n), end='\n' if x == n else '', flush=True)
         update(link, open(a.image, 'rb').read(), open(a.old, 'rb').read() if a.old else None, a.what != 'apps',
-               {n.strip().upper() for n in a.only.split(',')} if a.only else (set() if a.what == 'system' else None), progress=show)
+               {n.strip().upper() for n in a.only.split(',')} if a.only else None, progress=show)
         return 0
     except Refused as e:
         print('Not done:', e)
