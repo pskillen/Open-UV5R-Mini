@@ -2,12 +2,15 @@
  *
  * It holds the channels (0x0000), settings (0x9000), the radio's own calibration (0xF000) and the fonts and pictures
  * (RE-NOTES, "External SPI flash"). The calibration exists nowhere else. The erase and program commands are compiled
- * in only with SETTINGS_ENABLE_SAVE 1 (store/settings.h), and refuse anything outside 0x0000-0xAFFF
- * (EXTFLASH_WRITE_LO/HI: channels, the two stock settings logs, the DTMF block at 0xA000, all that CHIRP writes) and
- * the zones table 0xC000-0xCFFF (EXTFLASH_ZONES_LO/HI, exactly one sector) and the power-on picture 0x0C0000-0x0C7FFF (EXTFLASH_PIC_LO/HI, 128x128 RGB565, uploaded from the web page) and the apps at
- * 0x100000-0x1FFFFF (EXTFLASH_APPS_LO/HI, module/shelf.h; blank on the radios looked at), so the
- * calibration at 0xF000 and the fonts can never be erased. Every program is read back. Bit-banged on CS PA3, SCK PB0, MOSI PB1, MISO PB2 (SPI1 port A, shared with the LCD, whose CS PB5 stays high),
- * the same way as tools/jl_extflash, which read a whole radio's flash in rescue mode.
+ * in only with SETTINGS_ENABLE_SAVE 1 (store/settings.h), and refuse anything outside these windows:
+ * - 0x0000-0xAFFF (EXTFLASH_WRITE_LO/HI: channels, the two stock settings logs, the DTMF block at 0xA000, all that
+ *   CHIRP writes);
+ * - 0xC000-0xCFFF (EXTFLASH_ZONES_LO/HI, exactly one sector: the zones table);
+ * - 0x0C0000-0x0C7FFF (EXTFLASH_PIC_LO/HI: the power-on picture, 128x128 RGB565, uploaded from the web page);
+ * - 0x100000-0x1FFFFF (EXTFLASH_APPS_LO/HI, module/shelf.h: the apps, blank on the radios looked at),
+ * so the calibration at 0xF000 and the fonts can never be erased. Every program is read back. Bit-banged on CS PA3,
+ * SCK PB0, MOSI PB1, MISO PB2 (SPI1 port A, shared with the LCD, whose CS PB5 stays high), the same way as
+ * tools/jl_extflash, which read a whole radio's flash in rescue mode.
  */
 #ifndef DRIVER_EXTFLASH_H
 #define DRIVER_EXTFLASH_H
