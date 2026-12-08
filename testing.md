@@ -546,11 +546,28 @@ Before the boxes:
    `open-uv5r-mini-nrfb-v0.05-zones-<sha>.ufw` for NRFB (stock V0.04 and V0.05). Never put one kind's file on the other.
 2. The table: write a zone table with Codeplug Studio's "Baofeng UV-5R Mini (MM9PDY modded firmware)" target (section 11) first,
    with at least 2 zones that hold channels, one of them with "Scan in this zone" set.
-3. The app: ZONES is not in any site yet. Either build the Apps page over the apps branch (`python web/tools/mksite.py --apps <the
-   UV-5R-Mini-Apps checkout on feat/zones-app>`, from the fork branch, then open it) and install ZONES from the Apps page, or on
-   a page built from the fork branch paste `https://github.com/pskillen/UV-5R-Mini-Apps/tree/<commit>/zones` into "apps from a
-   repository" (the commit of the apps branch, not the branch name: a name with a slash does not parse) and install ZONES from
-   there. A page built from upstream's release does not offer it: it has no zone feature table.
+3. The app: ZONES is in no site, and upstream's page cannot offer it (its sources have no zone feature table). Build a page from
+   the fork branch, over an apps clone that has no `zones` folder (with one, the repository link below is refused as the name
+   of a site app), with `--no-market` (without it the build compiles every app for every release, a long run; with it the
+   page lists ZONES but cannot install it from the site, only from the repository link). The toolchain and builtins come from
+   the main checkout's `build/site`, so nothing is compiled. In a checkout of the fork branch with `build/sdk` copied in
+   (`cp -r <main checkout>/build/sdk build/`):
+
+   ```
+   S=<main checkout>/build/site/toolchain; Z=/tmp/zs
+   mkdir -p $Z/wasm/clang-include $Z/llvm; gunzip -c $S/llvm.wasm.gz > $Z/wasm/llvm.wasm
+   python3 -c "import json,os;[open(os.path.join('$Z/wasm/clang-include',k),'w',newline='').write(v) for k,v in json.load(open('$S/clang-include.json')).items()]"
+   cp $S/LICENSE.TXT $Z/llvm/
+   python web/tools/mksite.py --toolchain-wasm $Z/wasm --llvm-release $Z/llvm --builtins $S/libclang_rt.builtins.a \
+       --apps <a clone of UV-5R-Mini-Apps without a zones folder, e.g. MegaTheLEGEND's main> --no-market -o $Z/site
+   python3 -m http.server 8766 -d $Z/site
+   ```
+
+   Open `http://localhost:8766/remote.html#apps` in Chrome. Under "Apps from other people" paste
+   `https://github.com/pskillen/UV-5R-Mini-Apps/tree/912cbe36f40be09b1903bbbac4547855cfdd4ad5/zones` (the apps commit, not the
+   branch name: `feat/zones-app` has a slash and the page does not parse it). The ZONES card appears with Install. Connect the
+   radio by cable and press Install. Do not press "Update the system". The page was tried up to the ZONES card; the Install
+   click has not been tried on a radio.
 
 - [ ] With a table written by Codeplug Studio and ZONES never opened: UP and DOWN on the main screen, CH-DEL and the channel scan work as before (every channel)
 - [ ] A radio without a table (never written, or Studio wrote none): the same; ZONES says NO ZONES, WRITE ZONES FROM CODEPLUG STUDIO
