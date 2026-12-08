@@ -678,6 +678,32 @@ All three known NRFB radios (V0.04 and V0.05) have `00 00 00 00` there, so set 0
 there. With no calibration (blank, or the external flash not read) stock's own code gives `0xFF & 7 = 7` and ours does
 the same: set 7 on all six registers.
 
+**Receive and transmit set-up** (emulated on three radios' calibration and made-up calibration; the stock V0.04 app against
+V0.27 after the init). NRFB writes V0.04's, NRF keeps V0.27's:
+
+| Reg | NRFB (V0.04) | NRF (V0.27) | Where in ours |
+| --- | --- | --- | --- |
+| `4F` | at every receive set-up, after `REG_78`, by band (below) | `0x3732` from the init, never rewritten (V0.27 stock writes `0x3231`, `0x3635`, `0x3837` by band) | `BK4819_RxBand`, from `squelch_levels` in `radio.c` |
+| `47` | `0x6042` \| type << 8 | `0x6040` \| type << 8 | `BK4819_SetAF` |
+| `43` narrow | `0x4008` (wide `0x3028` on both) | `0x4048` | `BK4819_SetFilterBandwidth` |
+| `52` | from the CTCSS tone (below) | `0x0292` | `BK4819_SetCtcss`, `BK4819_CssOff` |
+| `51` DCS | normal `0xA000` \| level, inverted `0x8000` \| level | normal `0x8000`, inverted `0xA000` | `BK4819_SetDcs` |
+| `25` | at each sub-audio set-up: `0xE1BA` with a CTCSS or DCS tone, `0xADA0` with none | not written (`0x6DBA` of NRFB's init is the only value on NRF: none) | `BK4819_SetCtcss`, `SetDcs`, `CssOff` |
+| `24` | `0x87FF` DTMF decoder on, receiving; `0x87DF` for the tones sent while transmitting | `0x8A7F` | `BK4819_DtmfRxOn`, `BK4819_TxTonesOn` |
+
+`REG_4F` by band (the squelch routine, V0.04 `0x01E50C4E`, which also writes `REG_78`): 130-179.99 and 200-299.99 MHz
+`0x2827`; 400 MHz and up `0x2928`; under 130, 180-199.99 and 300-399.99 MHz `0x2F2E` (emulated at 120, 150, 178, 185, 195
+and 435 MHz; the 300-399 MHz value is from the listing's branch, not run).
+
+`REG_52` from the CTCSS tone in 0.1 Hz (V0.04 listing `0x01E4DC46`-`0x01E4DC66`, a chain of compares on the tone):
+up to 70.0 Hz or no tone `0x0049`; 70.1-100.0 Hz `0x014A`; 100.1-199.9 Hz `0x01CC`; 200.0 Hz and up `0x028F`.
+The emulator gave three points of it (none `0x0049`, 88.5 Hz `0x014A`, 131.8 Hz `0x01CC`); the fourth range is the
+listing's last branch (it is also the value `tx_start` writes). A DCS code leaves `REG_52`. `REG_25` follows `REG_52`.
+
+`REG_51` for DCS: the V0.04 routine (`0x01E4DB00`-`0x01E4DB0C`) picks `0xA000` unless the code is inverted (mode 3), the
+reverse of V0.27's. The emulated normal code gave `0xA028`. The inverted value, and what either does on the air, are not
+confirmed; the receive side reads the same `REG_0C` bits as V0.27 (14 normal, 15 inverted).
+
 ## How MM9PDY's patches make room (1.1.0, NRF)
 
 [MM9PDY's mod](https://github.com/pskillen/mm9pdy-firmware) patches the stock app. Applying its NRF 1.1.0 patch to
