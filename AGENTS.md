@@ -36,13 +36,16 @@ Read this before you change anything. It's the context a human contributor build
    (external flash `0xF000`) is the same on both, but the SoC's `VM` areas and the update loader's slot sit 4 KB apart.
 5. **Transmit only in legal bands.** Frequency changes widen receive; transmit stays limited to the amateur bands
    by default.
-6. **Never erase or write the RF calibration or the stock records.**
-   - The RF calibration is on the external SPI flash at `0xF000` (`0xF000`-`0xF21F` is read, `src/store/calib.c`). It is read once at
-     power-on and never written; the driver's fence (`src/driver/extflash.c`, `fenced()`) allows no write there.
-   - `PRCT` (SoC flash `0x1000`, `0x93000` long) holds the app area that Open writes, and the stock Tier 1 record at its end
-     (`0x93FE0` NRF, `0x94FE0` NRFB). Never touch that record.
-   - `VM` holds JieLi SDK state (Bluetooth pairings, FM presets, volume). Never erase it, except the update loader's own slot at
-     its top, which the update mode handles.
+6. **Never erase or write the RF calibration, `PRCT` outside the app area, or `VM`.**
+   - The RF calibration is on the external SPI flash at `0xF000` (`0xF000`-`0xF21F` is read, `src/store/calib.c`). It
+     is read once at power-on and never written; the driver's fence (`src/driver/extflash.c`, `fenced()`) allows no
+     write there.
+   - `PRCT` (SoC flash `0x1000`, `0x93000` long on NRF, `0x94000` on NRFB) holds the app area that Open writes, and
+     nothing else of it is ours. Never erase or write the rest: the voice prompts, the resource files (`cfg_tool.bin`,
+     `eq_cfg_hw.bin`, the BLE name and SDK tuning), the header, and the 32-byte per-radio record at its end (`0x93FE0`
+     NRF, `0x94FE0` NRFB). The update loader's slot is the one exception (it is in `VM`, below).
+   - `VM` holds JieLi SDK state (Bluetooth pairings, FM presets, volume). Never erase it, except the update
+     loader's own slot at its top, which the update mode handles.
 
 ## Quickstart
 
@@ -108,7 +111,7 @@ then `tools/lift/lift.py --variant nrfb`.
   | Area | Where |
   | --- | --- |
   | App | flash `0x4100` (`flash.bin` `0x3100`; `flash.bin` sits at flash `0x1000`), ~479 KB, full; ours is in parts: core, system, apps, patch stage (`src/module/map.h`) |
-  | `PRCT` (the app area, then the stock Tier 1 record at its end; no RF calibration) | to `0x94000` |
+  | `PRCT` (the app area and other stock data, the per-radio record at its end; no RF calibration) | to `0x94000` |
   | `VM` (JieLi SDK state; the update loader's slot at its top) | `0x94000`–`0xFE000` |
   | `BTIF` | `0xFE000` |
   | `key_mac` | `0xFF000` |
