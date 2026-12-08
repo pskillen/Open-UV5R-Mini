@@ -19,6 +19,7 @@
 #define SYS_FEATURE_LIGHT 7u          /* app/light.h: LightFeature_t, revision LIGHT_FEATURE_REV */
 #define SYS_FEATURE_LAUNCH 8u         /* app/launch.h: LaunchFeature_t, revision LAUNCH_FEATURE_REV */
 #define SYS_FEATURE_MEMORY 9u         /* app/memory.h: MemoryFeature_t, revision MEMORY_FEATURE_REV */
+#define SYS_FEATURE_ZONE 10u          /* app/zones.h: ZoneFeature_t, revision ZONE_FEATURE_REV (ENABLE_ZONES) */
 
 /* app/appdata.h */
 #define APPDATA_MAX        256u        /* bytes an app may keep */
@@ -138,6 +139,28 @@ typedef struct {
 	uint16_t (*write)(const uint8_t *data, uint16_t len);  /* bytes sent; 0 when the session is not this app's */
 	void     (*release)(void);
 } SerialFeature_t;
+
+/* app/zones.h */
+#define ZONE_FEATURE_REV 1u
+/* SYS_Feature(SYS_FEATURE_ZONE, ZONE_FEATURE_REV). Size first, then the revision; members are only added at the end. */
+typedef struct {
+	uint16_t size;
+	uint16_t rev;
+	/* Bytes of the zones sector, SPI 0xC000-0xCFFF: off + len <= 4096, else false and nothing read. */
+	bool    (*read)(uint16_t off, void *buf, uint16_t len);
+	/* Slot n (0-based) as the main screen has it; false when it is empty (CHANNEL_Load). */
+	bool    (*load)(uint16_t n, Channel_t *ch);
+	/* The selected side, 'A' or 'B' (APP_Side). */
+	char    (*side)(void);
+	/* The channel side (0 A, 1 B) is on, 0-based; -1 in VFO mode. */
+	int     (*channel)(uint8_t side);
+	/* The side's zone now (0 ALL CHANNELS, 1-24). *stamp is the stamp of the saved record, 0 when there is none. */
+	uint8_t (*get)(uint8_t side, uint32_t *stamp);
+	/* Puts side into zone (0 ALL, 1-24) with its scan value, for the table the caller checked (stamp), and saves
+	 * both sides in the record. False: side or zone out of range (nothing changes), or the save failed (the zone
+	 * holds until power-off). The channel is not moved: the app returns APPS_CHANNEL for that. */
+	bool    (*set)(uint8_t side, uint8_t zone, uint16_t scan, uint32_t stamp);
+} ZoneFeature_t;
 
 /* ---- 2. Functions and variables ---- */
 

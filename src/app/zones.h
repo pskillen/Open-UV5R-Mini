@@ -25,6 +25,12 @@
 #define ZONE_FEATURE_REV 1u
 #define ZONE_FEATURE_MEMBERS 6u        /* read, load, side, channel, get, set: a member added at the end raises the revision */
 
+/* The stamp: the table's CRC field (0xC03E, u16 LE) in the low half and the scan block's CRC field (0xC04E, u16 LE) in
+ * the high half, as read. The scan value of a side: 0xFFFF no scan sets (SCAN ADD decides), 0xFFFE every member scans,
+ * else the bit offset of the zone's first bit in the scan block's data. */
+#define ZONE_SCAN_NONE 0xFFFFu
+#define ZONE_SCAN_ALL 0xFFFEu
+
 /* SYS_Feature(SYS_FEATURE_ZONE, ZONE_FEATURE_REV). Size first, then the revision; members are only added at the end. */
 typedef struct {
 	uint16_t size;
@@ -45,12 +51,6 @@ typedef struct {
 	bool    (*set)(uint8_t side, uint8_t zone, uint16_t scan, uint32_t stamp);
 } ZoneFeature_t;
 _Static_assert(sizeof(void *) != 4 || sizeof(ZoneFeature_t) == 4 + 4 * ZONE_FEATURE_MEMBERS, "ZoneFeature_t: apps read what size covers");
-
-/* The stamp: the table's CRC field (0xC03E, u16 LE) in the low half and the scan block's CRC field (0xC04E, u16 LE) in
- * the high half, as read. The scan value of a side: 0xFFFF no scan sets (SCAN ADD decides), 0xFFFE every member scans,
- * else the bit offset of the zone's first bit in the scan block's data. */
-#define ZONE_SCAN_NONE 0xFFFFu
-#define ZONE_SCAN_ALL 0xFFFEu
 
 /* The system's side. */
 #if ZONES_ENABLE
