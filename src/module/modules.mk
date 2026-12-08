@@ -19,13 +19,13 @@ $(BUILD)/mod/heard.elf: MOD_ARGS := --defsym=APP_DEF=APP_HEARD --defsym=APP_AT=0
 $(BUILD)/mod/heard.elf: $(BUILD)/src/app/heard.o
 MOD_OBJ_heard := $(BUILD)/src/app/heard.o
 
-MODULE_SRC += src/app/fmradio.c 
+MODULE_SRC += src/app/fmradio.c src/ui/screen_fm.c
 ifneq ($(ENABLE_APP_FM),0)
 MODULE_LIST += fmradio
 endif
-$(BUILD)/mod/fmradio.elf: MOD_ARGS := --defsym=APP_DEF=APP_FM --defsym=APP_AT=0x01E50000 --defsym=APP_UNITS=4 --defsym=APP_RAM=0x0002B0C0 --defsym=APP_RAM_LEN=512 --defsym=APP_ID=0 --defsym=APP_FLAGS=0 --defsym=APP_VER=0x0200
-$(BUILD)/mod/fmradio.elf: $(BUILD)/src/app/fmradio.o
-MOD_OBJ_fmradio := $(BUILD)/src/app/fmradio.o
+$(BUILD)/mod/fmradio.elf: MOD_ARGS := --defsym=APP_DEF=APP_FM --defsym=APP_AT=0x01E50000 --defsym=APP_UNITS=4 --defsym=APP_RAM=0x0002B0C0 --defsym=APP_RAM_LEN=1024 --defsym=APP_ID=0 --defsym=APP_FLAGS=0 --defsym=APP_VER=0x0201
+$(BUILD)/mod/fmradio.elf: $(BUILD)/src/app/fmradio.o $(BUILD)/src/ui/screen_fm.o
+MOD_OBJ_fmradio := $(BUILD)/src/app/fmradio.o $(BUILD)/src/ui/screen_fm.o
 
 MODULE_SRC += src/app/sysinfo.c 
 ifneq ($(ENABLE_APP_SYSINFO),0)

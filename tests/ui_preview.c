@@ -569,7 +569,7 @@ int main(int argc, char **argv)
 		strcpy(fm.diag[2], "OUT/S 48000 DR 0 A0");
 		strcpy(fm.bottom, "=SEEK A/B RDS * F+UP");
 		gUiStatus.fkey = UI_F_KEY;
-		UI_FmDraw(&fm, true);
+		FMSCR_FmDraw(&fm, true);
 		gUiStatus.fkey = UI_F_NONE;
 		snprintf(path, sizeof path, "%s/app_fm.ppm", dir);
 		dump(path);
@@ -615,7 +615,7 @@ int main(int argc, char **argv)
 		strcpy(fm.freq, "101.1");
 		strcpy(fm.ps, "WOPN    ");
 		strcpy(fm.rt, "NOW PLAYING: SOME SON");
-		UI_FmDraw(&fm, true);
+		FMSCR_FmDraw(&fm, true);
 		snprintf(path, sizeof path, "%s/app_fm_rds.ppm", dir);
 		dump(path);
 
@@ -629,7 +629,7 @@ int main(int argc, char **argv)
 		strcpy(rp.right, "101.1");
 		for (int i = 0; i < UI_RDS_LINES; i++)
 			strcpy(rp.line[i], RL[i]);
-		UI_RdsDraw(&rp, true);
+		FMSCR_RdsDraw(&rp, true);
 		snprintf(path, sizeof path, "%s/app_rds.ppm", dir);
 		dump(path);
 
