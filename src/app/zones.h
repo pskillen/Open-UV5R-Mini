@@ -46,7 +46,7 @@ typedef struct {
 	/* The side's zone now (0 ALL CHANNELS, 1-24). *stamp is the stamp of the saved record, 0 when there is none. */
 	uint8_t (*get)(uint8_t side, uint32_t *stamp);
 	/* Puts side into zone (0 ALL, 1-24) with its scan value, for the table the caller checked (stamp), and saves
-	 * both sides in the record. False: side or zone out of range (nothing changes), or the save failed (the zone
+	 * both sides in the record. False: side, zone or scan value out of range (nothing changes), or the save failed (the zone
 	 * holds until power-off). The channel is not moved: the app returns APPS_CHANNEL for that. */
 	bool    (*set)(uint8_t side, uint8_t zone, uint16_t scan, uint32_t stamp);
 } ZoneFeature_t;

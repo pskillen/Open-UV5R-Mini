@@ -92,7 +92,7 @@ bool ZONES_ScanMap(uint8_t side, uint8_t map[125])
 				if (CHANNEL_Load((uint16_t)n, &ch)) {
 					unsigned b = sc + k, o = 22u + (b >> 3);
 					in = sc == ZONE_SCAN_NONE ? (ch.scan || pass)
-					   : (sc == ZONE_SCAN_ALL || (rd1(o < 448u ? TABLE + 0x40u + o : TABLE + 0x380u + o - 448u) >> (b & 7) & 1u));
+					   : (sc == ZONE_SCAN_ALL || (o < 576u && (rd1(o < 448u ? TABLE + 0x40u + o : TABLE + 0x380u + o - 448u) >> (b & 7) & 1u)));
 				}
 				k++;
 			}
@@ -129,8 +129,8 @@ bool ZONES_Set(uint8_t side, uint8_t zone, uint16_t scan, uint32_t stamp)
 {
 	uint8_t r[32] = { 'Z', 1 }, s = 0x5A;
 
-	if (side > 1 || zone > 24)
-		return false;
+	if (side > 1 || zone > 24 || (scan >= 4432u && scan < ZONE_SCAN_ALL))
+		return false;                  /* a scan value is a bit offset in the 4,432 member bits, or NONE, or ALL */
 	s_zone[side] = zone;
 	s_zscan[side] = scan;
 	r[2] = s_zone[0];
