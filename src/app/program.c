@@ -21,7 +21,9 @@
  * last 64 at 0x8000 are VFO A and B), settings 0x9000 (64 bytes), DTMF and ANI 0xA000-0xA1BF. Channels and 0xA000
  * are written in place, through a 4 KB sector buffer (a sector is erased only if a byte in it changed); VFO and
  * settings live in stock's two logs (store/settings.h), so 0x8000 and 0x9000 read and write the current slot.
- * Nothing else is written; the external-flash driver refuses anything past 0xAFFF anyway (calibration at 0xF000).
+ * The zones table at 0xC000-0xCFFF (MM9PDY format, written by Codeplug Studio) is one more in-place sector: a W at
+ * 0xC000 starts it blank, so a shorter table leaves no stale bytes, and R returns the pending sector until it is saved.
+ * Nothing else is written; the external-flash driver refuses anything else past 0xAFFF (calibration at 0xF000).
  *
  * Two links (PROGRAM_BT, the Bluetooth edition only): the same protocol also comes over Bluetooth SPP, as stock's
  * "Wireless Cps" (docs/BLUETOOTH.md). The SPP glue hands received bytes to PROGRAM_BtReceive, which queues them; the
@@ -271,7 +273,8 @@ static int load_sector(uint32_t addr)
 
 static bool in_place(uint32_t a, uint32_t n)
 {
-	return (a + n <= CH_END) || (a >= DTMF_ADDR && a + n <= DTMF_END);
+	return (a + n <= CH_END) || (a >= DTMF_ADDR && a + n <= DTMF_END) ||
+	       (a >= EXTFLASH_ZONES_LO && a + n <= EXTFLASH_ZONES_HI);
 }
 
 /* ------------------------------------------------------------------------------------------- blocks */
@@ -312,6 +315,13 @@ static bool write_block(uint32_t a, const uint8_t *d, uint32_t n)
 	return false;                         /* built without saving (features.mk): CHIRP's upload stops at once */
 #else
 	if (in_place(a, n)) {
+		if (a == EXTFLASH_ZONES_LO) {     /* the zones table: a W at its start begins the sector blank, as an erase would */
+			if (load_sector(a))
+				return false;
+			for (uint32_t i = 0; i < SECTOR; i++)
+				s_sec[i] = 0xFF;
+			s_sec_dirty = true;
+		}
 		for (uint32_t i = 0; i < n; i++) {
 			if (load_sector(a + i))
 				return false;

@@ -2,6 +2,9 @@
  * behaves like NOR (program only clears bits, erase sets a 4 KB sector to FF) and refuses what the real driver
  * refuses, and a fake UART (with PROGRAM_BT also a fake SPP link) as two byte queues the Python side fills and
  * empties while PROGRAM_Poll runs. */
+#ifndef _WIN32
+#define _DEFAULT_SOURCE                  /* usleep, clock_gettime under -std=c11 on Linux */
+#endif
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
@@ -23,7 +26,8 @@ void EXTFLASH_Read(uint32_t addr, uint8_t *buf, uint32_t len) { memcpy(buf, flas
 
 int EXTFLASH_Erase4K(uint32_t addr)
 {
-	if ((addr & 0xFFFu) || (addr >= EXTFLASH_WRITE_HI && !(addr >= EXTFLASH_PIC_LO && addr < EXTFLASH_PIC_HI))) {
+	if ((addr & 0xFFFu) || (addr >= EXTFLASH_WRITE_HI && !(addr >= EXTFLASH_PIC_LO && addr < EXTFLASH_PIC_HI) &&
+	                          !(addr >= EXTFLASH_ZONES_LO && addr + 0x1000u <= EXTFLASH_ZONES_HI))) {
 		refused++;
 		return -1;
 	}
@@ -34,7 +38,8 @@ int EXTFLASH_Erase4K(uint32_t addr)
 
 int EXTFLASH_Program(uint32_t addr, const uint8_t *buf, uint32_t len)
 {
-	if (!len || (addr + len > EXTFLASH_WRITE_HI && !(addr >= EXTFLASH_PIC_LO && addr + len <= EXTFLASH_PIC_HI))) {
+	if (!len || (addr + len > EXTFLASH_WRITE_HI && !(addr >= EXTFLASH_PIC_LO && addr + len <= EXTFLASH_PIC_HI) &&
+	                    !(addr >= EXTFLASH_ZONES_LO && addr + len <= EXTFLASH_ZONES_HI))) {
 		refused++;
 		return -1;
 	}
