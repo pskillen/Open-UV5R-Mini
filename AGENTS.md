@@ -64,16 +64,19 @@ python tools/lift/lift.py                                                     # 
 make check                                             # host tests; needs build/site for the RF marker, no pi32v2 toolchain
 make TOOLCHAIN=<path>/pi32v2-llvm/bin                  # firmware.bin
 make ufw TOOLCHAIN=...                                 # build/open-uv5r-mini.ufw, with the stock loader
-make ufw-nrfb TOOLCHAIN=... ENABLE_DEBUGGING=1         # the debug build, the tightest one: it must link
+make ufw-nrfb TOOLCHAIN=... ENABLE_DEBUGGING=1         # the debug build: it must link
 ```
 
 **Watch the size of the system image.** Before you commit a firmware change, `make ufw-nrfb ENABLE_DEBUGGING=1` must link, with
-every feature that is on by default left on. It is the largest build we ship. Layout 4 (2026-12-07) gave it about 100 KB of room.
+every feature that is on by default left on. Layout 4 (2026-12-07) gave the system about 102 KB of room: measured on
+`2a5bd54`, `system-nrfb.bin` is 209,136 bytes (NRF 209,072) out of 311,296, 102,160 free (NRF 102,224). The debug build
+has the same size as release.
 
 - The JieLi libraries must be in `build/sdk/` (`tools/sdk/`). Without them FM and Bluetooth are left out, and a build
   that is too big appears to fit. A new git worktree does not have them.
-- The size is that of `build/fw/system-nrfb.bin`, out of 311,296 bytes. New features belong in apps unless they cannot; say in a
-  pull request how many bytes it adds.
+- The size is that of `build/fw/system-nrfb.bin`, out of 311,296 bytes (`0x4C000`, the assert in `src/module/image.ld`).
+  The free space is also `0x01E52000 - __image_end` (`llvm-nm build/fw/firmware-nrfb.elf`). New features belong in apps
+  unless they cannot; say in a pull request how many bytes it adds.
 - Never switch a feature off to make a change fit.
 - RAM did not grow: the `.bss` region is still full.
 
