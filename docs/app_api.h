@@ -305,7 +305,6 @@ void BT_LeAdvStop(void);   /* frozen */
 /* ==== driver/bk4819.h ==== */
 uint16_t BK4819_ReadRegister(uint8_t reg);   /* frozen */
 void     BK4819_WriteRegister(uint8_t reg, uint16_t value);   /* frozen */
-void     BK4819_SetFrequency(uint32_t freq_10hz);
 uint16_t BK4819_GetRSSI(void);   /* frozen */
 uint16_t BK4819_TakeFlags(uint16_t mask);            /* only these flags, taken now or by an earlier call */   /* frozen */
 void     BK4819_CssScanStart(void);   /* frozen */
