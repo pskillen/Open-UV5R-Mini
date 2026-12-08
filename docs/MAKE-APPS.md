@@ -641,7 +641,7 @@ no promise is made about their arguments, behaviour or staying in a future major
 - `MODULES_Row`, `SCAN_Active`, `SHELF_Free`, `TASKS_Mem`, `TASKS_Go`, `APP_FmKhz`
 - `APP_FmVolume`, `APP_SetFm`, `BCAST_ClockCheck`, `FMDIAG_Last`, `FMDIAG_Live`, `FMDIAG_Open`
 - `FMRX_Stereo`, `FMRX_ToneFill`, `FMRX_TooFast`, `RDS_CallSign`, `RDS_Info`, `RDS_Poll`
-- `RDS_PtyName`, `UI_FmDraw`, `UI_RdsDraw`, `FMTX_Close`, `FMTX_Key`, `FMTX_Open`
+- `RDS_PtyName`, `UI_FmDraw` and `UI_RdsDraw` (slots that draw nothing since FM RADIO 2.1: the module draws its own screens), `FMTX_Close`, `FMTX_Key`, `FMTX_Open`
 - `FMTX_RateHz`, `FMTX_Second`, `FMTX_SetAudio`, `FMTX_SetPower`, `FMTX_Tune`
 - `SYSTEM_SetTicksPerSec`, `SYSTEM_WatchdogClear`, `EXTFLASH_Program`, `WIRE_Start`
 - `ll_hci_create_conn`, `ll_hci_create_conn_cancel`, `ll_hci_disconnect`, `le_hci_send_acl_packet`
