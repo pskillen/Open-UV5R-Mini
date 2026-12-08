@@ -1,8 +1,8 @@
 /* The BK4819 register values of each kind of radio, on the PC: the real src/driver/bk4819.c, src/store/calib.c and the
  * kind's variant file (src/variant/nrf.c, or nrfb.c with -DKIND_NRFB) drive a model of the chip's serial bus
  * (tests/nrfb_regs_host.py builds it twice).
- *   - NRFB: the registers hold stock V0.04's values at the end of the start-up (docs/RE-NOTES.md, "NRFB radios set up as
- *     stock");
+ *   - NRFB: the registers hold stock V0.04's values at the end of the start-up (docs/RE-NOTES.md, "NRFB radios set up
+ *     as stock");
  *   - NRF: every write is the one the code made before NRFB was set up like stock. The golden hash is over the
  *     sequence of writes (register and value, in order) of the scripted run, taken on the commit before. */
 #include <stdbool.h>
@@ -173,9 +173,11 @@ static void check_filters(void)
 		      regs[0x75], regs[0x44], regs[0x45], regs[0x74]);
 	}
 	filters(odd, true);                          /* each group has its own byte, and the high bits are ignored */
-	CHECK(regs[0x54] == SET_A[1][0] && regs[0x55] == SET_A[1][1], "54/55 from 0xF21B & 7 = 1: %04X/%04X", regs[0x54], regs[0x55]);
+	CHECK(regs[0x54] == SET_A[1][0] && regs[0x55] == SET_A[1][1], "54/55 from 0xF21B & 7 = 1: %04X/%04X", regs[0x54],
+	      regs[0x55]);
 	CHECK(regs[0x75] == SET_B[3], "75 from 0xF21C & 7 = 3: %04X", regs[0x75]);
-	CHECK(regs[0x44] == SET_A[5][0] && regs[0x45] == SET_A[5][1], "44/45 from 0xF21D & 7 = 5: %04X/%04X", regs[0x44], regs[0x45]);
+	CHECK(regs[0x44] == SET_A[5][0] && regs[0x45] == SET_A[5][1], "44/45 from 0xF21D & 7 = 5: %04X/%04X", regs[0x44],
+	      regs[0x45]);
 	CHECK(regs[0x74] == SET_B[7], "74 from 0xF21E & 7 = 7: %04X", regs[0x74]);
 	/* the owner's three radios: all four bytes 0 */
 	filters(zero, true);
@@ -184,7 +186,8 @@ static void check_filters(void)
 	/* no calibration: stock reads 0xFF & 7 = 7 and so do we, blank or missing */
 	filters(zero, false);
 	for (unsigned i = 0; i < 6; i++)
-		CHECK(regs[R[i]] == (i == 2 || i == 5 ? SET_B[7] : SET_A[7][i % 3]), "no calibration: REG_%02X = %04X, set 7", R[i], regs[R[i]]);
+		CHECK(regs[R[i]] == (i == 2 || i == 5 ? SET_B[7] : SET_A[7][i % 3]), "no calibration: REG_%02X = %04X, set 7", R[i],
+		      regs[R[i]]);
 	/* written once: nothing else this file runs touches them */
 	filters(odd, true);
 	memcpy(before, regs, sizeof before);
@@ -200,8 +203,9 @@ static void check_filters(void)
 #else
 	/* NRF: no filter sets, the V0.27 constants of the common list stay, 44 45 74 are never written */
 	filters(odd, true);
-	CHECK(regs[0x54] == 0x91C1 && regs[0x55] == 0x3040 && regs[0x75] == 0xD42D && !regs[0x44] && !regs[0x45] && !regs[0x74],
-	      "NRF: 54 %04X 55 %04X 75 %04X 44 %04X 45 %04X 74 %04X", regs[0x54], regs[0x55], regs[0x75], regs[0x44], regs[0x45], regs[0x74]);
+	CHECK(regs[0x54] == 0x91C1 && regs[0x55] == 0x3040 && regs[0x75] == 0xD42D && !regs[0x44] && !regs[0x45] &&
+	      !regs[0x74], "NRF: 54 %04X 55 %04X 75 %04X 44 %04X 45 %04X 74 %04X", regs[0x54], regs[0x55], regs[0x75],
+	      regs[0x44], regs[0x45], regs[0x74]);
 	(void)R; (void)before; (void)zero; (void)same6; (void)SET_A; (void)SET_B;
 #endif
 }
@@ -250,7 +254,8 @@ static void check_rxtx(void)
 	for (unsigned i = 0; i < sizeof CTCSS / sizeof CTCSS[0]; i++) {
 		regs[0x25] = 0x6DBA;
 		BK4819_SetCtcss(CTCSS[i].tenths, 0x28);
-		CHECK(regs[0x52] == (b ? CTCSS[i].reg52 : 0x0292), "CTCSS %u.%u Hz: REG_52 = %04X", CTCSS[i].tenths / 10, CTCSS[i].tenths % 10, regs[0x52]);
+		CHECK(regs[0x52] == (b ? CTCSS[i].reg52 : 0x0292), "CTCSS %u.%u Hz: REG_52 = %04X", CTCSS[i].tenths / 10,
+		      CTCSS[i].tenths % 10, regs[0x52]);
 		CHECK(regs[0x25] == (b ? 0xE1BA : 0x6DBA), "CTCSS: REG_25 = %04X", regs[0x25]);
 		CHECK(regs[0x51] == 0x9028, "CTCSS: REG_51 = %04X", regs[0x51]);
 	}
@@ -259,7 +264,8 @@ static void check_rxtx(void)
 	regs[0x25] = 0x6DBA;
 	BK4819_SetDcs(0x763813u, false, 0x28);
 	CHECK(regs[0x51] == (b ? 0xA028 : 0x8028), "DCS normal: REG_51 = %04X", regs[0x51]);
-	CHECK(regs[0x25] == (b ? 0xE1BA : 0x6DBA) && regs[0x52] == 0x1234, "DCS: REG_25 = %04X REG_52 = %04X", regs[0x25], regs[0x52]);
+	CHECK(regs[0x25] == (b ? 0xE1BA : 0x6DBA) && regs[0x52] == 0x1234, "DCS: REG_25 = %04X REG_52 = %04X", regs[0x25],
+	      regs[0x52]);
 	BK4819_SetDcs(0x763813u, true, 0x28);
 	CHECK(regs[0x51] == (b ? 0x8028 : 0xA028), "DCS inverted: REG_51 = %04X", regs[0x51]);
 	/* no tone: REG_51 off; NRFB also REG_25 and REG_52 as stock sets them with none */
@@ -267,7 +273,8 @@ static void check_rxtx(void)
 	regs[0x25] = 0x6DBA;
 	BK4819_CssOff();
 	CHECK(regs[0x51] == 0, "no tone: REG_51 = %04X", regs[0x51]);
-	CHECK(regs[0x25] == (b ? 0xADA0 : 0x6DBA) && regs[0x52] == (b ? 0x0049 : 0x1234), "no tone: REG_25 = %04X REG_52 = %04X",
+	CHECK(regs[0x25] == (b ? 0xADA0 : 0x6DBA) && regs[0x52] == (b ? 0x0049 : 0x1234),
+	      "no tone: REG_25 = %04X REG_52 = %04X",
 	      regs[0x25], regs[0x52]);
 	/* REG_24: the DTMF decoder on receive, the tones sent on transmit */
 	BK4819_DtmfRxOn();

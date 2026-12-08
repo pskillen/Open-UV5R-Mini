@@ -56,7 +56,8 @@ void VARIANT_Filters(VariantWrite_t write, const uint8_t sel[4]);
 
 /* What a kind writes beyond gVariantRf at each receive and sub-audio set-up (both through `write`): REG_4F for the band
  * of the frequency (in 10 Hz) at every receive set-up, NRFB only; and REG_52 / REG_25 at each sub-audio set-up: `kind`
- * is what was set, `tenths` the CTCSS tone in 0.1 Hz. NRF has V0.27's: REG_52 = 0x0292 with a CTCSS tone, nothing else. */
+ * is what was set, `tenths` the CTCSS tone in 0.1 Hz. NRF has V0.27's: REG_52 = 0x0292 with a CTCSS tone, nothing
+ * else. */
 enum { VARIANT_CSS_NONE, VARIANT_CSS_CTCSS, VARIANT_CSS_DCS };
 void VARIANT_RxBand(VariantWrite_t write, uint32_t freq_10hz);
 void VARIANT_Css(VariantWrite_t write, unsigned kind, uint16_t tenths);

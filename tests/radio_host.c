@@ -155,7 +155,8 @@ int main(void)
 	/* band switch outputs on receive */
 	at(14552000u);
 	CHECK(test_pins[PIN_RX_FRONT] && !(reg33 & BK4819_GPIO_RX_UHF), "VHF receive front end");
-	CHECK(rxband_n && rxband_f == 14552000u, "the receive set-up sets REG_4F for the band (%u calls, %u)", rxband_n, rxband_f);
+	CHECK(rxband_n && rxband_f == 14552000u, "the receive set-up sets REG_4F for the band (%u calls, %u)", rxband_n,
+	      rxband_f);
 	at(44600000u);
 	CHECK(!test_pins[PIN_RX_FRONT] && (reg33 & BK4819_GPIO_RX_UHF), "UHF receive front end");
 	CHECK(rxband_f == 44600000u, "and again for UHF (%u)", rxband_f);
@@ -930,7 +931,8 @@ int main(void)
 		}
 		gRadioAmFix = false;
 		RADIO_Tick();
-		CHECK(!(regs[0x7E] & 0x8000u) && regs[0x13] == AGC13 && af == BK4819_AF_AM, "AM FIX off: the chip's own gain control");
+		CHECK(!(regs[0x7E] & 0x8000u) && regs[0x13] == AGC13 && af == BK4819_AF_AM,
+		      "AM FIX off: the chip's own gain control");
 		gRadioAmFix = true;
 		RADIO_Tick();
 		at(14552000u);

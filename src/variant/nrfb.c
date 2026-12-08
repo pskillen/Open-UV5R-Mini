@@ -65,8 +65,10 @@ const uint8_t gVariantInitExtraN = (uint8_t)(sizeof NRFB_INIT_EXTRA / sizeof NRF
 const char UPDATE_Marker[] = "OPENUV5R-UPDATE-MODE/1 writes=A000-7B000,F9000-FD000;";
 
 /* REG_4F at every receive set-up of the V0.04 stock app (the squelch routine at 0x01E50C4E, which also writes REG_78),
- * by the frequency band: 130-179.99 MHz and 200-299.99 MHz 0x2827, 400 MHz and up 0x2928, the rest (under 130, 180-199.99
- * and 300-399.99 MHz) 0x2F2E. Emulated at 120, 150, 178, 185, 195 and 435 MHz; the 300-399 MHz value is from the listing. */
+ * by the frequency band: 130-179.99 MHz and 200-299.99 MHz 0x2827, 400 MHz and up 0x2928, the rest (under 130,
+ * 180-199.99 and 300-399.99 MHz) 0x2F2E. Emulated at 120, 150, 178, 185, 195 and 435 MHz; the 300-399 MHz value is
+ * from the listing. The 130 and 180 MHz edges are inferred: the emulation brackets them and the listing has no
+ * immediate for them. */
 void VARIANT_RxBand(VariantWrite_t write, uint32_t freq_10hz)
 {
 	write(0x4F, freq_10hz >= 40000000u ? 0x2928 :
@@ -76,10 +78,11 @@ void VARIANT_RxBand(VariantWrite_t write, uint32_t freq_10hz)
 	            freq_10hz >= 13000000u ? 0x2827 : 0x2F2E);
 }
 
-/* Sub-audio set-up (V0.04 listing 0x01E4DC46-0x01E4DC66, and the emulated set-ups): REG_52 from the CTCSS tone, 0x0049 up
- * to 70.0 Hz or with none, 0x014A to 100.0 Hz, 0x01CC under 200.0 Hz, 0x028F above; a DCS code leaves it at receive. Then REG_25
- * 0xE1BA with a tone, 0xADA0 without. */
-static uint8_t s_css_kind;     /* what the last sub-audio set-up was: a transmit start writes REG_52 = 0 after a DCS code */
+/* Sub-audio set-up (V0.04 listing 0x01E4DC46-0x01E4DC66, and the emulated set-ups): REG_52 from the CTCSS tone, 0x0049
+ * up to 70.0 Hz or with none, 0x014A to 100.0 Hz, 0x01CC under 200.0 Hz, 0x028F above; a DCS code leaves it at
+ * receive. Then REG_25 0xE1BA with a tone, 0xADA0 without. */
+/* What the last sub-audio set-up was: a transmit start writes REG_52 = 0 after a DCS code. */
+static uint8_t s_css_kind;
 
 void VARIANT_Css(VariantWrite_t write, unsigned kind, uint16_t tenths)
 {
@@ -92,8 +95,8 @@ void VARIANT_Css(VariantWrite_t write, unsigned kind, uint16_t tenths)
 	write(0x25, kind == VARIANT_CSS_NONE ? 0xADA0 : 0xE1BA);
 }
 
-/* Transmit start (V0.04 and V0.27 stock): REG_52 = 0 for a DCS code, and for a CTCSS tone or none the value the sub-audio
- * set-up wrote stays (report 01, css-04-r1.log: CTCSS 88.5 Hz ends transmit with 0x014A). */
+/* Transmit start (V0.04 and V0.27 stock): REG_52 = 0 for a DCS code, and for a CTCSS tone or none the value the
+ * sub-audio set-up wrote stays (report 01, css-04-r1.log: CTCSS 88.5 Hz ends transmit with 0x014A). */
 void VARIANT_TxStart(VariantWrite_t write)
 {
 	if (s_css_kind == VARIANT_CSS_DCS)

@@ -618,8 +618,8 @@ Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`)
   0x1C 0x0422, 0x1D 0x2AAB, 0x1E 0x4C58, 0x25 0x6DBA, 0x29 0xAA00, 0x2C 0x0022, 0x2F 0x9890, 0x3A 0x9A7C,
   0x46 0x6050, 0x4C 0xE520, 0x4D 0xA015, 0x4E 0x5C10, 0x53 0x2028, 0x73 0x6681, 0x7E 0x303E. The values our
   V0.27-derived list writes differently from V0.04's, and what is done about them, are in "NRFB radios set up as
-  stock" below. Not used: `KEYBOARD_Poll`'s extra constant 0x309. MM9PDY's NRFB to-stock patch 1.0.0 gives the flashable base (his L1-v2 loader, which
-  refuses a radio of the other layout with 0x8F).
+  stock" below. Not used: `KEYBOARD_Poll`'s extra constant 0x309. MM9PDY's NRFB to-stock patch 1.0.0 gives the
+flashable base (his L1-v2 loader, which refuses a radio of the other layout with 0x8F).
 - **Version numbers are two separate lines**, not one sequence: there's no evidence which is newer, and neither
   image holds a build date.
 
@@ -651,8 +651,8 @@ Nothing calls `BK4819_SetupSquelch`, so `4D` and `4E` keep their init values on 
 
 **Filter sets** (V0.04 routine `0x01E46AEE`, V0.05 `0x01E46AE4`; the four calls are in the init `0x01E4701C`, which runs
 at power-on, and nothing writes these registers again: 217 RF writes after boot, over band changes and a PTT, touched
-none). Each of the four calibration bytes picks one of eight sets with its low 3 bits, read as it stands (no check of the
-calibration):
+none). Each of the four calibration bytes picks one of eight sets with its low 3 bits, read as it stands (no check of
+the calibration):
 
 | Byte | Registers | Table |
 | --- | --- | --- |
@@ -675,34 +675,48 @@ calibration):
 All three known NRFB radios (V0.04 and V0.05) have `00 00 00 00` there, so set 0. V0.27 ignores the bytes and writes
 `54 = 0x91C1`, `55 = 0x3040`, `75 = 0xD42D` (sets 5 and 3) and never `44`, `45`, `74`. Ours: `VARIANT_Filters` in
 `src/variant/nrfb.c`, called once from `APP_Init` after the calibration is read (`BK4819_Filters`); NRF does nothing
-there. With no calibration (blank, or the external flash not read) stock's own code gives `0xFF & 7 = 7` and ours does
-the same: set 7 on all six registers.
+there. With no calibration (blank, or the external flash not read) ours gives set 7 on all six registers. For stock
+this is inferred: its code reads the four bytes from a RAM block with `& 7` and no check, so a blank flash gives 7 if
+that block is a copy of the flash. The blank-flash case was not emulated.
 
-**Receive and transmit set-up** (emulated on three radios' calibration and made-up calibration; the stock V0.04 app against
-V0.27 after the init). NRFB writes V0.04's, NRF keeps V0.27's:
+**Receive and transmit set-up** (emulated on three radios' calibration and made-up calibration; the stock V0.04 app
+against V0.27 after the init). NRFB writes V0.04's, NRF keeps V0.27's:
 
 | Reg | NRFB (V0.04) | NRF (V0.27) | Where in ours |
 | --- | --- | --- | --- |
 | `4F` | at every receive set-up, after `REG_78`, by band (below) | `0x3732` from the init, never rewritten (V0.27 stock writes `0x3231`, `0x3635`, `0x3837` by band) | `BK4819_RxBand`, from `squelch_levels` in `radio.c` |
 | `47` | `0x6042` \| type << 8 | `0x6040` \| type << 8 | `BK4819_SetAF` |
 | `43` narrow | `0x4008` (wide `0x3028` on both) | `0x4048` | `BK4819_SetFilterBandwidth` |
-| `52` | from the CTCSS tone (below) | `0x0292` | `BK4819_SetCtcss`, `BK4819_CssOff` |
+| `52` | from the CTCSS tone at each sub-audio set-up; at transmit start kept, or `0` for a DCS code (below) | `0x0292` with a CTCSS tone; `0x028F` at transmit start | `BK4819_SetCtcss`, `BK4819_CssOff`, `VARIANT_TxStart` |
 | `51` DCS | normal `0xA000` \| level, inverted `0x8000` \| level | normal `0x8000`, inverted `0xA000` | `BK4819_SetDcs` |
-| `25` | at each sub-audio set-up: `0xE1BA` with a CTCSS or DCS tone, `0xADA0` with none | not written (`0x6DBA` of NRFB's init is the only value on NRF: none) | `BK4819_SetCtcss`, `SetDcs`, `CssOff` |
-| `24` | `0x87FF` DTMF decoder on, receiving; `0x87DF` for the tones sent while transmitting | `0x8A7F` | `BK4819_DtmfRxOn`, `BK4819_TxTonesOn` |
+| `25` | at each sub-audio set-up: `0xE1BA` with a CTCSS or DCS tone, `0xADA0` with none | never written | `BK4819_SetCtcss`, `SetDcs`, `CssOff` |
+| `24` | `0x87FF` DTMF decoder on, receiving; `0x87DF` for the tones sent while transmitting (`dtmf_tx`, unconfirmed: see below) | `0x8A7F` | `BK4819_DtmfRxOn`, `BK4819_TxTonesOn` |
 
 `REG_4F` by band (the squelch routine, V0.04 `0x01E50C4E`, which also writes `REG_78`): 130-179.99 and 200-299.99 MHz
-`0x2827`; 400 MHz and up `0x2928`; under 130, 180-199.99 and 300-399.99 MHz `0x2F2E` (emulated at 120, 150, 178, 185, 195
-and 435 MHz; the 300-399 MHz value is from the listing's branch, not run).
+`0x2827`; 400 MHz and up `0x2928`; under 130, 180-199.99 and 300-399.99 MHz `0x2F2E` (emulated at 120, 150, 178, 185,
+195 and 435 MHz; the 300-399 MHz value is from the listing's branch, not run; the 130 and 180 MHz edges are inferred:
+the emulation brackets them and the listing has no immediate for either).
 
 `REG_52` from the CTCSS tone in 0.1 Hz (V0.04 listing `0x01E4DC46`-`0x01E4DC66`, a chain of compares on the tone):
 up to 70.0 Hz or no tone `0x0049`; 70.1-100.0 Hz `0x014A`; 100.1-199.9 Hz `0x01CC`; 200.0 Hz and up `0x028F`.
 The emulator gave three points of it (none `0x0049`, 88.5 Hz `0x014A`, 131.8 Hz `0x01CC`); the fourth range is the
-listing's last branch (it is also the value `tx_start` writes). A DCS code leaves `REG_52`. `REG_25` follows `REG_52`.
+listing's last branch (it is also the value our `tx_start` wrote on both kinds before the fix below). A DCS code leaves
+`REG_52` at receive. `REG_25` follows `REG_52`. At transmit start stock (V0.04 and V0.27, emulated with DCS idx 0 and
+CTCSS 88.5 Hz) keeps the CTCSS tone's `REG_52` (V0.04 ends transmit with `0x014A`) and writes `REG_52 = 0` for a DCS
+code; with no tone it was not observed. Ours: `VARIANT_TxStart`, called from `tx_start` after the transmit tone's
+set-up. NRFB does as stock (no tone keeps the `0x0049` of the set-up), NRF writes `0x028F` as before.
+
+`REG_24` for the tones sent while transmitting (`dtmf_tx` `0x87DF`) is unconfirmed: the only evidence is the plain-PTT
+trace, where `0x87DF` is `BK4819_DtmfRxOff`'s result (`0x87FF` with bit 5 cleared). Stock V0.04's tone-generator path
+was not examined.
 
 `REG_51` for DCS: the V0.04 routine (`0x01E4DB00`-`0x01E4DB0C`) picks `0xA000` unless the code is inverted (mode 3), the
 reverse of V0.27's. The emulated normal code gave `0xA028`. The inverted value, and what either does on the air, are not
 confirmed; the receive side reads the same `REG_0C` bits as V0.27 (14 normal, 15 inverted).
+
+Follow-ups (not done): `REG_25` is also written by our transmit tone set-up (`css_set` in `RADIO_StartTx`), stock V0.04
+writes it only at the receive-side set-up, so a channel with a receive tone and no transmit tone gets `0xADA0` at PTT
+where stock keeps `0xE1BA` (effect unknown). `BK4819_TailTone` and `BK4819_CssScanStart` are not compared with V0.04.
 
 ## How MM9PDY's patches make room (1.1.0, NRF)
 
