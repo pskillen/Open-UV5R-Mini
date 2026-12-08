@@ -148,6 +148,8 @@ then `tools/lift/lift.py --variant nrfb`.
   an open session starting programming; needs `build/site`), and with the programming path itself `python
   tests/chirp_host.py`, `python tests/uart_host.py` and `python tests/cable_bridge_host.py` (that one needs pyserial).
   The cable's own bytes are programming's first: `PROGRAM_PollBytes` feeds the app only what is not a hello.
+- The external flash's write fence (`fenced()`, `EXTFLASH_*_LO/HI` in `src/driver/extflash.c`, `extflash.h`) changed: `python tests/fence_host.py`
+  (in `make check`; the real `extflash.c` against an oracle, and the mutation: a zones high bound of `0xD001` must fail).
 - The pins, the analog wire or the clock for an app (`src/app/io.c`, `src/app/io.h`, `SYS_FEATURE_IO`/`SYS_FEATURE_PERF`,
   the `IO_*` calls in `src/app/app.c`) changed: `python tests/io_host.py` (in `make check`; it compiles io.c for the PC
   and includes the mutation: PB10 in the allow table must fail the pin table).
