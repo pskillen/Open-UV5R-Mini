@@ -276,7 +276,7 @@ static void rds_page(bool full)
 			*p++ = (char)(t < 10u ? '0' + t : 'A' + t - 10u);
 		}
 	*p = 0;
-	UI_RdsDraw(&s_r, full);
+	FMSCR_RdsDraw(&s_r, full);
 }
 
 static void draw(bool full)
@@ -284,7 +284,7 @@ static void draw(bool full)
 	if (s_rds_view)
 		rds_page(full);
 	else
-		UI_FmDraw(&s_f, full);
+		FMSCR_FmDraw(&s_f, full);
 }
 
 static void tune(uint32_t khz)

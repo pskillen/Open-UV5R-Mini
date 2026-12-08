@@ -88,6 +88,9 @@ typedef struct {
 	bool    bottom_warn;
 } UiFm_t;
 
+/* The two screens are drawn by the FM RADIO module (ui/screen_fm.c, compiled into it). The system's slots UI_FmDraw and
+ * UI_RdsDraw stay in the jump table for the apps built against them and draw nothing. */
+void FMSCR_FmDraw(const UiFm_t *f, bool full);
 void UI_FmDraw(const UiFm_t *f, bool full);
 
 /* FM radio, all of RDS (A/B on the FM screen): title bar "RDS" and the frequency, then 12 lines of 21 characters,
@@ -98,6 +101,7 @@ typedef struct {
 	char line[UI_RDS_LINES][22];
 } UiRds_t;
 
+void FMSCR_RdsDraw(const UiRds_t *r, bool full);
 void UI_RdsDraw(const UiRds_t *r, bool full);
 
 #endif
