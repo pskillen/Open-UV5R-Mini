@@ -47,6 +47,7 @@ By cable:
 - \[-\] Menu delete and page delete: the app is still gone after switching off and on (Sean: it came back). If it fails, note the words it shows (`FLASH LEFT ...`, `FLASH ERASE ...`)
 - \[x\] Install an app that was deleted: it is in the menu after the restart (Sean: it did not show up)
 - \[ \] FM RADIO stays open once it plays, with no signal and with the squelch at 1 (Sean: it fell back to the main screen)
+- \[ \] FM RADIO 2.1 (its two screens moved from the system into the module): the FM screen and RDS (A/B) look and update as before: frequency, level bar, volume, station name, radio text, STEREO and MONO; an old FM RADIO 2.0 left on a new system shows no screen, so update it
 - \[ \] WATERFALL runs past 42 rows without starting again (Sean: reset after 3 lines)
 - \[ \] SPECTRUM, WEATHER and MARINE stay open 5 minutes with no call
 - \[ \] A real call in BREAKOUT, HAM REF or another app: the top bar turns green with A or B, the name or frequency and the strength; you hear it; the app goes on; its own bar is back 5 s after

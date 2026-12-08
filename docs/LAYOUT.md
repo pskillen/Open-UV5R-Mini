@@ -38,7 +38,7 @@ Includes are written from `src/`: `#include "radio/radio.h"`, `#include "driver/
 | Thing | Style | Example |
 | --- | --- | --- |
 | Folders and files | lower case, `_` between words, a `.c` / `.h` pair per module | `src/radio/dualwatch.c`, `src/ui/screen_main.c` |
-| Screens | `src/ui/screen_<name>.c` | `screen_main.c`, `screen_apps.c` |
+| Screens | `src/ui/screen_<name>.c` | `screen_main.c`, `screen_apps.c`, `screen_fm.c` (compiled into the FM RADIO module, not the system) |
 | Public functions | `MODULE_Verb` or `MODULE_VerbNoun`, the module in capitals | `RADIO_Apply`, `BK4819_SetAF`, `UI_DrawIcon` |
 | Static functions | lower case with `_` | `side_view`, `draw_meter` |
 | Types | `Name_t`, CamelCase | `Vfo_t`, `UiMain_t`, `Icon_t` |

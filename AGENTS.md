@@ -60,7 +60,7 @@ make ufw-nrfb TOOLCHAIN=... ENABLE_DEBUGGING=1         # the debug build, the ti
 ```
 
 **The system image is full.** Before you commit a firmware change, `make ufw-nrfb ENABLE_DEBUGGING=1` must link, with
-every feature that is on by default left on. It is the largest build we ship. On 2026-12-07 it had under 100 bytes free.
+every feature that is on by default left on. It is the largest build we ship. On 2026-12-08 it had 312 bytes free (NRFB debug); moving the FM screens into the FM RADIO module (`src/ui/screen_fm.c`) gave 896 back, so 1,208.
 
 - The JieLi libraries must be in `build/sdk/` (`tools/sdk/`). Without them FM and Bluetooth are left out, and a build
   that is too big appears to fit. A new git worktree does not have them.
