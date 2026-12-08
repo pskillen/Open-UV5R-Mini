@@ -50,7 +50,11 @@ typedef struct {
 	 * (the zone holds until power-off). The channel is not moved: the app returns APPS_CHANNEL for that. */
 	bool    (*set)(uint8_t side, uint8_t zone, uint16_t scan, uint32_t stamp);
 } ZoneFeature_t;
+#ifdef __cplusplus
+static_assert(sizeof(void *) != 4 || sizeof(ZoneFeature_t) == 4 + 4 * ZONE_FEATURE_MEMBERS, "ZoneFeature_t: apps read what size covers");
+#else
 _Static_assert(sizeof(void *) != 4 || sizeof(ZoneFeature_t) == 4 + 4 * ZONE_FEATURE_MEMBERS, "ZoneFeature_t: apps read what size covers");
+#endif
 
 /* The system's side. */
 #if ZONES_ENABLE

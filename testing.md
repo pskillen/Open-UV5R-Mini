@@ -533,16 +533,52 @@ Do this with the Studio build that has the MM9PDY target. (The system now reads 
 - [ ] Codeplug Studio's MM9PDY target writes the zone table to Open: the write completes and Studio's read-back verify passes
 - [ ] CHIRP still reads and writes channels, and a channel upload does not touch the zone sector
 
-## 12. Zones in the system (`src/app/zones.c`, `ENABLE_ZONES`)
+## 12. Zones: the system (`src/app/zones.c`, `ENABLE_ZONES`) and the ZONES app (UV-5R-Mini-Apps, `zones/`)
 
-No change for people until the ZONES app exists (it checks the table and picks a zone; it is a separate change). Without it
-every side is in ALL CHANNELS and the main screen is as before. Tick only what a person has tried on a radio.
+The ZONES app checks the table, lists the zones that have a channel and puts a side in one; the system keeps each side's zone
+and does the stepping. Without the app, or before a table it has accepted, every side is in ALL CHANNELS and the main screen is
+as before. Tick only what a person has tried on a radio.
 
-- [ ] With a table written by Codeplug Studio and no zone picked: UP and DOWN on the main screen, CH-DEL and the channel scan work as before (every channel)
-- [ ] A radio without a table (never written, or Studio wrote none): the same
-- [ ] A build with `ENABLE_ZONES=0` (`make ... ENABLE_ZONES=0`): UP, DOWN and the scan work as before
-- [ ] With the ZONES app (when it exists): after picking a zone on side A, UP and DOWN visit only that zone's channels, in slot order, and the scan visits that zone's scan set; side B is unchanged
+Before the boxes:
+
+1. The system: a build of the fork's `feat/zones-app-tests` branch (it has the zone hook, which no release has), one `.ufw` for
+   the kind of radio: `open-uv5r-mini-nrf-zones-<sha>.ufw` for NRF, `open-uv5r-mini-nrfb-zones-<sha>.ufw` or
+   `open-uv5r-mini-nrfb-v0.05-zones-<sha>.ufw` for NRFB (stock V0.04 and V0.05). Never put one kind's file on the other.
+2. The table: write a zone table with Codeplug Studio's "Baofeng UV-5R Mini (MM9PDY modded firmware)" target (section 11) first,
+   with at least 2 zones that hold channels, one of them with "Scan in this zone" set.
+3. The app: ZONES is in no site, and upstream's page cannot offer it (its sources have no zone feature table). Build a page from
+   the fork branch, over an apps clone that has no `zones` folder (with one, the repository link below is refused as the name
+   of a site app), with `--no-market` (without it the build compiles every app for every release, a long run; with it the
+   page lists ZONES but cannot install it from the site, only from the repository link). The toolchain and builtins come from
+   the main checkout's `build/site`, so nothing is compiled. In a checkout of the fork branch with `build/sdk` copied in
+   (`cp -r <main checkout>/build/sdk build/`):
+
+   ```
+   S=<main checkout>/build/site/toolchain; Z=/tmp/zs
+   mkdir -p $Z/wasm/clang-include $Z/llvm; gunzip -c $S/llvm.wasm.gz > $Z/wasm/llvm.wasm
+   python3 -c "import json,os;[open(os.path.join('$Z/wasm/clang-include',k),'w',newline='').write(v) for k,v in json.load(open('$S/clang-include.json')).items()]"
+   cp $S/LICENSE.TXT $Z/llvm/
+   python web/tools/mksite.py --toolchain-wasm $Z/wasm --llvm-release $Z/llvm --builtins $S/libclang_rt.builtins.a \
+       --apps <a clone of UV-5R-Mini-Apps without a zones folder, e.g. MegaTheLEGEND's main> --no-market -o $Z/site
+   python3 -m http.server 8766 -d $Z/site
+   ```
+
+   Open `http://localhost:8766/remote.html#apps` in Chrome. Under "Apps from other people" paste
+   `https://github.com/pskillen/UV-5R-Mini-Apps/tree/912cbe36f40be09b1903bbbac4547855cfdd4ad5/zones` (the apps commit, not the
+   branch name: `feat/zones-app` has a slash and the page does not parse it). The ZONES card appears with Install. Connect the
+   radio by cable and press Install. Do not press "Update the system". The page was tried up to the ZONES card; the Install
+   click has not been tried on a radio.
+
+- [ ] With a table written by Codeplug Studio and ZONES never opened: UP and DOWN on the main screen, CH-DEL and the channel scan work as before (every channel)
+- [ ] A radio without a table (never written, or Studio wrote none): the same; ZONES says NO ZONES, WRITE ZONES FROM CODEPLUG STUDIO
+- [ ] A build with `ENABLE_ZONES=0` (`make ... ENABLE_ZONES=0`): UP, DOWN and the scan work as before; ZONES says NO ZONE SUPPORT IN THIS SYSTEM
+- [ ] ZONES opened on a table it has not seen: the list is ALL CHANNELS and each zone with at least one filled channel (index, name, number of filled channels); each side's zone is the first one that holds its channel (A on its channel's zone, a side in VFO mode in ALL CHANNELS); the cursor is on the selected side's zone
+- [ ] A zone picked with MENU on the selected side: the main screen shows "ZONE A: <name>" at the bottom for about 8 seconds and "SAVED" does not replace it, the side is on its current channel if that is a member, else on the zone's first filled channel
+- [ ] After that, UP and DOWN visit only that zone's filled channels, in slot order, and the scan visits that zone's scan set (what Studio's "Scan in this zone" chose); the other side is unchanged
+- [ ] In the list: A/B changes the side the list sets (the title shows A or B, the other side's zone is on the row below the list); 1 to 9 and 0 jump to a zone, two digits for 10 to 24 (a lone 1 or 2 waits about 1.5 seconds); EXIT leaves with nothing changed
+- [ ] A zone picked for the other side: ZONES leaves the list (to the menu when opened from the menu, to the main screen when opened with the `=` key), and that side moves into its zone at its next UP or DOWN
 - [ ] The zone is back after switching the radio off and on, and again after a CHIRP or Studio session that did not change the zones
 - [ ] After Studio writes different zones, both sides are in ALL CHANNELS until ZONES is opened once
+- [ ] A table that was cut off while Studio wrote it: ZONES says ZONE TABLE IS BAD, and no side stays in a zone
 - [ ] Deleting a zone's last channel (CH-DEL): the side goes back to ALL CHANNELS
 - [ ] The name, AES TEXT servers and the mode of each side are still there after a zone pick (the pick rewrites the `0xA000` sector)

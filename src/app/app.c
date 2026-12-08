@@ -3980,8 +3980,10 @@ static void save_now(void)
 		note(m, COLOR_TX);
 		RADIO_Beep(300, 400);
 	} else {
-		note("SAVED", COLOR_ACCENT);
-		s_note_ms = 1000u;
+		if (s_note_ms <= 1000u) {          /* a note with more than a second left (APP_ModeSay) stays */
+			note("SAVED", COLOR_ACCENT);
+			s_note_ms = 1000u;
+		}
 	}
 }
 
