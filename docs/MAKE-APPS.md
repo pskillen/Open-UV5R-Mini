@@ -364,6 +364,16 @@ remote's command as `CABLE ACTIVE`) for either mode. A mark may take a
 `sidetone` (the MCU's DAC; the BK4819's generator would go out on the carrier), and `cancel()` ends it at the falling
 edge. MORSE's CW RADIO screen (`5` in the app, in UV-5R-Mini-Apps) is the worked example: it claims PTT-A and PTT-B as
 paddles, keys the channel, and every run passes the same transmit gates as a voice PTT.
+
+None of this is for MORSE alone. Any app gets:
+
+- **Claiming both PTTs** (`claim(INPUT_PTT)`): their raw levels, without the voice filter. The app debounces them.
+- **`APP_RF`**: the receiver is the app's, so a signal on its side does not take over. Dual watch resumes after 5 s
+  with no signal, no CW session and `busy()` not set.
+
+An open APP_RF app that
+claims both PTT inputs pauses wired serial receive until it releases the claim. Bluetooth programming and update
+checks still apply.
 `RADIO_StartTx`/`RADIO_EndTx` and `FMTX_*` remain v1 raw calls: APP_RF does not gate them, because installed apps
 (and FM RADIO) call them without it. The phase-0 APPTX nets end an app's raw TX on leave and at the ceiling; this
 build's `APP_FMTX_ENABLE=0` means raw `FMTX_*` is not tracked by APPTX here. See DECISIONS 9.6 for the owner's

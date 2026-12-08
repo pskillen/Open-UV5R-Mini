@@ -42,9 +42,11 @@ def main():
     ap.add_argument('--equals', action='store_true')
     ap.add_argument('--ticks', type=int, default=3)
     ap.add_argument('--serve', action='store_true')
+    ap.add_argument('--ble-link', action='store_true', help='with --serve: model Bluetooth monitor input; UART hex injects wired data')
     ap.add_argument('--bt', action='store_true', help='with --serve: Bluetooth goes on and off, with nothing behind it')
     ap.add_argument('--ext')
     ap.add_argument('--calib', action='store_true', help='with --serve: a made-up transmit calibration, so that it transmits')
+    ap.add_argument('--ptt-no-pulls', action='store_true', help='model lost paddle pull-ups at startup and trace CW sidetone')
     ap.add_argument('--texts', action='store_true', help='with --serve: what is printed, and the power-hold latch (PB10), as event lines')
     ap.add_argument('--pins', action='store_true', help='with --serve: changes of the lamp/backlight/LED pins and the P33 red LED, as event lines')
     ap.add_argument('--drop', type=lambda x: int(x, 16), help='a module address to leave empty')
@@ -148,6 +150,16 @@ def main():
     for at in (0x1E5004, 0x1E5044, 0x1E5084, 0x1E50C4):      # the ports' inputs: nothing pressed
         p.read_hooks[at] = lambda base: 0xFFFF
     p.read_hooks[0x1E5004] = lambda base: 0xFFFF & ~ptt[0]
+    pa_pull_up, ptt_pins = 0x1E5010, 0x1010        # PA pull-up register, PA4 and PA12
+    if a.ptt_no_pulls:
+        # Model floating paddle inputs reading low, independently of a physically held contact.
+        p.read_hooks[0x1E5004] = lambda base: 0xFFFF & ~(ptt[0] | (ptt_pins & ~p.regs.get(pa_pull_up, 0)))
+
+        def cw_sidetone(c):
+            if c.R[0] == 700:
+                print('#cw-sidetone', flush=True)
+
+        m.observe[sysm['RADIO_Beep']] = cw_sidetone
     p.read_hooks[0x1E3100] = lambda base: p.regs[base] | 0x80
     if a.equals:                                 # = alone held at power-on: the menu at its hidden items
         p.read_hooks[0x1E5084] = lambda base: 0xFFFB
@@ -184,6 +196,8 @@ def main():
     if a.serve:
         ext = bytearray(open(a.ext, 'rb').read() if a.ext else bytes([255]) * 0x200000)
         waiting, held = [], [0, 0]
+        ble_in = bytearray()
+        cable_paused = False
 
         pb10, sw, later = [1], [0], [-1]
 
@@ -219,61 +233,107 @@ def main():
                     ext[c.R[0] + k] &= v
             ret(0)
 
+        def serve_line():
+            print('.', flush=True)           # nothing left: the next line
+            line = sys.stdin.readline()
+            if not line or line.startswith('QUIT'):
+                raise StopIteration
+            if line.startswith('KEY '):      # KEY n: a key of the radio's own held for a while, once the keys are read
+                held[:] = [int(line[4:]), 60]
+                line = ''
+            if line.startswith('PTT '):      # PTT a|b|ab|-: the PTT switches, held as a finger does (PA4, PA12 low)
+                w = line[4:].strip()
+                ptt[0] = (0x10 if 'a' in w else 0) | (0x1000 if 'b' in w else 0)   # PA4, PA12
+                line = ''
+            if line.startswith('KEYLATER '):  # as KEY, once the power-hold latch is low
+                later[0] = int(line[9:])
+                line = ''
+            if line.startswith('EXT '):      # the external flash as it is now, into a file
+                open(line[4:].strip(), 'wb').write(ext)
+                line = ''
+            if line.startswith('SWITCH '):
+                sw[0] = int(line[7:])
+                line = ''
+            if line.startswith('RX '):       # RX 1: a strong signal at the BK4819, RX 0: none, RX f: on f (10 Hz) only
+                signal[0] = int(line[3:])
+                line = ''
+            if line.startswith('BATT '):     # BATT 694: the battery's ADC result, 10.875 mV a step. BATT 540 3000 600: 540 for 3000 looks, then 600
+                batt = [int(x) for x in line[5:].split()] + [0, 0]
+                def adc(base, b=batt):
+                    if b[1]:
+                        b[1] -= 1
+                        if not b[1]:
+                            b[0] = b[2]
+                    return b[0]
+                p.read_hooks[0x1E3104] = adc
+                line = ''
+            if line.startswith('DTMF '):     # DTMF D123D: heard, while there is a signal
+                dtmf[:] = ['0123456789ABCD*#'.index(x) for x in line[5:].strip()]
+                line = ''
+            if line.startswith('FSK '):      # FSK hex: a packet at the BK4819's modem, as a transmitter's FIFO had it
+                fsk[:] = [bytes.fromhex(line[4:]), -2]
+                line = ''
+            if a.ble_link and line.startswith('UART '):
+                if not cable_paused:
+                    waiting.extend(bytes.fromhex(line[5:]))
+                return b''
+            return line.strip().encode() + b'\r\n' if line.strip() else b''
+
+        def uart_pause(c):
+            nonlocal cable_paused
+            cable_paused = bool(c.R[0])
+            waiting.clear()
+            ret()
+
         def uart_rx(c):
-            if not waiting:
-                print('.', flush=True)           # nothing left: the next line
-                line = sys.stdin.readline()
-                if not line or line.startswith('QUIT'):
-                    raise StopIteration
-                if line.startswith('KEY '):      # KEY n: a key of the radio's own held for a while, once the keys are read
-                    held[:] = [int(line[4:]), 60]
-                    line = ''
-                if line.startswith('PTT '):      # PTT a|b|ab|-: the PTT switches, held as a finger does (PA4, PA12 low)
-                    w = line[4:].strip()
-                    ptt[0] = (0x10 if 'a' in w else 0) | (0x1000 if 'b' in w else 0)   # PA4, PA12
-                    line = ''
-                if line.startswith('KEYLATER '):  # as KEY, once the power-hold latch is low
-                    later[0] = int(line[9:])
-                    line = ''
-                if line.startswith('EXT '):      # the external flash as it is now, into a file
-                    open(line[4:].strip(), 'wb').write(ext)
-                    line = ''
-                if line.startswith('SWITCH '):
-                    sw[0] = int(line[7:])
-                    line = ''
-                if line.startswith('RX '):       # RX 1: a strong signal at the BK4819, RX 0: none, RX f: on f (10 Hz) only
-                    signal[0] = int(line[3:])
-                    line = ''
-                if line.startswith('BATT '):     # BATT 694: the battery's ADC result, 10.875 mV a step. BATT 540 3000 600: 540 for 3000 looks, then 600
-                    batt = [int(x) for x in line[5:].split()] + [0, 0]
-                    def adc(base, b=batt):
-                        if b[1]:
-                            b[1] -= 1
-                            if not b[1]:
-                                b[0] = b[2]
-                        return b[0]
-                    p.read_hooks[0x1E3104] = adc
-                    line = ''
-                if line.startswith('DTMF '):     # DTMF D123D: heard, while there is a signal
-                    dtmf[:] = ['0123456789ABCD*#'.index(x) for x in line[5:].strip()]
-                    line = ''
-                if line.startswith('FSK '):      # FSK hex: a packet at the BK4819's modem, as a transmitter's FIFO had it
-                    fsk[:] = [bytes.fromhex(line[4:]), -2]
-                    line = ''
-                waiting.extend(line.strip().encode() + bytes([13, 10]) if line.strip() else b'')
+            if not waiting and not a.ble_link:
+                waiting.extend(serve_line())
             n = min(c.R[1], len(waiting))
             if n:
                 bus.write(c.R[0], bytes(waiting[:n]))
                 del waiting[:n]
             ret(n)
 
-        def uart_tx(c):
-            sys.stdout.write(bus.read(c.R[0], c.R[1]).decode('latin1'))
-            ret()
-        def uart_start(c):
-            n = c.R[1]                           # whole lines: "." above would land in the middle of one
+        def ble_tick(c):
+            if not ble_in:
+                ble_in.extend(serve_line())
+            n = min(len(ble_in), 128)
+            if not n:
+                ret()
+                return
+            # Model one received packet. Use a spare part of scratch for the test packet.
+            at = sysm['gScratch'] + 0x3F80
+            bus.write(at, bytes(ble_in[:n]))
+            del ble_in[:n]
+            c.R[0], c.R[1] = at, n
+            c.pc = sysm['MON_BtReceive']
+
+        def ble_tx(c):
+            n = c.R[1] & 0xFFFF
             sys.stdout.write(bus.read(c.R[0], n).decode('latin1'))
             ret(n)
+
+        def wired_output(at, n):
+            data = bus.read(at, n)
+            if a.ble_link:
+                print('#uart-out ' + data.hex(), flush=True)
+            else:
+                sys.stdout.write(data.decode('latin1'))
+
+        def uart_tx(c):
+            wired_output(c.R[0], c.R[1])
+            ret()
+
+        def uart_start(c):
+            n = c.R[1]                           # whole lines: "." above would land in the middle of one
+            wired_output(c.R[0], n)
+            ret(n)
+
+        if 'UART_PauseRx' in sysm:
+            m.observe[sysm['UART_PauseRx']] = uart_pause
+        if a.ble_link:
+            m.observe[sysm['BTLE_Tick']] = ble_tick
+            m.observe[sysm['BT_Send']] = ble_tx
         for n, f in (('EXTFLASH_Init', lambda c: ret()), ('EXTFLASH_ReadId', lambda c: ret(0xC46015)), ('EXTFLASH_Read', ext_read),
                      ('EXTFLASH_Erase4K', ext_erase), ('EXTFLASH_Program', ext_prog), ('EXTFLASH_ReadStatus', lambda c: ret()),
                      ('UART_Receive', uart_rx), ('UART_Send', uart_tx), ('UART_SendStart', uart_start), ('KEYBOARD_Poll', keys)):
@@ -448,6 +508,8 @@ def main():
     m.observe[sysm['_start']] = entered
 
     def tick(c):
+        if a.ptt_no_pulls and not state['ticks']:   # APP_Init set the pulls before the first tick
+            p.regs[pa_pull_up] = p.regs.get(pa_pull_up, 0) & ~ptt_pins
         state['ticks'] += 1
         if state['ticks'] > a.ticks and not a.serve:
             note('the main loop ran %d times' % a.ticks, True)(c)

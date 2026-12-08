@@ -238,16 +238,22 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
   frequency back (a tick that never returns needs the watchdog, DECISIONS 3)
 - \[ \] RF sidetone: the beep is heard and CANCEL stops it at once, with no click or held audio; the receive overlay
   refuses every mode but off, and off leaves the squelch as it was
-- \[ \] CW (MORSE → 5 → 1, a system with RF revision 2): PTT-A is a dit, PTT-B a dah, 7 flips iambic A/B, 8 swaps the
-  paddles, UP/DOWN sets 5-40 WPM; every mark is a carrier on the channel's own frequency and power, the sidetone is
-  heard on the speaker only, and between marks the receiver is back (QSK). 2 is local practice and never transmits
+- \[ \] CW on MORSE 1.5 with RF revision 2. PTT-A is a dit and PTT-B a dah. Keys 7 and 8 select iambic A/B and swap the
+  paddles. Use 4 and 6 for WPM and UP/DOWN to tune. Check the keyed carrier at the displayed TX frequency, local
+  sidetone, and the 700 Hz receive beat at the RX frequency before and between marks when starting from an FM VFO.
+  Exit and check that ordinary FM audio returns.
+- \[ \] In standalone WATERFALL, move the marker and press MENU: the main VFO opens at that frequency, also with MORSE
+  installed.
+- \[ \] MORSE with dual watch on: no switching to the other side while sending or hearing; it resumes after 5 s of quiet.
+  Paddles plugged in at power-on work.
 - \[x\] NRFB, 2026-12-07: the operator confirmed the paddle response fix on CW3 with MORSE 1.5.
 - \[ \] Compare short taps on both paddles in LOCAL and QSK. Hold a paddle through EXIT and check that
   voice PTT waits for the next press.
 - \[ \] CW without a permit to transmit: a channel outside the amateur bands, a receive-only channel, an erased
-  calibration endpoint (`NO CW: CALIB FF`), low battery and an open cable session (`SERIAL WAIT`) each refuse before a
-  mark, and the screen says which; plugging the programming cable in during QSK stops it and the next mark needs both
-  paddles released
+  calibration endpoint (`NO CW: CALIB FF`) or low battery each refuses before a mark and the screen says which.
+- \[ \] While MORSE owns both paddles, send data over the wired cable and check that CW continues. Leave MORSE and
+  retry a fresh wired monitor or CHIRP request. A Bluetooth update request should still close MORSE and ask for
+  approval with TX off.
 - \[ \] CW capacity: hold PTT-A at 5 WPM for a minute (60 s ceiling), stop with the TOT, and EXIT mid-mark: each ends
   in receive with the PA off, and EXIT gives the paddles back without a voice PTT
 - \[ \] RF timings: `prepare` then `key` on a bench radio shows the CW build's 4 ms ramp down, 1 ms dead time and 5 ms

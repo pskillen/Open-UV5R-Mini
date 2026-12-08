@@ -70,6 +70,7 @@ static volatile uint32_t in_w, in_r, out_w, out_r;
 static void put_out(uint8_t b) { q_out[out_w % Q] = b; out_w = out_w + 1; }
 
 void UART_Init(uint32_t baud) { (void)baud; }
+void UART_PauseRx(int pause) { (void)pause; }
 
 void IO_LinkTaken(void) { }
 void RF_LinkTaken(void) { }

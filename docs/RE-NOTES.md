@@ -230,9 +230,13 @@ reading after a slow tick (fixed). Likely, not measured: cable data reaches PA12
 PA4 is PTT-A and PA12 PTT-B (checked on a radio).
 
 Voice PTT uses a 40 ms contact filter, or 150 ms for a press within 500 ms of cable activity. While
-MORSE claims both contacts, CW RADIO reads their levels and applies its own 5 ms filter; the startup
+an app claims both contacts it reads their levels and debounces them itself (CW RADIO: 5 ms); the startup
 and LOCK PTT gates are the same in the main tick and in the contact poll inside a CW wait. A press held
 through EXIT stays blocked from voice PTT until the physical contact and voice filter both clear.
+
+On an NRFB Mini, CW sending was interrupted by `SERIAL WAIT`. An open guarded RF app that claims both PTT inputs
+now pauses wired receive. Both transitions discard buffered bytes and partial wired commands. The operator reported
+better CW sending on the NRFB test build. The physical source of the UART bytes remains unmeasured.
 
 ### TX/RX switching
 
@@ -247,6 +251,11 @@ through EXIT stays blocked from voice PTT until the physical contact and voice f
 | 4 | 0xC3FA | TX for tones/DTMF (assumed) |
 
 The key task enters TX at 0x01E5051E: REG_51 = 0, REG_7D tweak, then mode 2.
+
+CW uses the same TX synthesizer startup, with TX audio muted and deviation off. It writes REG_52 = 0x028F and
+REG_30 = 0x0000 then 0xC1F6 to prepare with the PA gate closed. REG_30 = 0xC1FE opens the gate for a mark. Between
+marks the receive overlay restores the RX frequency with its 700 Hz offset and selects beat audio (AF BB2), including
+when the selected VFO is in FM mode.
 
 ## GPIO setup (board init `sub_01E485EC`)
 

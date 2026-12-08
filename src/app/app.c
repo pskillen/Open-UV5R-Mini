@@ -2843,6 +2843,9 @@ static void app_open(const AppDef_t *a)
 	} else
 		MODULES_Open(a);
 #if INPUT_ENABLE
+	/* An app may claim the PTT contacts: set their pull-ups again (a paddle plugged in at power-on lost them). */
+	GPIO_ConfigInput(PIN_PTT, true);
+	GPIO_ConfigInput(PIN_PTT2, true);
 	INPUT_Open(a);                       /* the contacts are this app's from here (app/input.c) */
 #endif
 	SERIAL_Open(a);                      /* and the cable's session, if it claims it (app/serial.c) */
@@ -4267,10 +4270,11 @@ AppTxRefusal_t APP_TxRefusal(void)
 	return APP_TX_OK;
 }
 
-/* MORSE debounces both paddles itself (its CW RADIO screen): raw levels only while it owns both. */
-#define IS_MORSE (s_app && s_app == MODULES_Find(MOD_MORSE))
+/* An app that declares APP_RF drives the radio itself: what it hears is its own business. */
+#define IS_RF_APP (s_app && MODULES_RfAllowed(s_app))
 #if INPUT_ENABLE
-#define PTT_PADDLE (IS_MORSE && INPUT_Claimed(INPUT_PTT))
+/* An app that claims both PTT contacts has them as paddles: raw levels, and it debounces them itself. */
+#define PTT_PADDLE INPUT_Claimed(INPUT_PTT)
 
 /* The core's contacts during a bounded radio wait (radio.h, APP_ContactPoll): a CW session's tick is 2 ms, but a mark's
  * 4 ms ramp and its 1 + 5 ms settle run inside RADIO_CwKeyTx, and a tap there must still reach the app. Reads the
@@ -4687,9 +4691,9 @@ static void bc_tick(void)
 #define IS_OWN_RX (s_app && s_app->busy && s_app != MODULES_Find(MOD_FINDHUB))
 #define IS_BTCHIRP (s_app && s_app == MODULES_Find(MOD_BTCHIRP))
 
-/* an app with the selected side (MORSE, SIGNAL METER) or the receiver on its own frequency (APRS, SUB-GHZ, FREQ
+/* an app with the selected side (APP_RF, SIGNAL METER) or the receiver on its own frequency (APRS, SUB-GHZ, FREQ
  * COPY) or the selected side's modem (TEXT): what it hears is its own business, so it is left open */
-static bool hears(void) { return s_app == &APP_UPDATE || IS_MORSE || IS_METER || IS_APRS || IS_SUBGHZ || IS_FCOPY || IS_TEXT || IS_OWN_RX; }
+static bool hears(void) { return s_app == &APP_UPDATE || IS_RF_APP || IS_METER || IS_APRS || IS_SUBGHZ || IS_FCOPY || IS_TEXT || IS_OWN_RX; }
 
 /* the receiver is free for the duty cycle: no app plays or records with it */
 static bool sleep_rx_free(void)
@@ -4706,7 +4710,7 @@ static bool sleep_rx_free(void)
 }
 
 /* dual watch in the open app: not in one that has the receiver or its own frequency, nor the signal meter (the level
- * would jump), nor while BT CHIRP reads the settings. MORSE: after 5 s without a signal, so a message isn't cut. */
+ * would jump), nor while BT CHIRP reads the settings. APP_RF: after 5 s without a signal, so a message isn't cut. */
 static bool dw_in_app(void)
 {
 	static uint16_t quiet_ms;
@@ -4715,10 +4719,10 @@ static bool dw_in_app(void)
 		return false;
 	if (IS_BTCHIRP)
 		return false;
-	if (IS_MORSE) {
+	if (IS_RF_APP) {                     /* dual watch after 5 s with nothing heard, sent or busy */
 		if (s_peek)
 			return true;
-		if (RADIO_Carrier() || (s_app->busy && s_app->busy()))
+		if (RADIO_Carrier() || RADIO_CwActive() || (s_app->busy && s_app->busy()))
 			quiet_ms = 0;
 		else if (quiet_ms < 5000u)
 			quiet_ms = (uint16_t)(quiet_ms + APP_TICK_MS);
@@ -4798,8 +4802,8 @@ static bool incoming(void)
 static bool in_app(void) { return s_app && (s_screen == SCREEN_APP || s_screen == SCREEN_HELP); }
 
 /* no ticks and keys for the app: it was left for a call, the call is on the other side and the app listens to the
- * receiver itself (MORSE), or the call is being answered */
-static bool app_frozen(void) { return s_paused || s_ptt_call || (IS_MORSE && s_peek_held); }
+ * receiver itself (APP_RF), or the call is being answered */
+static bool app_frozen(void) { return s_paused || s_ptt_call || (IS_RF_APP && s_peek_held); }
 
 /* the games and the like: their keys have nothing to do with the sides, so a call on the other one goes on, and so does
  * looking there (in a game keys come faster than DW_ACTIVE_MS: it never got to look) */
@@ -4947,23 +4951,34 @@ void APP_Tick(void)
 	if (!RF_SessionActive() || RF_ServiceDue(RF_SERVICE_BT))
 		BTLE_Tick();                     /* the Bluetooth controller, while an app has it on (10 ms while in a session) */
 #endif
+#if INPUT_ENABLE
+	/* A guarded RF app that owns both paddle inputs has the accessory to itself. */
+	bool pause_cable = INPUT_Claimed(INPUT_PTT) && s_app && MODULES_RfAllowed(s_app)
+	                   && !UPD_Busy() && !REMSET_Busy();
+#else
+	const bool pause_cable = false;
+#endif
+	if (PROGRAM_ENABLE)
+		PROGRAM_PauseCable(pause_cable);
 
 	if (PROGRAM_ENABLE && s_xf_ok && RADIO_State() != RADIO_TX
 	    && (!RF_SessionActive() || RF_ServiceDue(RF_SERVICE_SERIAL))) {
 #if MON_ENABLE
-		uint8_t mb[32];
-		int mn = UART_Receive(mb, sizeof mb, 0);
-		int p;
-		if (mn > 0) {
-			s_cable_ms = gAppsUptimeMs;
-			s_cable_used = true;
+		int p = PROGRAM_IDLE;
+		if (!pause_cable) {
+			uint8_t mb[32];
+			int mn = UART_Receive(mb, sizeof mb, 0);
+			if (mn > 0) {
+				s_cable_ms = gAppsUptimeMs;
+				s_cable_used = true;
+			}
+			MON_Feed(mb, mn);           /* monitor commands first, then CHIRP sees the same bytes */
+			for (int more = 0; (UPD_Busy() || REMSET_Busy()) && mn > 0 && more < 64; more++) {
+				mn = UART_Receive(mb, sizeof mb, 0);
+				MON_Feed(mb, mn);
+			}
+			p = UPD_Busy() || REMSET_Busy() ? PROGRAM_IDLE : PROGRAM_PollBytes(mb, mn);
 		}
-		MON_Feed(mb, mn);                /* the PC's monitor commands ('!' lines), then CHIRP sees the same bytes */
-		for (int more = 0; (UPD_Busy() || REMSET_Busy()) && mn > 0 && more < 64; more++) {   /* an update coming in: not 32 bytes a tick */
-			mn = UART_Receive(mb, sizeof mb, 0);
-			MON_Feed(mb, mn);
-		}
-		p = UPD_Busy() || REMSET_Busy() ? PROGRAM_IDLE : PROGRAM_PollBytes(mb, mn);
 		if (UPD_Busy() || REMSET_Busy() || p != PROGRAM_IDLE) {
 			SERIAL_LinkTaken();          /* an update, a picture or a session (Bluetooth too) has the link (app/serial.c) */
 			IO_LinkTaken();              /* and the app's pin, stream and fast clock go with it (app/io.c) */
@@ -5014,7 +5029,7 @@ void APP_Tick(void)
 	 * until it is let go. */
 	bool raw_a = KEYBOARD_IsPttPressed(), raw_b = KEYBOARD_IsPtt2Pressed();
 #if INPUT_ENABLE
-	/* MORSE debounces both paddles itself. The 40/150 ms voice filter can miss taps and hide release gaps. */
+	/* A paddle app debounces for itself. The 40/150 ms voice filter can miss taps and hide release gaps. */
 	bool paddle = PTT_PADDLE;
 	uint32_t raw_ptt = INPUT_PttMask(raw_a, raw_b);
 #else

@@ -81,6 +81,7 @@ void SYSTEM_DelayUs(uint32_t us) { (void)us; }
 void SYSTEM_WaitUs(uint32_t us) { (void)us; }
 uint16_t BK4819_ReadRegister(uint8_t r) { return r == 0x63 ? 0 : regs[r & 127]; }
 void BK4819_TxOn(void) { reg30 = 0xC1FE; }
+void BK4819_TxPrepare(void) { BK4819_WriteRegister(BK4819_REG_30, BK4819_REG30_TX_ON & ~BK4819_REG30_PA_GAIN); }
 void BK4819_TxMute(bool on) { (void)on; }
 static uint8_t mic_gain = 0xFF;
 void BK4819_SetMicGain(uint8_t g) { mic_gain = g; }
@@ -161,19 +162,26 @@ int main(void)
 	make_cal();
 	raw_step = 1u;                  /* the ramp's waits poll the timer's count */
 	CALIB_Set(cal);
-	at(14552000u);
+	at(14404000u);
 	gVfo.power = POWER_LOW;
-	gVfo.tx_freq = 0;
+	gVfo.tx_freq = 14549000u;
 	gVfo.rx_only = false;
+	gVfo.mod = MOD_FM;
+	gVfo.squelch = 0;
 	rssi = 60;
 	ticks(20);
 	bias = (uint16_t)(CALIB_PaBias(14552000u, POWER_LOW) << 8 | CALIB_PaGain(POWER_LOW));
 
 	RF_Open(&app_a);
+	CHECK(RF_Overlay(RF_OVERLAY_USB) && tuned_freq == 14404070u && amp,
+	      "chain: idle CW receives on the selected RX frequency with squelch open");
+	CHECK(af == BK4819_AF_BB2 && gVfo.mod == MOD_FM,
+	      "chain: the CW overlay selects beat audio even on an FM VFO (AF %d)", af);
 	h = RF_Request(14552000u, 0, RF_MODE_CW, 5000u);
 	CHECK(h != 0 && !strcmp(RF_Why(), "OK"), "chain: the RF layer grants CW on the calibrated channel");
 	CHECK(RF_Prepare(h) && RADIO_State() == RADIO_TX && !(regs[0x30] & BK4819_REG30_PA_GAIN),
 	      "chain: prepared through both layers, the PA still off");
+	CHECK(tuned_freq == 14552000u && gVfo.freq == 14404000u, "chain: TX tunes the split without changing RX");
 	beep_hook_calls = 0;
 	gRadioBeepHook = cw_beep;
 	CHECK(RF_Sidetone(700, 20) && beep_hook_calls == 1,
@@ -183,13 +191,28 @@ int main(void)
 	      "chain: the mark opens the PA gate and ramps the bias to the calibrated value (REG_36 %04X)", regs[0x36]);
 	CHECK(RF_Key(h, false) && !(regs[0x30] & BK4819_REG30_PA_GAIN) && reg36 == 0x7F,
 	      "chain: the mark ends with the PA off and the bias back to 0x7F (REG_36 %04X)", reg36);
+	CHECK(tuned_freq == 14404070u && amp, "chain: the gap returns to the original RX frequency with its beat offset");
+	CHECK(af == BK4819_AF_BB2, "chain: the beat audio returns between marks (AF %d)", af);
 	CHECK(RF_Prepare(h) && RF_Key(h, true),
 	      "chain: the next mark is prepared in the gap and keyed");
 	RF_Release(h);
 	CHECK(!RADIO_CwActive() && RADIO_State() != RADIO_TX && !(regs[0x30] & BK4819_REG30_PA_GAIN) && reg36 == 0x7F,
 	      "chain: the release ends the core's session, the PA off (active %d, state %d, why %s, REG_36 %04X)",
 	      RADIO_CwActive(), (int)RADIO_State(), RF_Why(), reg36);
-	CHECK(gVfo.freq == 14552000u && gVfo.tx_freq == 0, "chain: the channel is the radio's again");
+	CHECK(gVfo.freq == 14404000u && gVfo.tx_freq == 14549000u && tuned_freq == 14404000u,
+	      "chain: release restores both frequencies and the ordinary receiver");
+	ticks(20);
+	CHECK(af == BK4819_AF_FM && amp, "chain: release restores FM audio");
+
+	CHECK(RF_Overlay(RF_OVERLAY_USB), "chain: reopen the overlay for a failed prepare");
+	h = RF_Request(14552000u, 0, RF_MODE_CW, 5000u);
+	clock_frozen = true;
+	CHECK(h && !RF_Prepare(h) && !RADIO_CwActive() && !(regs[0x30] & BK4819_REG30_PA_GAIN) &&
+	      gVfo.tx_freq == 14549000u && tuned_freq == 14404070u && af == BK4819_AF_BB2 && amp,
+	      "chain: a failed prepare restores the split and CW receive with the PA off");
+	clock_frozen = false;
+	CHECK(RF_Prepare(h), "chain: a new prepare can retry on the same handle");
+	RF_Release(h);
 
 	/* The core's own refusal text reaches the app: an erased calibration endpoint, the p3 build's message. */
 	{
