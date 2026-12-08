@@ -9,7 +9,8 @@
  *     bias 0 = PA off (0x007F).
  *   Squelch: open thresholds by level 0-9 at 0xF0C0, close at 0xF0D0, minus a per-frequency offset: UHF 0xF0E0
  *     ((MHz - 400) / 10), VHF 0xF0F0 ((MHz - 130) / 5, at most 9), 200 MHz 0xF100, 350 MHz 0xF110 ((MHz - x) / 5).
- *     Below 130 MHz and at 180-199 MHz the level is ignored: open = level-9 entry, close = open - 3. The offset there is the first VHF one (0xF0F0).
+ *     Below 130 MHz and at 180-199 MHz the level is ignored: open = level-9 entry, close = open - 3.
+ *     The offset there is the first VHF one (0xF0F0).
  *   Crystal trim: 0xF216, 17 steps of 5 parts in 10 million (CALIB_TrimFreq).
  *   0xF000 = 0xFF means not calibrated.
  */

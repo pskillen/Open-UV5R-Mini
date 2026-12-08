@@ -46,7 +46,8 @@ uint8_t CALIB_Byte(uint16_t offset)
 
 /* The crystal trim, 0xF216: stock moves every frequency it writes to REG_38/39 by 5 * |i - 8| parts in 10 million
  * (i = the byte; 8 and anything from 17 up, which includes 0xFF, mean none): down for i < 8, up for i > 8.
- * Stock sub_01E4D730 (V0.27), sub_01E4D90A (V0.04), sub_01E4D900 (V0.05). */
+ * Stock sub_01E4D730 (V0.27), sub_01E4D90A (V0.04), sub_01E4D900 (V0.05). The product is 64-bit: f * 40 does not fit in
+ * 32 bits above about 1,073 MHz, and FREQ_MAX is 1,300 MHz. */
 uint32_t CALIB_TrimFreq(uint32_t freq_10hz)
 {
 	uint32_t i = s_present ? s_cal[0x216] : 0xFFu, d;
