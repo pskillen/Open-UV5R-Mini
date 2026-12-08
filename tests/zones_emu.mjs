@@ -123,6 +123,8 @@ await r.wait(1000);
 check((await r.state()).includes('screen MAIN'), 'MENU on BRAVO goes to the main screen');
 check(await r.mr() === 10, `A stands on BRAVO's first channel: ${await r.mr()}`);
 check(shows(r, /^ZONE A: BRAVO$/), 'the note after a pick is drawn on the main screen, in the bottom line: ' + [...new Set(r.texts)].filter(t => /ZONE|SAVED/.test(t)).join(' | '));
+await r.wait(4000);                            // 5.5 s after the pick: the autosave has run, and must not have replaced the 8 s note
+check(!shows(r, /^SAVED$/), 'the autosave after the pick leaves the note: SAVED is not drawn over ZONE A within 5 s: ' + [...new Set(r.texts)].filter(t => /ZONE|SAVED/.test(t)).join(' | '));
 seen = await visits(r, 'UP', 12);
 check(within(seen, BRAVO) && new Set(seen).size === 10, `UP 12 times: only BRAVO's 10 channels (${seen})`);
 seen = await visits(r, 'DOWN', 12);
