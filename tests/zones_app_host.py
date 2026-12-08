@@ -13,7 +13,7 @@ the record are given here) and a screen that keeps the text. It needs the apps c
   - the list: ALL CHANNELS and the zones that have a live member, with their live counts, the side's zone marked;
   - the first opening of a table: each side goes to the first zone holding its channel, once; a record for the table
     in the flash is left alone; a record held for a table that is not there is put back to ALL CHANNELS;
-  - keys: UP and DOWN wrap, digits go to a zone (two digits, a lone 1 or 2 after a pause), A/B change the side the
+  - keys: UP and DOWN wrap, digits go to a zone (two digits, a lone 1 or 2 after a pause of 1.5 seconds), A/B change the side the
     list sets, EXIT changes nothing;
   - a pick: the set call (zone, scan value, stamp), the note, and where it goes (the channel to stand on, VFO mode,
     the other side, a save that failed).
@@ -36,7 +36,6 @@ NONE, ALL = 0xFFFF, 0xFFFE
 T_NO, T_NONE, T_BAD, T_OK = 0, 1, 2, 3          # the app's table states
 STAY, EXIT, TUNE, CHANNEL = 0, 1, 2, 3          # AppsResult_t
 P_READY = 1                                     # the app's phase once the list is ready (0 while it reads the channels)
-ZONES_SYSTEM = '1.0.23'
 
 fails = 0
 
@@ -298,6 +297,77 @@ def test_table_rules(exe):
             r = ref_scan(m)
             same &= (st, n, scans) == (r[0], r[1], r[2])
     ok(same, 'mmzs two_kind1 with any one bit of its head or data changed: the app and the format agree (no scan sets, or a valid block)')
+
+
+def put_block(sec, n, kinds, length, gen=None, data=None):
+    """Writes a scan block at 0x40 with a valid CRC: kinds are the 2-bit values of the first zones, length the data bytes
+    (zeros unless data is given). The pieces past 0x1FF go to 0x380, as the format has them."""
+    gen = zh.generation(sec) if gen is None else gen
+    head = bytearray(22)
+    head[0:4] = b'MMZS'
+    head[4] = 1
+    head[5] = n
+    head[8:10] = gen.to_bytes(2, 'little')
+    head[10:12] = length.to_bytes(2, 'little')
+    for i, k in enumerate(kinds):
+        head[16 + (i >> 2)] |= k << 2 * (i & 3)
+    body = bytes(data) if data is not None else bytes(length)
+    head[14:16] = zh.crc16(bytes(head[:14]) + bytes(head[16:22]) + body).to_bytes(2, 'little')
+    st = bytes(head) + body
+    sec[0x40:0x40 + min(448, len(st))] = st[:448]
+    if len(st) > 448:
+        sec[0x380:0x380 + min(len(st) - 448, 128)] = st[448:576]   # what does not fit is not written (a 555 byte block)
+    return sec
+
+
+def crc_table(crc):
+    """A one-zone table whose CRC field is the given value, found by changing the name."""
+    import binascii
+    base = zh.encode_table([('AAAA', [1, 2, 3])])
+    pre, maps = bytes(base[:62]), bytes(base[0x400:0x480])
+    for a in range(0x21, 0x7F):
+        for b in range(0x21, 0x7F):
+            for c in range(0x21, 0x7F):
+                rec = bytearray(base[0x200:0x210])
+                rec[0:3] = bytes((a, b, c))
+                if binascii.crc_hqx(pre + bytes(rec) + maps, 0) == crc:
+                    sec = bytearray(base)
+                    sec[0x200:0x210] = rec
+                    sec[62:64] = crc.to_bytes(2, 'little')
+                    assert zh.crc16(pre + bytes(rec) + maps) == crc
+                    return sec
+    raise SystemExit('no name gives the CRC %04X' % crc)
+
+
+def test_scan_edges(exe):
+    """The corners of the scan block rule: the longest block, a table CRC of 0 or 0xFFFF, a kind that is not 0 or 1."""
+    # 5 zones of 886, 886, 886, 886 and 888 members: 4,432 bits, 554 bytes, the longest block the stream holds
+    zones = [('Z%d' % i, list(range(0, c))) for i, c in enumerate((886, 886, 886, 886, 888))]
+    sec = put_block(zh.encode_table(zones), 5, [1] * 5, 554)
+    st, n, _, scans = read_table(exe, sec)
+    ok(st == T_OK and scans[:5] == [0, 886, 1772, 2658, 3544] and ref_scan(sec)[2][:5] == scans[:5], 'a scan block of 554 bytes (the longest): accepted, %s' % scans[:5])
+    # one member more: 555 bytes, which the stream cannot hold
+    zones = [('Z%d' % i, list(range(0, c))) for i, c in enumerate((887, 887, 887, 887, 887))]
+    sec = put_block(zh.encode_table(zones), 5, [1] * 5, 555)
+    st, n, _, scans = read_table(exe, sec)
+    ok(st == T_OK and scans == [NONE] * 24 and ref_scan(sec)[2] == [NONE] * 24, 'a scan block of 555 bytes: refused, the table loads')
+    # the generation of a table whose CRC is 0 is 1, and of one whose CRC is 0xFFFF it is 0xFFFE
+    for crc, gen in ((0, 1), (0xFFFF, 0xFFFE)):
+        sec = crc_table(crc)
+        ok(int.from_bytes(sec[62:64], 'little') == crc, 'a table whose CRC is %04X' % crc)
+        ok(read_table(exe, sec)[0] == T_OK and read_table(exe, sec)[3] == [NONE] * 24, 'table CRC %04X, no scan block: accepted, no scan sets' % crc)
+        good = put_block(bytearray(sec), 1, [1], 1)
+        st, n, stamp, scans = read_table(exe, good)
+        ok(st == T_OK and scans[0] == 0 and ref_scan(good)[2][0] == 0 and zh.generation(good) == gen, 'table CRC %04X: a block with generation %04X is read (scan offset 0)' % (crc, gen))
+        wrong = put_block(bytearray(sec), 1, [1], 1, gen=crc)
+        ok(read_table(exe, wrong)[3] == [NONE] * 24, 'table CRC %04X: a block with generation %04X is not this table\'s: no scan sets' % (crc, crc))
+    # a block that is right in every way but a zone's kind is 2 or 3 (3 members: one data byte, pad bits zero)
+    for k in (2, 3):
+        sec = put_block(zh.encode_table([('ONE', [1, 2, 3])]), 1, [k], 1)
+        st, n, _, scans = read_table(exe, sec)
+        ok(st == T_OK and scans == [NONE] * 24 and ref_scan(sec)[2] == [NONE] * 24, 'a block with a zone of kind %d, otherwise valid: refused, the table loads' % k)
+    sec = put_block(zh.encode_table([('ONE', [1, 2, 3])]), 1, [1], 1)
+    ok(read_table(exe, sec)[3][0] == 0, 'the same block with kind 1: the scan set starts at offset 0')
 
 
 def row_want(zone, name, count, star):
@@ -611,8 +681,8 @@ def test_settle(exe):
     s.q('nofeature')
     p = opened(s)
     title, right, rows_ = screen(s)
-    ok(p[0] == 9 and rows_[3][0] == 'UPDATE THE SYSTEM' and rows_[5][0] == 'ZONES NEED ' + ZONES_SYSTEM and sets_of(s) == [],
-       'no zone feature table: UPDATE THE SYSTEM, nothing called: %s' % [r[0] for r in rows_[3:7]])
+    ok(p[0] == 9 and rows_[3][0] == 'NO ZONE SUPPORT' and rows_[5][0] == 'IN THIS SYSTEM' and sets_of(s) == [],
+       'no zone feature table: NO ZONE SUPPORT, nothing called: %s' % [r[0] for r in rows_[3:7]])
     ok(int(s.q('key MENU').split()[1]) == STAY and int(s.q('key EXIT').split()[1]) == EXIT, 'MENU does nothing there, EXIT leaves')
     s.close()
     s = start(exe, sec, live)
@@ -635,6 +705,7 @@ def main():
     exe = build()
     test_vectors(exe)
     test_table_rules(exe)
+    test_scan_edges(exe)
     test_list(exe)
     test_digits(exe)
     test_pick(exe)
