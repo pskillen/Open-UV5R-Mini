@@ -649,6 +649,35 @@ bit 12 and the radio transmits a bare carrier. `REG_47` and `REG_48` are written
 does not; they stay. AM FIX puts `REG_13` back to the init value on leaving, `0x03DE` on NRFB (`0x03BE` on NRF).
 Nothing calls `BK4819_SetupSquelch`, so `4D` and `4E` keep their init values on both kinds.
 
+**Filter sets** (V0.04 routine `0x01E46AEE`, V0.05 `0x01E46AE4`; the four calls are in the init `0x01E4701C`, which runs
+at power-on, and nothing writes these registers again: 217 RF writes after boot, over band changes and a PTT, touched
+none). Each of the four calibration bytes picks one of eight sets with its low 3 bits, read as it stands (no check of the
+calibration):
+
+| Byte | Registers | Table |
+| --- | --- | --- |
+| `0xF21B` | `54`, `55` | A |
+| `0xF21C` | `75` | B |
+| `0xF21D` | `44`, `45` | A |
+| `0xF21E` | `74` | B |
+
+| Set | A: `54`, `44` | A: `55`, `45` | B: `75`, `74` |
+| --- | --- | --- | --- |
+| 0 | `0x9009` | `0x31A9` | `0xF50B` |
+| 1 | `0x8F90` | `0x31F3` | `0xE61C` |
+| 2 | `0x8F46` | `0x31E7` | `0xDF22` |
+| 3 | `0x8ED8` | `0x3232` | `0xD42D` |
+| 4 | `0x8D8F` | `0x3359` | `0xCC35` |
+| 5 | `0x91C1` | `0x3040` | `0xFA02` |
+| 6 | `0x920B` | `0x3010` | `0xFCFA` |
+| 7 | `0x935A` | `0x2EFF` | `0xFEF0` |
+
+All three known NRFB radios (V0.04 and V0.05) have `00 00 00 00` there, so set 0. V0.27 ignores the bytes and writes
+`54 = 0x91C1`, `55 = 0x3040`, `75 = 0xD42D` (sets 5 and 3) and never `44`, `45`, `74`. Ours: `VARIANT_Filters` in
+`src/variant/nrfb.c`, called once from `APP_Init` after the calibration is read (`BK4819_Filters`); NRF does nothing
+there. With no calibration (blank, or the external flash not read) stock's own code gives `0xFF & 7 = 7` and ours does
+the same: set 7 on all six registers.
+
 ## How MM9PDY's patches make room (1.1.0, NRF)
 
 [MM9PDY's mod](https://github.com/pskillen/mm9pdy-firmware) patches the stock app. Applying its NRF 1.1.0 patch to
