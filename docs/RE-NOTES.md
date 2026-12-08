@@ -410,7 +410,8 @@ stock's own formula (level 1 at −122 dBm, 2.5 dB a level, 3 counts of close hy
 fewer than 16 counts, and the calibrated table otherwise.
 
 Internal flash `0x93000` (the sector before `VM`) is 4 KB of high-entropy data, not this table, and the app
-never reads it directly. It may be JieLi's own factory data. `VM` itself holds only a few short JieLi records
+never reads it directly. It may be JieLi's own factory data; its last 32 bytes (`0x93FE0` NRF, `0x94FE0` NRFB) are
+the per-radio record at the end of `PRCT`. `VM` itself holds only a few short JieLi records
 (`0x94000`–`0x94174` on this radio). Keep both untouched (AGENTS.md rule 6).
 
 The other areas of one radio's dump (2026-11-21): `0x8C000`–`0xC0000` and `0xC9000`–`0x200000` are blank, the power-on picture is
@@ -583,8 +584,8 @@ Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`)
 | --- | --- | --- |
 | `.ufw` size, SHA-256 | 504,832, `811b4b37…9128` | 520,192, `02419efb…f74e` |
 | `app.bin` length | 0x77AC8 | 0x77D1C (+596 bytes) |
-| `PRCT` (protected, includes calibration) | @0x1000 len 0x93000 | @0x1000 len 0x94000 |
-| `VM` (settings) | @0x94000 len 0x6A000 | @0x95000 len 0x68000 |
+| `PRCT` (the app area, stock data, and the per-radio record at its end; no RF calibration) | @0x1000 len 0x93000 | @0x1000 len 0x94000 |
+| `VM` (JieLi SDK state) | @0x94000 len 0x6A000 | @0x95000 len 0x68000 |
 | `ota.bin` (loader) | blank, 0x200 | a loader, 0x3D27 |
 | `uboot.boot`, `isd_config.ini` | identical | identical |
 | Code functions (lifted) | 2,032 | 1,974 |
@@ -599,8 +600,8 @@ Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`)
   1–4 bytes. The keypad and BK4819 pins are the same.
 - **One BK4819 setting differs.** `BK4819_TxRxSwitch` writes 0x1D0F on NRF and 0x9D1F on NRFB (two more bits set).
   `KEYBOARD_Poll` gains a constant 0x309.
-- **Never flash one kind's file on the other.** The update refuses it (MM9PDY), and the settings and the end of the
-  protected area sit 4 KB apart: a cross-flashed radio could lose its settings or its calibration.
+- **Never flash one kind's file on the other.** The update refuses it (MM9PDY), and the VM areas, the end of the
+  protected area and the loader's slot sit 4 KB apart. The RF calibration (external flash `0xF000`) does not move.
 - **Our NRFB build (2026-11-28, `make nrfb`, `src/variant/nrfb.c`).** The internal VM area from NRFB's own
   app-area directory: `VM` 0x95000 len 0x68000 (ends 0xFD000, 4 KB short of BTIF, which stays at 0xFE000 as on
   NRF). The stock V0.04 loader allocator (NRF `sub_01E42AF2` = NRFB `sub_01E42AC0`; ioctl `sub_01E42232`, VM
@@ -702,7 +703,7 @@ ESP32 sending JieLi's USB_KEY) and kagaimiq's [jl-uboot-tool](https://github.com
   | --- | --- |
   | `0x7C000`–`0x93000` | Sound resources: a directory of about 186 JieLi `.wtg` (compressed voice) and `.sin` (tone) files, named like `C32.wtg` and `E0.wtg` (probably the Chinese and English voice prompts). Encrypted with the app's key stream (chip key, block key counted from `0x4000`). Written at the factory |
   | `0x93000` | One sector of high-entropy data, unique to each radio. Not the radio calibration after all: that is in the external flash at `0xF000` (peripheral sweep) |
-  | `0x94000` | Start of `VM` (settings); the rest of `VM` was blank |
+  | `0x94000` | Start of `VM` (JieLi SDK state); the rest of `VM` was blank |
   | `0xFE000` | `BTIF` (Bluetooth info) |
 
   So no stock file holds a radio's calibration or its voice prompts: a backup from the radio itself is the only copy.

@@ -74,7 +74,8 @@
  *                 NRF, 0xF9000..0xFD000 on NRFB: update/update.h), which the update mode needs;
  *   the system    only the modules, the journal, the spare sector and the stage: not the core with the update mode,
  *                 not the running system, not the loader's slot.
- * The voice prompts, PRCT (calibration) and the rest of VM (settings) are never touched. */
+ * The voice prompts, the rest of PRCT (resource files, the 32-byte per-radio record at its end) and the rest of VM
+ * (JieLi SDK state) are never touched; the RF calibration is on the external flash (0xF000), not here. */
 #define IN_AREA(a, n, lo, hi) ((a) >= (lo) && (a) < (hi) && (n) <= (hi) - (a))
 /* Reads gVariant, which is in the flash: only before fl_lock(). */
 #if !defined SPLIT_IMAGE || defined CORE_BUILD

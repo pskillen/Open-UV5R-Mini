@@ -32,12 +32,20 @@ Read this before you change anything. It's the context a human contributor build
    - `tools/mkufw.py` refuses images without an update mode (stock's or ours); don't work around it.
    - A radio running an app that crashes before its update check can't be reflashed with the cable
      ([docs/TESTING.md](docs/TESTING.md)).
-4. **Never cross the two kinds.** Nothing made for NRF goes on NRFB, or the other way round. Calibration and
-   settings sit in different places.
+4. **Never cross the two kinds.** Nothing made for NRF goes on NRFB, or the other way round. The RF calibration
+   (external flash `0xF000`) is the same on both, but the SoC's `VM` areas and the update loader's slot sit 4 KB apart.
 5. **Transmit only in legal bands.** Frequency changes widen receive; transmit stays limited to the amateur bands
    by default.
-6. **The flash areas `PRCT` (calibration) and `VM` (settings) must never be erased** by our code, except the update
-   loader's own slot, which the update mode handles.
+6. **Never erase or write the RF calibration, `PRCT` outside the app area, or `VM`.**
+   - The RF calibration is on the external SPI flash at `0xF000` (`0xF000`-`0xF21F` is read, `src/store/calib.c`). It
+     is read once at power-on and never written; the driver's fence (`src/driver/extflash.c`, `fenced()`) allows no
+     write there.
+   - `PRCT` (SoC flash `0x1000`, `0x93000` long on NRF, `0x94000` on NRFB) holds the app area that Open writes, and
+     nothing else of it is ours. Never erase or write the rest: the voice prompts, the resource files (`cfg_tool.bin`,
+     `eq_cfg_hw.bin`, the BLE name and SDK tuning), the header, and the 32-byte per-radio record at its end (`0x93FE0`
+     NRF, `0x94FE0` NRFB). The update loader's slot is the one exception (it is in `VM`, below).
+   - `VM` holds JieLi SDK state (Bluetooth pairings, FM presets, volume). Never erase it, except the update
+     loader's own slot at its top, which the update mode handles.
 
 ## Quickstart
 
@@ -56,16 +64,19 @@ python tools/lift/lift.py                                                     # 
 make check                                             # host tests; needs build/site for the RF marker, no pi32v2 toolchain
 make TOOLCHAIN=<path>/pi32v2-llvm/bin                  # firmware.bin
 make ufw TOOLCHAIN=...                                 # build/open-uv5r-mini.ufw, with the stock loader
-make ufw-nrfb TOOLCHAIN=... ENABLE_DEBUGGING=1         # the debug build, the tightest one: it must link
+make ufw-nrfb TOOLCHAIN=... ENABLE_DEBUGGING=1         # the debug build: it must link
 ```
 
 **Watch the size of the system image.** Before you commit a firmware change, `make ufw-nrfb ENABLE_DEBUGGING=1` must link, with
-every feature that is on by default left on. It is the largest build we ship. Layout 4 (2026-12-07) gave it about 100 KB of room.
+every feature that is on by default left on. Layout 4 (2026-12-07) gave the system about 102 KB of room: measured on
+`2a5bd54`, `system-nrfb.bin` is 209,136 bytes (NRF 209,072) out of 311,296, 102,160 free (NRF 102,224). The debug build
+has the same size as release.
 
 - The JieLi libraries must be in `build/sdk/` (`tools/sdk/`). Without them FM and Bluetooth are left out, and a build
   that is too big appears to fit. A new git worktree does not have them.
-- The size is that of `build/fw/system-nrfb.bin`, out of 311,296 bytes. New features belong in apps unless they cannot; say in a
-  pull request how many bytes it adds.
+- The size is that of `build/fw/system-nrfb.bin`, out of 311,296 bytes (`0x4C000`, the assert in `src/module/image.ld`).
+  The free space is also `0x01E52000 - __image_end` (`llvm-nm build/fw/firmware-nrfb.elf`). New features belong in apps
+  unless they cannot; say in a pull request how many bytes it adds.
 - Never switch a feature off to make a change fit.
 - RAM did not grow: the `.bss` region is still full.
 
@@ -103,12 +114,12 @@ then `tools/lift/lift.py --variant nrfb`.
   | Area | Where |
   | --- | --- |
   | App | flash `0x4100` (`flash.bin` `0x3100`; `flash.bin` sits at flash `0x1000`), ~479 KB, full; ours is in parts: core, system, apps, patch stage (`src/module/map.h`) |
-  | `PRCT` (protected, includes calibration) | to `0x94000` |
-  | `VM` (settings) | `0x94000`–`0xFE000` |
+  | `PRCT` (the app area and other stock data, the per-radio record at its end; no RF calibration) | to `0x94000` |
+  | `VM` (JieLi SDK state; the update loader's slot at its top) | `0x94000`–`0xFE000` |
   | `BTIF` | `0xFE000` |
   | `key_mac` | `0xFF000` |
 
-  NRFB is shifted 4 KB.
+  NRFB is shifted 4 KB. The RF calibration is not in this table: it is on the external flash at `0xF000` on both kinds.
 
 ## How to work out what the hardware needs
 

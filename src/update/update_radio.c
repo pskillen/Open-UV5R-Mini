@@ -6,7 +6,7 @@
  *
  * Internal flash goes through our own RAM-code driver (driver/flash.c: raw SPI read, 4 KB erase, page program),
  * which worked on a radio. A failed write or read-back makes the store refuse (result 0x86): the loader area is the
- * free top of the settings area, so a failure there leaves the radio in update mode, flashable.
+ * free top of the VM area, so a failure there leaves the radio in update mode, flashable.
  *
  * The hand-over does what the stock one does: interrupts off and 0x10F1A8 = 6 (stock 0x020012BE), the record at
  * 0x2FF88, the RAM protection opened, P33 register 0x32 set (stock 0x0200083A), then update/handover.S from RAM.
@@ -136,7 +136,7 @@ static int port_flash_read(uint32_t addr, uint8_t *buf, uint32_t len)
 static int port_flash_erase_4k(uint32_t addr)
 {
 	if (addr < UPDATE_STORE_LO || addr >= UPDATE_VM_END || (addr & 0xFFFu))
-		return -1;               /* only ever the free top of the settings area */
+		return -1;               /* only ever the free top of the VM area */
 	return FLASH_Erase4K(addr) == FLASH_OK ? 0 : -1;
 }
 

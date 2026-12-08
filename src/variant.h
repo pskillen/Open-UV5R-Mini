@@ -7,7 +7,7 @@
  *
  * The board is the same (docs/RE-NOTES.md, "NRF (V0.27) and NRFB (V0.04)"); calibration, channels and settings sit
  * at the same external-flash addresses (Codeplug Studio traced them on V0.04). What differs:
- *   - the internal flash's VM area (settings store; the update loader is parked at its top, update/update.h);
+ *   - the internal flash's VM area (JieLi SDK state; the update loader is parked at its top, update/update.h);
  *   - BK4819 REG_37 (the TX/RX switch and init): all three stock writes;
  *   - the BK4819 init: the registers V0.04's stock init writes and V0.27's does not (`gVariantInitExtra`);
  *   - the mic sensitivity calibration byte (external 0xF210): 5 bits on V0.27, 6 on V0.04. */
