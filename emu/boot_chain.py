@@ -202,7 +202,7 @@ def main():
             ret()
 
         def ext_ok(at, n):
-            good = at + n <= 0xB000 or 0xC0000 <= at and at + n <= 0xC8000 or 0x100000 <= at and at + n <= 0x200000
+            good = at + n <= 0xB000 or 0xC000 <= at and at + n <= 0xD000 or 0xC0000 <= at and at + n <= 0xC8000 or 0x100000 <= at and at + n <= 0x200000
             if not good:
                 print('EXT WRITE OUTSIDE %x' % at, flush=True)
             return good

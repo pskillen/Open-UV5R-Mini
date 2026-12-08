@@ -15,7 +15,8 @@
 //
 // Checks: Read equals the flash; model and stock detection; an unchanged Write erases and changes nothing; an
 // edited Write lands in flash and nothing at or past 0xB000 (calibration 0xF000) changes; a second Read returns what
-// was written; and the re-handshake timing of docs/TESTING.md (Studio re-handshakes after its layout's
+// was written; the zones sector (setZoneIntent, then a Write puts Studio's table at 0xC000: write verify passes, the
+// flash holds the encoded table, a shorter table leaves no stale bytes, nothing else changes); and the re-handshake timing of docs/TESTING.md (Studio re-handshakes after its layout's
 // sessionEndedAfterMs, Open ends its session after 3 s of quiet; the expectation is derived from both).
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -59,6 +60,8 @@ export { uv5rMiniProfileIdForDetection } from '${R}/radios/uv5r-mini/firmwareDet
 export { createRealisticPriorImage } from '${R}/radios/uv5r-mini/__fixtures__/realisticPriorImage.ts';
 export { memoryMapFromBytes } from '${R}/kit/memoryMap.ts';
 export { RadioTimeoutError } from '${R}/kit/errors.ts';
+export { encodeUv5rMiniZoneWrite } from '${R}/radios/uv5r-mini/modData/encode.ts';
+export { decodeUv5rMiniZoneRead } from '${R}/radios/uv5r-mini/modData/zoneRead.ts';
 `,
     resolveDir: studio,
     loader: 'ts',
@@ -162,6 +165,7 @@ function startFlash() {
   f.set(prior.subarray(0, 0x8000), 0);                 // channels; the VFO and settings logs come from the seeding
   f.set(prior.subarray(DTMF.packed, DTMF.packed + DTMF.size), DTMF.start);
   for (let a = 0xf000; a < 0x10000; a++) f[a] = ((a * 7) % 253) + 1;   // stand-in for the calibration: 1..253, never 0x00 or 0xFF, so a leaked program or erase at any byte shows
+  f.fill(0xa5, 0xc000, 0xd000);                        // a stale zones table: a Write of a shorter one must leave none of it
   return f;
 }
 
@@ -340,9 +344,62 @@ async function s2all() {
   }
 }
 
+// ---------------------------------------------------------------------------------------------- zones sector
+async function zonesWrite() {
+  console.log('--- zones sector: Uv5rMiniProtocol.setZoneIntent then upload writes the table at 0xC000');
+  const radio = new Radio(startFlash());
+  try {
+    const f0 = (await radio.state()).flash;
+    const proto = await connect(radio);
+    const image = await proto.download({});
+    const live = proto.decodeChannels(image).filter((c) => !c.empty);
+    const same = proto.encodeChannels(image, live);
+    const intent = { zones: [
+      { name: 'ZONE ONE', slotIndexes: [0, 1, 2, 3] },
+      { name: 'ZONE TWO', slotIndexes: [2, 5, 7, 9, 10] },
+      { name: 'THIRD', slotIndexes: [1, 4] },
+      { name: 'FOURTH', slotIndexes: [3] },
+      { name: 'FIFTH', slotIndexes: [8] } ] };
+    proto.setZoneIntent(intent);
+    const enc = S.encodeUv5rMiniZoneWrite(intent);
+    console.log('    frames', enc.frames.length, 'addresses', enc.frames.map((f) => f.address.toString(16)).slice(0, 8).join(' '), '...');
+    const before = await radio.state();
+    await proto.upload(same, {});
+    // Studio's own read-back in the same live session (pending sector)
+    const live1 = await proto.readBlocks(enc.frames.map((f) => f.address), {});
+    check('zones: Write completes, same-session read-back of every frame = frame', enc.frames.every((f) => eq(live1.get(f.address), f.bytes)));
+    const tbl = await proto.readZoneTable({});
+    check('zones: readZoneTable in the live session = encoded sector (blank past the table)', eq(tbl, enc.sector));
+    await radio.endSession();
+    const after = await radio.state();
+    check('zones: flash 0xC000-0xCFFF = encoded sector', eq(after.flash.subarray(0xc000, 0xd000), enc.sector), diffAt(after.flash.subarray(0xc000, 0xd000), enc.sector, 0xc000));
+    check('zones: nothing outside 0x0000-0xAFFF and 0xC000-0xCFFF changed', eq(after.flash.subarray(0xb000, 0xc000), before.flash.subarray(0xb000, 0xc000)) && eq(after.flash.subarray(0xd000), before.flash.subarray(0xd000)));
+    check('zones: nothing refused or badly programmed', after.refused === 0 && after.bad === 0, `refused ${after.refused} bad ${after.bad}`);
+    check('zones: channels unchanged by an unchanged channel image', eq(after.flash.subarray(0, 0x8000), f0.subarray(0, 0x8000)));
+    console.log('    erases', after.erases - before.erases, 'programs', after.programs - before.programs);
+    // fresh session read
+    const p3 = await connect(radio);
+    const t3 = await p3.readZoneTable({});
+    check('zones: a fresh session reads the table back', eq(t3, enc.sector));
+    const z = S.decodeUv5rMiniZoneRead(t3);
+    console.log('    decoded:', JSON.stringify(z).slice(0, 200));
+    // a second, shorter table over the first
+    const intent2 = { zones: [{ name: 'ONLY', slotIndexes: [0] }] };
+    p3.setZoneIntent(intent2);
+    const img3 = await p3.download({});
+    const live3 = p3.decodeChannels(img3).filter((c) => !c.empty);
+    await p3.upload(p3.encodeChannels(img3, live3), {});
+    await radio.endSession();
+    const enc2 = S.encodeUv5rMiniZoneWrite(intent2);
+    const a2 = await radio.state();
+    check('zones: a shorter table over the first leaves no stale bytes', eq(a2.flash.subarray(0xc000, 0xd000), enc2.sector), diffAt(a2.flash.subarray(0xc000, 0xd000), enc2.sector, 0xc000));
+  } finally { radio.kill(); }
+}
+
 // ---------------------------------------------------------------------------------------------- run
 try {
   await readWrite();
+  await zonesWrite();
   await s2all();
 } finally {
   // radios are killed in their own finally blocks

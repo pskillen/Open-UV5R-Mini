@@ -69,6 +69,15 @@ class Pipe:
     def log(self, msg):
         pass
 
+    def reset_input_buffer(self):                     # newer CHIRP calls these before the hello
+        pass
+
+    def reset_output_buffer(self):
+        pass
+
+    def flush(self):
+        pass
+
 
 def run(drv, link):
     """The whole check list over one link; returns the names of the failed checks."""
@@ -184,6 +193,48 @@ def run(drv, link):
     check('picture: a block past its end refused', late != b'\x06', repr(late))
     check('picture: nothing else changed', bytes(flash)[0xC8000:] == before[0xC8000:]
           and bytes(flash)[0xB000:0xC0000] == before[0xB000:0xC0000])
+
+    # the zones table at 0xC000-0xCFFF (MM9PDY format, written by Codeplug Studio): one in-place sector
+    def zones_session(blocks, reads=()):
+        """Hello, then W blocks (addr, data), then R reads (addr, n) before the session ends; returns acks, reads."""
+        pz = Pipe(lib, link == 'bt')
+        pz.write(b'PROGRAMCOLORPROU')
+        assert pz.read(1) == b'\x06'
+        acks, got = [], []
+        for a, d in blocks:
+            pz.write(b'W' + bytes([a >> 8, a & 0xFF, len(d)]) + drv._crypt(1, d))
+            acks.append(pz.read(1))
+        for a, n in reads:
+            pz.write(b'R' + bytes([a >> 8, a & 0xFF, n]))
+            got.append(drv._crypt(1, pz.read(4 + n)[4:]))
+        pz.write(b'E')
+        wait_session(len(sessions) + 1)
+        return acks, got
+
+    def chunks(data, base):
+        return [(base + o, data[o:o + 0x80]) for o in range(0, len(data), 0x80)]
+
+    ctypes.memset(ctypes.addressof(flash) + 0xC000, 0xA5, 0x1000)       # a stale table
+    stale = bytes(flash)
+    short = bytes((i * 5 + 3) & 0xFF for i in range(0x400))
+    n0 = len(sessions)
+    acks, got = zones_session(chunks(short, 0xC000), [(0xC3C0, 0x40), (0xC400, 0x40)])
+    check('zones: a short table: blocks acked', acks == [b'\x06'] * len(acks))
+    check('zones: read back before the session ends', got[0] == short[0x3C0:] and got[1] == b'\xFF' * 0x40,
+          'the stale 0xA5 must not show past the table')
+    check('zones: short table in flash, rest blank', bytes(flash)[0xC000:0xC400] == short
+          and bytes(flash)[0xC400:0xD000] == b'\xFF' * 0xC00)
+    check('zones: a write ends as PROGRAM_DONE_WRITTEN', sessions[n0:] and sessions[-1] == 2, repr(sessions[n0:]))
+    full = bytes((i * 7 + (i >> 8) + 1) & 0xFF for i in range(0x1000))
+    acks, got = zones_session(chunks(full, 0xC000), [(0xC000, 0x80), (0xCF80, 0x80)])
+    check('zones: 4 KB table acked, read back, in flash', acks == [b'\x06'] * 32 and got == [full[:0x80], full[0xF80:]]
+          and bytes(flash)[0xC000:0xD000] == full)
+    before_refused = bytes(flash)
+    acks, _ = zones_session([(0xB000, bytes(0x40)), (0xD000, bytes(0x40)), (0xCFC0, bytes(0x80)), (0xEFC0, bytes(0x40)),
+                             (0xF000, bytes(0x40))])
+    check('zones: 0xB000, 0xD000, a block over the end, 0xEFC0 and 0xF000 refused',
+          all(a != b'\x06' for a in acks) and bytes(flash) == before_refused, repr(acks))
+    check('zones: nothing else changed', bytes(flash)[:0xC000] == stale[:0xC000] and bytes(flash)[0xD000:] == stale[0xD000:])
     stop.set()
     return ['%s: %s' % (link, f) for f in fails]
 
