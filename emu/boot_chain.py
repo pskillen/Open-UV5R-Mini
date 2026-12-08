@@ -291,8 +291,10 @@ def main():
             if line.startswith('DTMF '):     # DTMF D123D: heard, while there is a signal
                 dtmf[:] = ['0123456789ABCD*#'.index(x) for x in line[5:].strip()]
                 line = ''
-            if line.startswith('FSK '):      # FSK hex: a packet at the BK4819's modem, as a transmitter's FIFO had it
-                fsk[:] = [bytes.fromhex(line[4:]), -2]
+            if line.startswith('FSK '):      # FSK hex [bad]: a packet at the BK4819's modem, as a transmitter's FIFO had it; "bad": its CRC failed
+                w = line[4:].split()
+                fsk[:] = [bytes.fromhex(w[0]), -2]
+                fsk_crc[0] = 'bad' not in w[1:]
                 line = ''
             if a.ble_link and line.startswith('UART '):
                 if not cable_paused:
@@ -407,6 +409,7 @@ def main():
         m.observe[sysm['sleep_tick' if 'sleep_tick' in sysm else 'BATTERY_Level']] = status
         signal = [0]
         fsk, air, dtmf = [], [], []
+        fsk_crc = [True]                         # the CRC of the packet at the modem: REG_0B bit 4 on RX done, set when good
 
         def fsk_there():
             return fsk and bk.get(0x59, 0) & 0x1000 and bk.get(0x3F, 0) & 0x1000
@@ -447,6 +450,8 @@ def main():
                 elif fsk_there():
                     k = (bk.get(0x5E, 0) & 7) * 2
                     bk[2] = 2 if fsk[1] < 0 else 0x1000 if fsk[1] + k < len(fsk[0]) else 0x3000
+                    if bk[2] & 0x2000:           # RX done: the chip's CRC result
+                        bk[0x0B] = bk.get(0x0B, 0) & ~0x10 | (0x10 if fsk_crc[0] else 0)
                     fsk[1] = max(fsk[1], 0)
             ret()
         m.observe[sysm['BK4819_WriteRegister']] = bk_write
