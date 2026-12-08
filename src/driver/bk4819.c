@@ -529,7 +529,7 @@ void BK4819_TxMute(bool on)
 static void tx_start(uint16_t state)
 {
 	BK4819_WriteRegister(BK4819_REG_37, gVariant.reg37);
-	BK4819_WriteRegister(BK4819_REG_52, 0x028F);
+	VARIANT_TxStart(BK4819_WriteRegister);
 	BK4819_WriteRegister(BK4819_REG_30, 0x0000);
 	BK4819_WriteRegister(BK4819_REG_30, state);
 }

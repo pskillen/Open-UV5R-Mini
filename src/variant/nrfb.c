@@ -77,14 +77,25 @@ void VARIANT_RxBand(VariantWrite_t write, uint32_t freq_10hz)
 }
 
 /* Sub-audio set-up (V0.04 listing 0x01E4DC46-0x01E4DC66, and the emulated set-ups): REG_52 from the CTCSS tone, 0x0049 up
- * to 70.0 Hz or with none, 0x014A to 100.0 Hz, 0x01CC under 200.0 Hz, 0x028F above; a DCS code leaves it. Then REG_25
+ * to 70.0 Hz or with none, 0x014A to 100.0 Hz, 0x01CC under 200.0 Hz, 0x028F above; a DCS code leaves it at receive. Then REG_25
  * 0xE1BA with a tone, 0xADA0 without. */
+static uint8_t s_css_kind;     /* what the last sub-audio set-up was: a transmit start writes REG_52 = 0 after a DCS code */
+
 void VARIANT_Css(VariantWrite_t write, unsigned kind, uint16_t tenths)
 {
+	s_css_kind = (uint8_t)kind;
 	if (kind != VARIANT_CSS_DCS) {
 		if (kind == VARIANT_CSS_NONE)
 			tenths = 0;
 		write(0x52, tenths > 1999 ? 0x028F : tenths > 1000 ? 0x01CC : tenths > 700 ? 0x014A : 0x0049);
 	}
 	write(0x25, kind == VARIANT_CSS_NONE ? 0xADA0 : 0xE1BA);
+}
+
+/* Transmit start (V0.04 and V0.27 stock): REG_52 = 0 for a DCS code, and for a CTCSS tone or none the value the sub-audio
+ * set-up wrote stays (report 01, css-04-r1.log: CTCSS 88.5 Hz ends transmit with 0x014A). */
+void VARIANT_TxStart(VariantWrite_t write)
+{
+	if (s_css_kind == VARIANT_CSS_DCS)
+		write(0x52, 0);
 }

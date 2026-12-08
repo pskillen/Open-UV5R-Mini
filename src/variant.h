@@ -61,6 +61,10 @@ enum { VARIANT_CSS_NONE, VARIANT_CSS_CTCSS, VARIANT_CSS_DCS };
 void VARIANT_RxBand(VariantWrite_t write, uint32_t freq_10hz);
 void VARIANT_Css(VariantWrite_t write, unsigned kind, uint16_t tenths);
 
+/* REG_52 when transmit starts, after the sub-audio set-up of the transmit tone (between REG_37 and REG_30). NRF writes
+ * 0x028F, as it always did. NRFB keeps what the CTCSS set-up wrote and writes 0 for a DCS code, as stock V0.04. */
+void VARIANT_TxStart(VariantWrite_t write);
+
 /* Read by tools/uv5r_flasher.py before it sends an image (roadmap 1.9): this app has our update mode, and these are
  * the only flash windows its code can erase or program. Must match WRITABLE in driver/flash.c (the core's):
  * the app slot above the core, and the last 16 KB of this kind's VM area (tests/flasher_guard.py). */

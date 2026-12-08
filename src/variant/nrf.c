@@ -34,6 +34,8 @@ void VARIANT_Css(VariantWrite_t write, unsigned kind, uint16_t tenths)
 		write(0x52, 0x0292);
 }
 
+void VARIANT_TxStart(VariantWrite_t write) { write(0x52, 0x028F); }
+
 const uint16_t (*const gVariantInitExtra)[2] = 0;
 const uint8_t gVariantInitExtraN = 0;
 

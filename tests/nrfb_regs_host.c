@@ -274,6 +274,27 @@ static void check_rxtx(void)
 	CHECK(regs[0x24] == (b ? 0x87FF : 0x8A7F), "DTMF receive: REG_24 = %04X", regs[0x24]);
 	BK4819_TxTonesOn(true);
 	CHECK(regs[0x24] == (b ? 0x87DF : 0x8A7F), "DTMF transmit: REG_24 = %04X", regs[0x24]);
+	/* REG_52 when transmit starts, after the transmit tone's set-up (radio.c: css_set, then BK4819_TxOn): NRF writes
+	 * 0x028F; NRFB keeps the tone's value for CTCSS and writes 0 for a DCS code, as stock V0.04 and V0.27 */
+	for (unsigned i = 0; i < sizeof CTCSS / sizeof CTCSS[0]; i++) {
+		BK4819_SetCtcss(CTCSS[i].tenths, 0x28);
+		BK4819_TxOn();
+		CHECK(regs[0x52] == (b ? CTCSS[i].reg52 : 0x028F), "transmit start, CTCSS %u.%u Hz: REG_52 = %04X",
+		      CTCSS[i].tenths / 10, CTCSS[i].tenths % 10, regs[0x52]);
+	}
+	BK4819_SetDcs(0x763813u, false, 0x28);
+	BK4819_TxOn();
+	CHECK(regs[0x52] == (b ? 0x0000 : 0x028F), "transmit start, DCS normal: REG_52 = %04X", regs[0x52]);
+	BK4819_SetCtcss(885, 0x28);
+	BK4819_SetDcs(0x763813u, true, 0x28);
+	BK4819_TxPrepare();
+	CHECK(regs[0x52] == (b ? 0x0000 : 0x028F), "transmit prepare, DCS inverted: REG_52 = %04X", regs[0x52]);
+	BK4819_CssOff();
+	BK4819_TxOn();
+	CHECK(regs[0x52] == (b ? 0x0049 : 0x028F), "transmit start, no tone: REG_52 = %04X", regs[0x52]);
+	BK4819_SetCtcss(885, 0x28);
+	BK4819_TxOn();
+	CHECK(regs[0x52] == (b ? 0x014A : 0x028F), "transmit start after a DCS code, CTCSS: REG_52 = %04X", regs[0x52]);
 }
 
 int main(void)
