@@ -746,7 +746,7 @@ the fonts and everything not listed stay refused.
 | Range | What | Who writes it |
 | --- | --- | --- |
 | `0x0000`-`0xAFFF` (`EXTFLASH_WRITE_LO/HI`) | channels, the two settings logs, DTMF, our small records | the app, and CHIRP or Codeplug Studio through programming mode |
-| `0xC000`-`0xCFFF` (`EXTFLASH_ZONES_LO/HI`) | the MM9PDY zone table, one sector (format: the MM9PDY zones format document) | Codeplug Studio's MM9PDY target through programming mode; apps can also program (clear bits in) it through the exported `EXTFLASH_Program`, which has no app range (`docs/APP-API-DECISIONS.md`); erase is not exported |
+| `0xC000`-`0xCFFF` (`EXTFLASH_ZONES_LO/HI`) | the MM9PDY zone table, one sector (format: [ZONES-FORMAT.md](ZONES-FORMAT.md); the system reads the member bitmaps at `0xC400` and the scan bits, the ZONES app checks the rest) | Codeplug Studio's MM9PDY target through programming mode; apps can also program (clear bits in) it through the exported `EXTFLASH_Program`, which has no app range (`docs/APP-API-DECISIONS.md`); erase is not exported |
 | `0x0C0000`-`0x0C7FFF` | power-on picture | the web page, `P`/`Q` commands |
 | `0x100000`-`0x1FFFFF` | apps | the app shelf |
 
@@ -758,8 +758,7 @@ sector blank (all `FF`), so a table shorter than the one before leaves no stale 
 `0xC000`: a client must send `0xC000` once, first, per session and then the rest of the table (Studio does; CHIRP never
 writes it). Sent again after later blocks, it blanks them. A block
 that crosses the end of the sector, or lies at `0xB000`, `0xD000`, `0xEFC0` or `0xF000`, is refused. A session that wrote
-only the zones sector ends as written, so the app reloads its channels and settings. The firmware does not read the table
-yet (the reader comes in a later change). The reader must check the table's CRC, because an app can also write the
+only the zones sector ends as written, so the app reloads its channels and settings. The system's reader (`src/app/zones.c`) trusts a table only when the saved record's stamp is the table's two CRC fields now. The ZONES app has to check the whole table first, because an app can also write the
 sector.
 
 ### From the issues on briand's repo
@@ -799,7 +798,7 @@ four other keys give 12-15. `sub_01E400D6(n)` is the amp vote: odd n = a source 
 | external `0xA020`, 20 x 16 bytes | group call list: 3 codes, 2 x 0xFF, name in GBK (a radio's own: "成员1"...) |
 | external `0xA180` / `0xA190`, 16 bytes each | up code (sent at TX start) and down code (at PTT release), codes 0-15, 0xFF ends |
 | BK4819 USB and AM (not stock's; from egzumer's UV-K5 firmware, not checked on this radio) | USB: `REG_47` AF 5, `REG_3D` 0 (else its reset value, `0x2AAB` there), `REG_73` bit 4 (no AFC). Gain by hand: `REG_7E` bit 15 with its place 3 in bits 12-14, then `REG_13` (bits 8-9 LNA short, 5-7 LNA, 3-4 mixer, 0-2 PGA). AM distorts above about -89 dBm |
-| external `0xA1A0`-`0xAFFF` | empty (FF) in one NRF radio's dump. Ours from `0xA800`, 32 byte records: the radio's name (`src/store/name.c`); then AES TEXT's servers `0xA820`-`0xA8DF` and settings `0xA8E0`. Changing one erases and writes the 4 KB block at `0xA000` again, with what else is in it. `0xAF80`-`0xAFDF`: POWER TEST's bits (`tests/powertest_app.c`) |
+| external `0xA1A0`-`0xAFFF` | empty (FF) in one NRF radio's dump. Ours from `0xA800`, 32 byte records: the radio's name (`src/store/name.c`); then AES TEXT's servers `0xA820`-`0xA8DF` and settings `0xA8E0`. The mode record is at `0xA900`, and each side's zone is at `0xA920` (`src/app/zones.c`, format in [ZONES-FORMAT.md](ZONES-FORMAT.md)). Changing one erases and writes the 4 KB block at `0xA000` again, with what else is in it. `0xAF80`-`0xAFDF`: POWER TEST's bits (`tests/powertest_app.c`) |
 | channel byte 12 / 13 | signal code (group call entry) / PTT-ID 0-3; the channel bit and the `0xA000` byte 6 bit are ANDed (`0x01E507B0`, `0x01E508C2`) |
 | setting `0x0C` | wait before the up code: (n x 50 + 50) counts |
 | setting `0x09` | DTMF sidetone: bit 0 keys, bit 1 PTT-ID (0 off, 1 DT, 2 ANI, 3 both) |

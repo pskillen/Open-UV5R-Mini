@@ -322,6 +322,7 @@ can check for it and do without at run time — but what that takes to *install*
 | 7 | `LightFeature_t` (`app/light.h`) | the flashlight, the LCD backlight and the red/green LEDs, driven directly |
 | 8 | `LaunchFeature_t` (`app/launch.h`) | open another app and hand it a message |
 | 9 | `MemoryFeature_t` (`app/memory.h`) | save and remove memory channels |
+| 10 | `ZoneFeature_t` (`app/zones.h`) | the zones table sector, the channels, each side's zone: read, load, side, channel, get, set (a system built with `ENABLE_ZONES=0` answers NULL) |
 
 Every table starts with its own `size` and `rev` (both `uint16_t`), and members are only ever added at the end: an app
 compares `f->size` with the end of the members it uses (the `offsetof` of the last one plus its size, as
@@ -462,6 +463,31 @@ app. EXIT in that app goes back to the radio, not to the sender. A message is re
 
 Both are false for a frequency that cannot be saved, on a system built without saving, and while the radio transmits
 or is being programmed. Each call erases a flash sector: save when the user asks, not in a loop.
+
+### Zones
+
+`SYS_FEATURE_ZONE` (`ZoneFeature_t`, `app/zones.h`, revision 1, size 28, six members in this order). The system keeps
+each side's zone and makes UP, DOWN, the next channel of `APP_Step` and the channel scan stay inside it; the app checks
+the table and picks. The table format is in [ZONES-FORMAT.md](ZONES-FORMAT.md). A zone number is 0 for ALL CHANNELS and
+1 to 24 for the table's zone 0 to 23. Without a table, or while the app has not accepted the one on the flash, every side is
+in ALL CHANNELS.
+
+- `read(off, buf, len)` reads the zones sector (`0xC000`, 4096 bytes). False, and nothing read, if `off + len > 4096`.
+- `load(n, ch)` is `CHANNEL_Load`: slot `n` as the main screen has it, false when it is empty.
+- `side()` is `APP_Side`, `'A'` or `'B'`. `channel(side)` (0 for A, 1 for B) is the memory channel that side is on, 0-based,
+  or -1 in VFO mode.
+- `get(side, &stamp)` is the side's zone now. `stamp` (must not be NULL) is the stamp of the saved record: the table's CRC
+  field in the low 16 bits and the scan block's CRC field in the high 16, as they were when the zone was saved, or 0 if
+  there is no record. A saved zone applies only while that stamp is the table's now, so after Studio writes other zones
+  both sides are in ALL CHANNELS until the app has checked the table and called `set`.
+- `set(side, zone, scan, stamp)` puts a side in a zone (0 to 24) and saves both sides. `scan` is `ZONE_SCAN_NONE` (0xFFFF,
+  the table has no scan sets: SCAN ADD decides), `ZONE_SCAN_ALL` (0xFFFE, kind 0: every member scans) or the bit offset of
+  the zone's first bit in the scan block's data (kind 1, the sum of the member counts of the earlier kind 1 zones). `stamp`
+  is the one the app computed from the table it checked: call `set` only for a table that passed the checks. False for a
+  side over 1, a zone over 24 or a `scan` of 4432 up to 0xFFFD (nothing changes), or when the save failed (the zone
+  holds until power-off). It does not move the channel: the app returns `APPS_CHANNEL` for that. Each call erases a flash sector: set when the user picks.
+
+A zone with no live member drops to ALL CHANNELS on the next step or scan, until the next `set` or a restart.
 
 ### What happens when an app goes
 
