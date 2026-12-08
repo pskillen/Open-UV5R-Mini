@@ -4051,6 +4051,7 @@ void APP_Init(void)
 		CALIB_Set(cal);
 		NAME_Load();
 	}
+	BK4819_Filters();                    /* once: NRFB's per-radio filter sets, from the calibration just read */
 	ADC_Init();
 	BATTERY_Set(ADC_Read(ADC_CH_BATTERY, 8));
 	RADIO_Init();

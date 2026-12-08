@@ -51,6 +51,8 @@ typedef enum { BK4819_TONE_OFF = 0, BK4819_TONE_CTCSS, BK4819_TONE_DCS_N, BK4819
 #define BK4819_REG40_TX_DEVIATION  (1u << 12)
 
 void     BK4819_Init(void);
+void     BK4819_RxBand(uint32_t freq_10hz);   /* REG_4F for the band, at every receive set-up (NRFB; NRF none) */
+void     BK4819_Filters(void);      /* once at power-on, after the calibration is read: NRFB's per-radio filter sets */
 uint16_t BK4819_ReadRegister(uint8_t reg);
 void     BK4819_WriteRegister(uint8_t reg, uint16_t value);
 

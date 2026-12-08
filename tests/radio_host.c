@@ -17,6 +17,13 @@
 #include "driver/bk4819.h"
 #include "driver/io.h"
 
+/* REG_13 as the init leaves it, which AM FIX puts back when it is left: NRF V0.27's, NRFB stock V0.04's */
+#ifdef KIND_NRFB
+#define AGC13 0x03DE
+#else
+#define AGC13 0x03BE
+#endif
+
 bool test_pins[128];
 static uint16_t rssi = 100, reg33, reg30, reg36;
 static int amp, led_rx, led_tx;
@@ -117,6 +124,8 @@ static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
 
 static void at(uint32_t f) { gVfo.freq = f; RADIO_Apply(); }
+static uint32_t rxband_f, rxband_n;
+void BK4819_RxBand(uint32_t f) { rxband_f = f; rxband_n++; }
 static void ticks(int n) { while (n--) RADIO_Tick(); }
 
 /* A made-up calibration with the shape of a real one (no radio's own data is kept in the repo). */
@@ -146,8 +155,11 @@ int main(void)
 	/* band switch outputs on receive */
 	at(14552000u);
 	CHECK(test_pins[PIN_RX_FRONT] && !(reg33 & BK4819_GPIO_RX_UHF), "VHF receive front end");
+	CHECK(rxband_n && rxband_f == 14552000u, "the receive set-up sets REG_4F for the band (%u calls, %u)", rxband_n,
+	      rxband_f);
 	at(44600000u);
 	CHECK(!test_pins[PIN_RX_FRONT] && (reg33 & BK4819_GPIO_RX_UHF), "UHF receive front end");
+	CHECK(rxband_f == 44600000u, "and again for UHF (%u)", rxband_f);
 	CHECK(!(reg33 & (BK4819_GPIO_TX_VHF | BK4819_GPIO_TX_UHF)), "no TX path on receive");
 
 	/* squelch: closed on noise, opens on a strong signal, closes again */
@@ -919,11 +931,12 @@ int main(void)
 		}
 		gRadioAmFix = false;
 		RADIO_Tick();
-		CHECK(!(regs[0x7E] & 0x8000u) && regs[0x13] == 0x03BE && af == BK4819_AF_AM, "AM FIX off: the chip's own gain control");
+		CHECK(!(regs[0x7E] & 0x8000u) && regs[0x13] == AGC13 && af == BK4819_AF_AM,
+		      "AM FIX off: the chip's own gain control");
 		gRadioAmFix = true;
 		RADIO_Tick();
 		at(14552000u);
-		CHECK(!(regs[0x7E] & 0x8000u) && regs[0x13] == 0x03BE && regs[0x73] == r73, "FM after AM: as before");
+		CHECK(!(regs[0x7E] & 0x8000u) && regs[0x13] == AGC13 && regs[0x73] == r73, "FM after AM: as before");
 		front = gRadioAmFix = false;
 		gVfo.squelch = 3;
 	}
