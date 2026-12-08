@@ -531,7 +531,8 @@ No change for people. The linker and the compiler treat these files differently,
 
 ## 11. Programming mode accepts the zones sector (`0xC000`-`0xCFFF`)
 
-Do this with the Studio build that has the MM9PDY target. (The system now reads the table, section 12; without the ZONES app nothing picks a zone.)
+Do this with the Studio build that has the MM9PDY target, by cable. Studio refuses the MM9PDY target over Open's Bluetooth link,
+because Open's write frames differ there; Studio's own Open target is planned. (The system now reads the table, section 12; without the ZONES app nothing picks a zone.)
 
 - [ ] Codeplug Studio's MM9PDY target writes the zone table to Open: the write completes and Studio's read-back verify passes
 - [ ] CHIRP still reads and writes channels, and a channel upload does not touch the zone sector
@@ -544,10 +545,10 @@ as before. Tick only what a person has tried on a radio.
 
 Before the boxes:
 
-1. The system: a build of the fork's `feat/zones-app-tests` branch (it has the zone hook, which no release has), one `.ufw` for
+1. The system: a build of the fork's `main` from `08bb29f` on (it has the zone hook, which no release has), one `.ufw` for
    the kind of radio: `open-uv5r-mini-nrf-zones-<sha>.ufw` for NRF, `open-uv5r-mini-nrfb-zones-<sha>.ufw` or
    `open-uv5r-mini-nrfb-v0.05-zones-<sha>.ufw` for NRFB (stock V0.04 and V0.05). Never put one kind's file on the other.
-2. The table: write a zone table with Codeplug Studio's "Baofeng UV-5R Mini (MM9PDY modded firmware)" target (section 11) first,
+2. The table: write a zone table with Codeplug Studio's "Baofeng UV-5R Mini (MM9PDY modded firmware)" target (section 11), by cable, first,
    with at least 2 zones that hold channels, one of them with "Scan in this zone" set.
 3. The app: ZONES is in no site, and upstream's page cannot offer it (its sources have no zone feature table). Build a page from
    the fork branch, over an apps clone that has no `zones` folder (with one, the repository link below is refused as the name
