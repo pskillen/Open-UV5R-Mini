@@ -36,7 +36,7 @@ bool MODULES_Good(const ModHead_t *h)
 	uint32_t at = (uint32_t)(uintptr_t)h;
 
 	if ((h->flags & MOD_F_RUN) && h->magic == MOD_MAGIC && h->size <= MAP_BIG_LEN)   /* a copy: anywhere in the cache */
-		return h->layout == MAP_LAYOUT && h->api_major == API_MAJOR && h->api_count <= API_COUNT && !(at & (MAP_SECTOR - 1u))
+		return MAP_APP_LAYOUT_OK(h->layout) && h->api_major == API_MAJOR && h->api_count <= API_COUNT && !(at & (MAP_SECTOR - 1u))
 		       && h->size >= sizeof *h && ((at >= MAP_MODULES && at + foot(h) <= MAP_MODULES_END)
 		                                   || (at >= MAP_BIG && at + foot(h) <= MAP_BIG + MAP_BIG_LEN))
 		       && h->def > at && h->def < at + h->size

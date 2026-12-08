@@ -59,15 +59,15 @@ make ufw TOOLCHAIN=...                                 # build/open-uv5r-mini.uf
 make ufw-nrfb TOOLCHAIN=... ENABLE_DEBUGGING=1         # the debug build, the tightest one: it must link
 ```
 
-**The system image is full.** Before you commit a firmware change, `make ufw-nrfb ENABLE_DEBUGGING=1` must link, with
-every feature that is on by default left on. It is the largest build we ship. On 2026-12-07 upstream had under 100 bytes free; the fork after its room change and this sync has about 830.
+**Watch the size of the system image.** Before you commit a firmware change, `make ufw-nrfb ENABLE_DEBUGGING=1` must link, with
+every feature that is on by default left on. It is the largest build we ship. Layout 4 (2026-12-07) gave it about 100 KB of room.
 
 - The JieLi libraries must be in `build/sdk/` (`tools/sdk/`). Without them FM and Bluetooth are left out, and a build
   that is too big appears to fit. A new git worktree does not have them.
-- The size is that of `build/fw/system-nrfb.bin`, out of 208,896 bytes.
+- The size is that of `build/fw/system-nrfb.bin`, out of 311,296 bytes. New features belong in apps unless they cannot; say in a
+  pull request how many bytes it adds.
 - Never switch a feature off to make a change fit.
-- `ENABLE_KEYTEST`, `ENABLE_SCREEN_TEST` and `ENABLE_APP_FMTX` are off by default and are not part of this check: with
-  all three on as well, the image does not link.
+- RAM did not grow: the `.bss` region is still full.
 
 Features are switched in `features.mk` (CHIRP, the start-up screen test, saving, transmit): 1 in, 0 out, as in
 egzumer's UV-K5 firmware. One build without editing it: `make ENABLE_CHIRP=0 TOOLCHAIN=...`. Changing a switch
@@ -123,7 +123,7 @@ then `tools/lift/lift.py --variant nrfb`.
 
 ## Checks before you commit
 
-- `make check` (also checks the generated icons are up to date), and `make TOOLCHAIN=…` if you touched firmware code; `make ufw-nrfb TOOLCHAIN=… ENABLE_DEBUGGING=1` too (Quickstart: the system image is full); the RAM region is nearly full (`__bss_end` close to 0x22000), so new static state needs something moved out first.
+- `make check` (also checks the generated icons are up to date), and `make TOOLCHAIN=…` if you touched firmware code; `make ufw-nrfb TOOLCHAIN=… ENABLE_DEBUGGING=1` too (Quickstart); the RAM region is full (`__bss_end` = 0x22000), so new static state needs something moved out first.
 - Screen or icons changed: `python tests/ui_preview.py`, then look at `build/ui/*.png`; `--screenshots` also refreshes `docs/screenshots/` (the README pictures).
 - Patch code, the updater, the loader or `web/lib/updater.js`, `patch.js` changed: `python tests/patch_host.py`, `python tests/updater_host.py` (Windows), `node tests/update_emu.mjs` (apps put into the built image in the emulator, some minutes), apps of the external flash (`src/module/shelf.c`): `node tests/shelf_emu.mjs` and `node tests/appdata_emu.mjs` (an app's own 256 bytes: saved, loaded after a restart, erased with the app; both need `build/site`), `python emu/boot_chain.py --isa ../pi32v2-isa` (also `--patch`, `--held`). An app uses a system function for the first time: add it at the end of its list in `src/module/modules.def`, run `python tools/mkapi.py`. An app's source changed: raise its version in `src/module/modules.def` (`make check` says so), run `python tools/mkapi.py`, and say what is new in `web/lib/appinfo.js` (`news: { '1.1': '...' }`). Something new for people in the system: a line in `web/lib/news.js`.
 - Nothing but the full cable update may write the core (`src/core/`, `src/update/`): keep `tests/flasher_guard.py` passing.

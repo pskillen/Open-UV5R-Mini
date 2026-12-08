@@ -258,6 +258,11 @@ def main():
             os.makedirs(os.path.dirname(os.path.join(out, rel)), exist_ok=True)
             shutil.copy(p, os.path.join(out, rel))
 
+    # the wiki (wiki/*.md): Markdown to pages at wiki/, shaped like the page
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mkwiki
+    print('wiki: %d pages' % mkwiki.make(os.path.join(out, 'wiki')))
+
     # the compiler's id, in every build name the page makes, and the older ones kept for rebuilding old radios
     wasm = os.path.join(a.toolchain_wasm, 'llvm.wasm')
     if not os.path.exists(wasm):

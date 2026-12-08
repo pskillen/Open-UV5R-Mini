@@ -7,6 +7,7 @@
 #include "app/updater.h"
 #include "module/loader.h"
 #include "radio/radio.h"
+#include "store/calib.h"
 
 #define REASON_NONE   0u
 #define REASON_NO_APP 1u
@@ -31,7 +32,7 @@
 #define REASON_SERIAL 20u
 
 static const char *const WHY[] = {
-	"OK", "NO APP", "NOT APP_RF", "RADIO HELD", "CORE HAS RADIO", "PIN OR WIRE HELD", "POWER UNDECIDED",
+	"OK", "NO APP", "NOT APP_RF", "RADIO HELD", "CORE HAS RADIO", "PIN OR WIRE HELD", "NO SUCH POWER",
 	"MODE UNDECIDED", "TIME UNDECIDED", "BAND REFUSED", "RADIO TAKEN", "TIMEOUT", "TONE UNDECIDED",
 	"OVERLAY UNDECIDED", "BATTERY LOW", "KEYS LOCKED", "CABLE ACTIVE", "CHANNEL BUSY", "NOT PREPARED",
 	"CW NOT ALLOWED", "SERIAL WAIT",
@@ -59,6 +60,7 @@ static struct {
 	uint32_t    freq, old, old_tx, deadline, gap_until;
 	uint16_t    max_ms;
 	uint8_t     flags, why, mode;      /* mode: RF_MODE_AS_IS or RF_MODE_CW (the request's) */
+	uint8_t     old_power;             /* the user's, put back with the frequency */
 } s_rf __attribute__((section(".ram2.rf")));
 static uint32_t s_service_last[3] __attribute__((section(".ram2.rfservice")));   /* display/BT/serial, in a session */
 _Static_assert(sizeof(void *) != 4 || sizeof(s_rf) == 32, "the RF state's .ram2 budget changed");
@@ -129,6 +131,7 @@ static bool rf_close(void)            /* the app is done with it: both VFO field
 		if (s_rf.old)
 			gVfo.freq = s_rf.old;
 		gVfo.tx_freq = s_rf.old_tx;   /* a channel's TX offset is the user's, not ours */
+		gVfo.power = s_rf.old_power;
 	}
 	s_rf.old = s_rf.old_tx = 0;
 	s_rf.flags &= (uint8_t)~(S_PREP | S_TUNED | S_SESSION);
@@ -238,9 +241,9 @@ uint8_t RF_Request(uint32_t freq, uint8_t power, uint8_t mode, uint16_t max_ms)
 		why_set(why_of_tx(r));
 		return 0;
 	}
-	if (power != RF_POWER_CALIBRATED) {
+	if (power > RF_POWER_HIGH) {
 		why_set(REASON_POWER);
-		return 0;                      /* no per-app calibration: the channel's own power only */
+		return 0;                      /* only levels the radio has calibration for */
 	}
 	if (mode != RF_MODE_AS_IS && mode != RF_MODE_CW) {
 		why_set(REASON_MODE);
@@ -251,8 +254,12 @@ uint8_t RF_Request(uint32_t freq, uint8_t power, uint8_t mode, uint16_t max_ms)
 		return 0;                      /* no unbounded hold, and nothing past the app ceiling */
 	}
 	s_rf.freq = freq;                  /* also kept for RF_Why(): a CW refusal shows the core's own words */
+	s_rf.old_power = gVfo.power;      /* the checks below are for the level asked for */
+	if (power != RF_POWER_CALIBRATED)
+		gVfo.power = power == RF_POWER_LOW ? POWER_LOW : POWER_HIGH;
 	if (mode == RF_MODE_CW ? RADIO_CwTxRefusalAt(freq) != 0 : RADIO_TxRefusalAt(freq) != 0) {
 		why_set(mode == RF_MODE_CW ? REASON_CW : REASON_BAND);   /* the radio's own words are in its refusal; the app gets a reason */
+		gVfo.power = s_rf.old_power;
 		return 0;
 	}
 	s_rf.old = gVfo.freq;

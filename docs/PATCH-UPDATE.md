@@ -15,12 +15,17 @@ All in the stock app slot, `src/module/map.h`. Flash address = address − `0x01
 | Part | Address | Room | Written by |
 | --- | --- | --- | --- |
 | Core | `0x01E00100`–`0x01E06000` | 24 KB (13 KB used) | the full cable update only |
-| System | `0x01E06000`–`0x01E39000` | 204 KB (185 KB used) | the core, from a patch |
-| App modules | `0x01E39000`–`0x01E52000` | 100 KB in 50 units of 2 KB, 16 KB of it the run slot; 9 units of built-in apps and 33 `gap` units, the places of apps that moved to the apps repo (a radio that still has one there keeps it; the cache uses the units that are empty) | the running system |
-| … its run slot | `0x01E42000`–`0x01E46000` | 16 KB: the app of the external flash that was opened last; since 1.0.19 all of the free modules area is a cache of them (below) | the running system |
-| Journal | `0x01E52000` | 4 KB | both |
-| Spare sector | `0x01E53000` | 4 KB | the core |
-| Stage (the patch waits here) | `0x01E54000`–`0x01E77000` | 140 KB; when no patch waits, its first 48 KB are the big run slot | the running system |
+| System | `0x01E06000`–`0x01E52000` | 304 KB | the core, from a patch |
+| App modules | `0x01E52000`–`0x01E69000` | 92 KB in 46 units of 2 KB, 16 KB of it the run slot | the running system |
+| … its run slot | `0x01E56000`–`0x01E5A000` | 16 KB: the app of the external flash that was opened last | the running system |
+| Journal | `0x01E69000` | 4 KB | both |
+| Spare sector | `0x01E6A000` | 4 KB | the core |
+| Big run slot | `0x01E6B000`–`0x01E77000` | 48 KB | the running system |
+| Stage (the patch waits here) | external flash `0x0CA000`–`0x100000` | 216 KB, after a marker sector at `0x0C9000` | the running system |
+
+This is layout 4. Layout 3 had a 204 KB system and its stage in the chip's flash. A radio goes from 3 to 4 with one full
+cable update. Apps in the external flash built for layout 3 keep working if they carry their list of addresses
+(1.0.19 and later); the radio moves them as it copies them in. Not tried on a radio.
 
 - **The core** (`src/core/`) runs first at power-on: PTT-A + `=` → the cable update mode; then a waiting patch; then
   the system, if its header is good and it is this kind of radio's. Otherwise the update mode. The update mode is in

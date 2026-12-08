@@ -29,6 +29,8 @@ void     EXTFLASH_Read(uint32_t addr, uint8_t *buf, uint32_t len);
 #define EXTFLASH_ZONES_HI 0xD000u
 #define EXTFLASH_PIC_LO   0x0C0000u    /* the power-on picture */
 #define EXTFLASH_PIC_HI   0x0C8000u
+#define EXTFLASH_STAGE_LO 0x0C9000u    /* a system patch on its way (module/map.h MAP_XSTAGE_MARK) */
+#define EXTFLASH_STAGE_HI 0x100000u
 #define EXTFLASH_APPS_LO  0x100000u    /* apps: what is blank between the picture and here is kept for new features */
 #define EXTFLASH_APPS_HI  0x200000u
 

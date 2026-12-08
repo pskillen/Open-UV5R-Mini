@@ -260,7 +260,7 @@ static const char *head_of(const uint8_t *image, const ModHead_t *m, uint32_t si
 
 	*h = (ShelfHead_t){ .magic = SHELF_MAGIC, .size = size, .crc = crc, .id = m->id, .flags = m->flags,
 	                    .sectors = (uint8_t)((size + PAGE + MAP_SECTOR - 1u) / MAP_SECTOR + SHELF_DATA), .ver = m->ver,
-	                    .layout = MAP_LAYOUT, .api_major = m->api_major, .api_count = m->api_count };
+	                    .layout = (uint16_t)m->layout, .api_major = m->api_major, .api_count = m->api_count };
 	if (!name_of(image, m, size, h))
 		return "name";
 	bytes(image, m->def - slot_of(m, size) + MOD_DEF_PTT_STAYS, &stays, 1);
@@ -410,23 +410,6 @@ const char *SHELF_End(uint32_t crc, bool (*ok)(const ModHead_t *h))
 /* ------------------------------------------------------------------ into a run slot */
 static int rd(uint32_t a, uint8_t *b, uint32_t n) { return FLASH_Read(a, b, n) != FLASH_OK; }
 
-/* The stage is the big slot's but while a system patch waits in it, or is under way (the core's copier, patch/patch.c): its
- * journal has a head and neither DONE nor GIVE UP is marked. */
-static bool stage_free(void)
-{
-	PatchHead_t j;
-	uint8_t d[2];
-
-	if (FLASH_Read(MAP_FL(MAP_JOURNAL), (uint8_t *)&j, sizeof j) != FLASH_OK)
-		return false;
-	if (j.magic != PATCH_MAGIC)
-		return true;
-	if (FLASH_Read(MAP_FL(MAP_JOURNAL) + PATCH_J_DONE, d, 2) != FLASH_OK)
-		return false;
-	_Static_assert(PATCH_J_GIVEUP == PATCH_J_DONE + 1u, "journal");
-	return d[0] != 0xFFu || d[1] != 0xFFu;
-}
-
 /* ---- its addresses, for where it lands (module/shelf.h "Anywhere"). The image's list: after its code and data, h->relocs
  * words, each the offset of a place (low 24 bits) and its kind (high 8): SHELF_R_* */
 static struct { const ShelfApp_t *a; uint32_t base, at, list, n, i; int32_t delta; } s_rel;
@@ -526,7 +509,7 @@ uint32_t SHELF_Relocs(const ShelfApp_t *a)
 #define STAMP_AT(size) (((size) + PAGE - 1u) & ~(PAGE - 1u))
 uint32_t SHELF_Foot(uint32_t size, uint32_t relocs) { return relocs ? STAMP_AT(size) + 32u : size; }   /* one without: no stamp */
 
-bool SHELF_StageFree(void) { return stage_free(); }
+bool SHELF_StageFree(void) { return true; }   /* the patch waits in the external flash */
 
 bool SHELF_Stamped(const ShelfApp_t *a, uint32_t r, uint32_t *gen)
 {
@@ -550,8 +533,6 @@ const char *SHELF_Load(const ShelfApp_t *a, uint32_t r, uint32_t gen)
 
 	if (a->api_major != API_MAJOR || a->api_count > API_COUNT)
 		return "UPDATE THE SYSTEM";
-	if (r >= MAP_BIG && !stage_free())
-		return "UPDATE WAITING";
 	for (uint32_t o = 0; o < a->size; o += PAGE) {
 		uint32_t n = a->size - o < PAGE ? a->size - o : PAGE;
 		EXTFLASH_Read(at(a->sector) + PAGE + o, s_page, n);
@@ -562,7 +543,14 @@ const char *SHELF_Load(const ShelfApp_t *a, uint32_t r, uint32_t gen)
 	if (PATCH_MapWrong(&PORT))
 		return "FLASH MAP";
 	s_rel.a = a;
-	s_rel.base = SHELF_SlotOf(a);
+	{
+		ModHead_t h;
+
+		SHELF_ReadHead(a, 0, &h, sizeof h);
+		s_rel.base = SHELF_SlotOf(a);
+		if (h.layout == 3u)
+			s_rel.base = s_rel.base == MAP_BIG ? MAP3_BIG : MAP3_RUN;
+	}
 	s_rel.delta = (int32_t)(r - s_rel.base);
 	s_rel.n = SHELF_Relocs(a);
 	s_rel.list = a->size - 4u * s_rel.n;

@@ -3,15 +3,17 @@
  *
  *   core     0x01E00100..0x01E06000  start-up, the cable update mode (the update installer), the patch copier.
  *                                    Only a full cable update writes it: no code path of a patch can reach it.
- *   system   0x01E06000..0x01E39000  the radio: everything that isn't an app module
- *   modules  0x01E39000..0x01E52000  the apps, in units of 2 KB. A small app (one unit) may share a 4 KB sector with one other small
- *                                    app; a bigger one has whole sectors, so a power cut while one app is written can't leave
- *                                    half of another
- *     run    0x01E42000..0x01E46000  in there: the app of the external flash that was opened last (module/shelf.h). No app has
- *                                    its place here
- *   journal  0x01E52000..0x01E53000  the system patch waiting or under way
- *   spare    0x01E53000..0x01E54000  the copier's spare sector (the sector being replaced, kept against a power cut)
- *   stage    0x01E54000..0x01E77000  the system patch as received; otherwise its first 48 KB are the big run slot (MAP_BIG)
+ *   system   0x01E06000..0x01E52000  the radio: everything that isn't an app module (304 KB; 204 KB until layout 3)
+ *   modules  0x01E52000..0x01E69000  the apps, in units of 2 KB. A small app (one unit) may share a 4 KB sector with one
+ *                                    other small app; a bigger one has whole sectors, so a power cut while one app is
+ *                                    written can't leave half of another
+ *     run    0x01E56000..0x01E5A000  in there: the app of the external flash that was opened last (module/shelf.h). No
+ *                                    app has its place here
+ *   journal  0x01E69000..0x01E6A000  the system patch waiting or under way
+ *   spare    0x01E6A000..0x01E6B000  the copier's spare sector (the sector being replaced, kept against a power cut)
+ *   big      0x01E6B000..0x01E77000  the big run slot (MAP_BIG)
+ *
+ * The system patch as received waits in the EXTERNAL flash (MAP_XSTAGE), which the core reads with driver/extflash.c.
  *
  * Flash address = XIP address - 0x01E00000 + 0x4000: flash.bin, whose app area is at its 0x3000, sits at flash 0x1000. The
  * 4 KB sectors of both line up. (Layouts 1 and 2 had 0x3000 here, so they wrote one sector too low.) */
@@ -27,26 +29,34 @@
 
 #define MAP_CORE        0x01E00100u
 #define MAP_SYSTEM      0x01E06000u
-#define MAP_SYSTEM_END  0x01E39000u
-#define MAP_MODULES     0x01E39000u
-#define MAP_MODULES_END 0x01E52000u
-#define MAP_RUN         0x01E42000u
+#define MAP_SYSTEM_END  0x01E52000u
+#define MAP_MODULES     0x01E52000u
+#define MAP_MODULES_END 0x01E69000u
+#define MAP_RUN         0x01E56000u
 #define MAP_RUN_LEN     0x4000u
-#define MAP_JOURNAL     0x01E52000u
-#define MAP_SPARE       0x01E53000u
-#define MAP_STAGE       0x01E54000u
-#define MAP_STAGE_END   0x01E77000u
+#define MAP_JOURNAL     0x01E69000u
+#define MAP_SPARE       0x01E6A000u
+#define MAP_BIG         0x01E6B000u     /* an app of the external flash bigger than MAP_RUN_LEN runs from here */
+#define MAP_BIG_LEN     0xC000u
+#define MAP_END         0x01E77000u     /* the end of the app slot */
 
 #define MAP_SYSTEM_LEN  (MAP_SYSTEM_END - MAP_SYSTEM)
-#define MAP_STAGE_LEN   (MAP_STAGE_END - MAP_STAGE)
-/* The big run slot: an app of the external flash bigger than MAP_RUN_LEN runs from the start of the stage, which is free but
- * while a system patch is on its way or waiting (module/shelf.c says when). Which slot an app is for follows from its size. */
-#define MAP_BIG         MAP_STAGE
-#define MAP_BIG_LEN     0xC000u
+
+/* External flash addresses. A sector that says the area is ours, then the system patch. */
+#define MAP_XSTAGE_MARK 0x0C9000u
+#define MAP_XSTAGE      0x0CA000u
+#define MAP_STAGE_END   0x100000u
+#define MAP_STAGE_LEN   (MAP_STAGE_END - MAP_XSTAGE)
+
+/* Where apps built for layout 3 were linked: those with a list of their addresses are moved from there (module/shelf.c). */
+#define MAP3_RUN        0x01E42000u
+#define MAP3_BIG        0x01E54000u
 #define MAP_FL(xip)     ((xip) - MAP_XIP + MAP_FLASH)
 
 /* Raised when the layout above or the core's hand-over changes: a patch needs the same number on both sides. */
-#define MAP_LAYOUT      3u
+#define MAP_LAYOUT      4u
+/* An app of the external flash made for layout 3 still runs: the interface it calls has not moved. */
+#define MAP_APP_LAYOUT_OK(l) ((l) == MAP_LAYOUT || (l) == 3u)
 
 /* The system's header, at MAP_SYSTEM (src/module/syshead.c). The core starts the system only with a good one. */
 #define SYS_MAGIC       0x3153554Fu     /* "OUS1" */

@@ -2,6 +2,10 @@
 // the radio, at most 60 characters (the radio shows 21 a row). Newest first. at: UTC, when it was written; it counts as
 // new for a radio whose build is older than that and a version that is newer. The apps' own are in appinfo.js (news).
 export const SYSTEM_NEWS = [
+  { at: '2026-12-08T09:20:00Z', text: 'App API: apps can save memory channels' },
+  { at: '2026-12-08T09:15:00Z', text: 'App API: apps can pick low or high transmit power' },
+  { at: '2026-12-08T09:10:00Z', text: 'App API: one app can open another' },
+  { at: '2026-12-08T09:00:00Z', text: 'More room for firmware (needs one cable update)' },
   { at: '2026-12-08T04:32:50Z', text: 'MORSE pauses cable input while it owns the paddles' },
   { at: '2026-12-08T02:23:00Z', text: 'WATERFALL tunes the VFO and no longer opens MORSE' },
   { at: '2026-12-08T01:20:41Z', text: 'MORSE works with a paddle plugged in at power-on' },

@@ -86,8 +86,8 @@ def main():
         fl = lambda x: x - 0x01E00000 + APP
         h = struct.pack('<8I', 0x314A554F, i['layout'], i['kind'], i['steps'], i['len'], i['crc'], i['old'], i['new']) + bytes(28)
         h += struct.pack('<I', zlib.crc32(h))
-        nor[fl(0x01E54000):fl(0x01E54000) + len(data)] = data
-        nor[fl(0x01E52000):fl(0x01E52000) + 64] = h
+        waiting_patch = data
+        nor[fl(0x01E69000):fl(0x01E69000) + 64] = h
         print('a patch of %d bytes, %d sectors, waits' % (len(data), i['steps']))
     state = {'sym': core, 'ticks': 0, 'what': ''}
     cpu, bus, p = m.cpu, m.bus, m.periph
@@ -99,6 +99,26 @@ def main():
         cpu.R[0] = v
         cpu.pc = cpu.rets
 
+    # The flash is read by driving pins: until its chip select, the clock, the data line and the LCD's chip select are
+    # outputs (DIR bit clear; inputs at reset), nothing is sent and the pulled-up MISO reads 0xFF. On a radio the
+    # core once read the waiting patch this way and dropped it (2026-12-08).
+    PA_DIR, PB_DIR = 0x1E5008, 0x1E5048
+    p.regs.setdefault(PA_DIR, 0xFFFFFFFF)
+    p.regs.setdefault(PB_DIR, 0xFFFFFFFF)
+
+    def core_ext_read(c):                       # the core reads the waiting patch from the external flash
+        if p.regs[PA_DIR] & 1 << 3 or p.regs[PB_DIR] & (1 << 0 | 1 << 1 | 1 << 5):
+            bus.write(c.R[1], bytes([255]) * c.R[2])
+            return ret()
+        off = c.R[0] - 0x0CA000
+        got = waiting_patch[off:off + c.R[2]] if a.patch else b''
+        bus.write(c.R[1], bytes(got) + bytes([255]) * (c.R[2] - len(got)))
+        ret()
+
+    for n, f in (('EXTFLASH_Read', core_ext_read),):
+        if n in core:
+            m.observe[core[n]] = f
+
     def sync(at, n):                             # the window shows the new bytes
         s = at & ~31
         e = (at + n + 31) & ~31
@@ -106,7 +126,7 @@ def main():
             xip[s - APP:e - APP] = crypt(s, bytes(nor[s:e]))
 
     def allowed(at, n):
-        ok = (0xA000 <= at and at + n <= 0x7B000) if state['sym'] is core else (0x3D000 <= at and at + n <= 0x7B000)
+        ok = (0xA000 <= at and at + n <= 0x7B000) if state['sym'] is core else (0x56000 <= at and at + n <= 0x7B000)
         if not ok:
             outside.append((at, n))
         return ok
@@ -216,7 +236,7 @@ def main():
             ret()
 
         def ext_ok(at, n):
-            good = at + n <= 0xB000 or 0xC000 <= at and at + n <= 0xD000 or 0xC0000 <= at and at + n <= 0xC8000 or 0x100000 <= at and at + n <= 0x200000
+            good = at + n <= 0xB000 or 0xC000 <= at and at + n <= 0xD000 or 0xC0000 <= at and at + n <= 0xC8000 or 0xC9000 <= at and at + n <= 0x100000 or 0x100000 <= at and at + n <= 0x200000
             if not good:
                 print('EXT WRITE OUTSIDE %x' % at, flush=True)
             return good
@@ -545,7 +565,7 @@ def main():
     if outside:
         print('writes outside: ' + str(outside[:4]))
     if a.patch and not a.held:
-        have = bytes(xip[0x6000:0x39000])
+        have = bytes(xip[0x6000:0x52000])
         print('the system in flash is the %s one' % ('new' if have == want else 'old' if have == old else 'DAMAGED'))
         ok &= have == want
     ok &= bytes(xip[0x100:0x6000]) == image[:0x5F00]

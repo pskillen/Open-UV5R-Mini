@@ -25,6 +25,8 @@
 #include "store/calib.h"
 #include "store/channels.h"
 #include "app/keys.h"
+#include "app/launch.h"
+#include "app/memory.h"
 #if KEYTEST_ENABLE
 #include "app/keytest.h"
 #endif
@@ -1864,6 +1866,44 @@ static void channel_show(int n)
 		RADIO_Apply();
 }
 
+/* app/memory.h: an app's writes to the memory channels. The channel on the screen follows. */
+static bool memory_put(uint16_t n, const Channel_t *ch)
+{
+#if SETTINGS_ENABLE_SAVE
+	if (!s_xf_ok || n >= CHANNEL_COUNT || PROGRAM_Busy() || RADIO_State() == RADIO_TX)
+		return false;
+	if (ch) {
+		if (!FREQ_OK(ch->rx) || ch->rx > FREQ_SAVED_MAX || (ch->tx && (!FREQ_OK(ch->tx) || ch->tx > FREQ_SAVED_MAX)))
+			return false;
+		if (CHANNEL_Save(n, ch) != 0)
+			return false;
+	} else if (CHANNEL_Delete(n) != 0) {
+		return false;
+	}
+	if (s_mr && s_ch == (int)n) {
+		int next = ch ? (int)n : CHANNEL_Next(s_ch, +1);
+
+		if (next >= 0) {
+			channel_show(next);
+		} else {                           /* no channel left: back to VFO */
+			s_mr = false;
+			s_ch = -1;
+			gVfo.tx_freq = 0;
+			gVfo.rx_only = false;
+			RADIO_Apply();
+		}
+	}
+	return true;
+#else
+	(void)n;
+	(void)ch;
+	return false;
+#endif
+}
+
+bool APP_MemorySave(uint16_t n, const Channel_t *ch) { return ch && memory_put(n, ch); }
+bool APP_MemoryRemove(uint16_t n) { return memory_put(n, 0); }
+
 static void entry_finish(void)
 {
 	if (s_mr) {
@@ -2852,6 +2892,7 @@ static void app_open(const AppDef_t *a)
 	IO_Open(a);                          /* and the pins, the wire and the clock (app/io.c) */
 	RF_Open(a);                          /* and the radio, if it declares APP_RF (app/rf.c) */
 	APPDATA_Open(a);                     /* and its own bytes in the flash, if it is on the shelf (app/appdata.c) */
+	LAUNCH_Opening(a);                   /* a message another app left for it (app/launch.c) */
 	a->enter();
 	go(SCREEN_APP);
 }
@@ -4925,7 +4966,7 @@ static void app_result(AppsResult_t r)
 	if (r != APPS_STAY) {
 		const AppDef_t *next;
 		app_close(r);
-		if ((next = TASKS_Chosen()) != 0)   /* TASK MANAGER: MENU on an app */
+		if ((next = TASKS_Chosen()) != 0 || (next = LAUNCH_Next()) != 0)   /* TASK MANAGER, or the app asked for one */
 			app_open(next);
 	}
 }
