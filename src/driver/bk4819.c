@@ -8,6 +8,7 @@
 #include "variant.h"
 #include "driver/gpio.h"
 #include "driver/system.h"
+#include "store/calib.h"
 
 #define BUS_DELAY() SYSTEM_DelayUs(1) /* stock: sub_01E3E042(5) */
 
@@ -135,6 +136,7 @@ void BK4819_SetMode(BK4819_Mode_t mode)
 
 void BK4819_SetFrequency(uint32_t freq_10hz)
 {
+	freq_10hz = CALIB_TrimFreq(freq_10hz);
 	BK4819_WriteRegister(BK4819_REG_38, freq_10hz & 0xFFFF);
 	BK4819_WriteRegister(BK4819_REG_39, freq_10hz >> 16);
 }

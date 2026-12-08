@@ -13,8 +13,8 @@ and section 10 decides it.
 
 | Option | Room | Wear | Notes |
 | --- | --- | --- | --- |
-| A. `VM` (the stock settings area, `0x94000`–`0xFE000`) | ~400 KB, shared with every setting | 4 KB sectors, the same as the shelf | Never erased by us; a new key in it must not collide with a stock one, and a power cut in the middle must not lose the radio's settings |
-| B. `PRCT` | no | — | **No**: protected, calibration. Rule 6 of `AGENTS.md` forbids it |
+| A. `VM` (JieLi SDK state, `0x94000`–`0xFE000`) | ~400 KB, shared with the SDK's records | 4 KB sectors, the same as the shelf | Never erased by us; a new key in it must not collide with a stock one, and a power cut in the middle must not lose the pairings, FM presets or volume |
+| B. `PRCT` | no | — | **No**: it holds the app area, the voice prompts, the resource files and the per-radio record, not the RF calibration (that is on the external flash at `0xF000`). Rule 6 of `AGENTS.md` forbids it |
 | C. The external flash's `STORE_LO` block (0xA800, `STORE_Put`) | a few sectors today | 4 KB sectors | Its own area, away from channels; `STORE_Put` is one value at a time and has no journal |
 | D. A part of the app's own RAM kept while the radio is on | 0 | none | Nothing survives a power cycle; the apps that need that already have it (`APP_Background`, `gFindHub`) |
 | E. The shelf's cache area (the external flash, per app) | the app's own sectors | 4 KB sectors, as the copies | The cache writes go round so that no sector wears first ("minimize flash wear", Sean 2026-12-03); app data would follow the same rule |

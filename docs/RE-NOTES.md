@@ -390,9 +390,10 @@ V0.04); the V0.27 code agrees where checked here:
 | `0xF000` / `0xF080` / `0xF040` | PA bias frames for power index 0 (High), 1 (Low), 2; each four 16-byte rows: +0x00 UHF ((MHz − 400) / 10), +0x10 VHF ((MHz − 130) / 3, at most 15), +0x20 200 MHz band ((MHz − 200) / 5), +0x30 350 MHz band ((MHz − 350) / 5, zero = no TX) | row pointer tables at `0x01E6574C` (by band, then power index) and the index sums at `0x01E50522`–`0x01E505F2` |
 | | `REG_36` = bias << 8 \| gain; gain `0xFF` / `0xD7` / `0xFF` by power index; bias 0 = `0x007F` (PA off) | `sub_01E4DA78`, table `0x01E5DF02` |
 | `0xF0C0` / `0xF0D0` | squelch open / close thresholds, levels 0–9, written to `REG_78` minus a per-frequency offset | (Codeplug Studio) |
-| `0xF0E0`, `0xF0F0`, `0xF100`, `0xF110` | squelch offsets: UHF, VHF, 200 MHz, 350 MHz | (Codeplug Studio) |
+| `0xF0E0`, `0xF0F0`, `0xF100`, `0xF110` | squelch offsets: UHF, VHF, 200 MHz, 350 MHz. Below 130 MHz and at 180–199 MHz the open threshold is `0xF0C9` minus `0xF0F0` (the first VHF offset, not the one the frequency indexes), close = open − 3 | (Codeplug Studio); the out-of-band case `sub_01E50F1C`, seen at 120, 185 and 195 MHz |
 | `0xF200` | battery level thresholds, 6 bytes | (Codeplug Studio) |
-| `0xF210`–`0xF216` | mic sensitivity, sub-tone levels, AF gain, frequency trim index | (Codeplug Studio) |
+| `0xF210`–`0xF215` | mic sensitivity, sub-tone levels, AF gain | (Codeplug Studio) |
+| `0xF216` | frequency trim index `i`, 0 to 16, 8 = none; 17 or more (including `0xFF`) is treated as 8. Every `REG_38`/`REG_39` write is moved by `d = f * 5 * abs(i - 8) / 10,000,000` (`f` in 10 Hz units, 32-bit, truncated): `f - d` for `i < 8`, `f + d` for `i > 8`. Stock reads it from a 17-entry table `40 35 … 5 0 5 … 40`, which is `5 * abs(i - 8)`. The same on all three stock versions. Stock also adds it to the frequency it reads back from `REG_0D`/`REG_0E` in its frequency search; ours reads none back | `sub_01E4D730` (V0.27), `sub_01E4D90A` (V0.04), `sub_01E4D900` (V0.05) |
 | `0xF230` | BCD band limits for the programming software; not used by the radio | `sub_01E4CCDA` reads it for the clone reply |
 
 The menu offers "High" and "Low" only (strings at `0x01E5C1EC`). Read with our own code (`src/store/calib.c`) from a dump of
@@ -410,7 +411,8 @@ stock's own formula (level 1 at −122 dBm, 2.5 dB a level, 3 counts of close hy
 fewer than 16 counts, and the calibrated table otherwise.
 
 Internal flash `0x93000` (the sector before `VM`) is 4 KB of high-entropy data, not this table, and the app
-never reads it directly. It may be JieLi's own factory data. `VM` itself holds only a few short JieLi records
+never reads it directly. It may be JieLi's own factory data; its last 32 bytes (`0x93FE0` NRF, `0x94FE0` NRFB) are
+the per-radio record at the end of `PRCT`. `VM` itself holds only a few short JieLi records
 (`0x94000`–`0x94174` on this radio). Keep both untouched (AGENTS.md rule 6).
 
 The other areas of one radio's dump (2026-11-21): `0x8C000`–`0xC0000` and `0xC9000`–`0x200000` are blank, the power-on picture is
@@ -583,8 +585,8 @@ Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`)
 | --- | --- | --- |
 | `.ufw` size, SHA-256 | 504,832, `811b4b37…9128` | 520,192, `02419efb…f74e` |
 | `app.bin` length | 0x77AC8 | 0x77D1C (+596 bytes) |
-| `PRCT` (protected, includes calibration) | @0x1000 len 0x93000 | @0x1000 len 0x94000 |
-| `VM` (settings) | @0x94000 len 0x6A000 | @0x95000 len 0x68000 |
+| `PRCT` (the app area, stock data, and the per-radio record at its end; no RF calibration) | @0x1000 len 0x93000 | @0x1000 len 0x94000 |
+| `VM` (JieLi SDK state) | @0x94000 len 0x6A000 | @0x95000 len 0x68000 |
 | `ota.bin` (loader) | blank, 0x200 | a loader, 0x3D27 |
 | `uboot.boot`, `isd_config.ini` | identical | identical |
 | Code functions (lifted) | 2,032 | 1,974 |
@@ -599,8 +601,8 @@ Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`)
   1–4 bytes. The keypad and BK4819 pins are the same.
 - **One BK4819 setting differs.** `BK4819_TxRxSwitch` writes 0x1D0F on NRF and 0x9D1F on NRFB (two more bits set).
   `KEYBOARD_Poll` gains a constant 0x309.
-- **Never flash one kind's file on the other.** The update refuses it (MM9PDY), and the settings and the end of the
-  protected area sit 4 KB apart: a cross-flashed radio could lose its settings or its calibration.
+- **Never flash one kind's file on the other.** The update refuses it (MM9PDY), and the VM areas, the end of the
+  protected area and the loader's slot sit 4 KB apart. The RF calibration (external flash `0xF000`) does not move.
 - **Our NRFB build (2026-11-28, `make nrfb`, `src/variant/nrfb.c`).** The internal VM area from NRFB's own
   app-area directory: `VM` 0x95000 len 0x68000 (ends 0xFD000, 4 KB short of BTIF, which stays at 0xFE000 as on
   NRF). The stock V0.04 loader allocator (NRF `sub_01E42AF2` = NRFB `sub_01E42AC0`; ioctl `sub_01E42232`, VM
@@ -702,7 +704,7 @@ ESP32 sending JieLi's USB_KEY) and kagaimiq's [jl-uboot-tool](https://github.com
   | --- | --- |
   | `0x7C000`–`0x93000` | Sound resources: a directory of about 186 JieLi `.wtg` (compressed voice) and `.sin` (tone) files, named like `C32.wtg` and `E0.wtg` (probably the Chinese and English voice prompts). Encrypted with the app's key stream (chip key, block key counted from `0x4000`). Written at the factory |
   | `0x93000` | One sector of high-entropy data, unique to each radio. Not the radio calibration after all: that is in the external flash at `0xF000` (peripheral sweep) |
-  | `0x94000` | Start of `VM` (settings); the rest of `VM` was blank |
+  | `0x94000` | Start of `VM` (JieLi SDK state); the rest of `VM` was blank |
   | `0xFE000` | `BTIF` (Bluetooth info) |
 
   So no stock file holds a radio's calibration or its voice prompts: a backup from the radio itself is the only copy.

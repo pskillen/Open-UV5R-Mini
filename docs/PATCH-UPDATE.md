@@ -241,7 +241,7 @@ On the remote's link (`src/app/monitor.c`), in builds with `ENABLE_REMOTE`. Ever
 | Bad link | each line has a check and is sent again when it doesn't match; CRC over everything, and the whole piece again (3 times) when that fails |
 | Power cut | see above; every point was cut in `tests/patch_host.py` |
 | The update mode | not in reach of any of it |
-| Calibration and settings | outside every window |
+| RF calibration (external flash) and settings | outside every window |
 
 Lines go one at a time. Sean's radio refused every app with `crc` (2026-11-28): the senders were 2 or 3 lines ahead, the
 radio's receiver is restarted after each answer (`UART_Send`), and a restart while bytes come in loses one; the lines had no

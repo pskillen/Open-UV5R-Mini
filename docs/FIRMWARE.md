@@ -18,7 +18,7 @@ JieLi "ENC": each byte is XORed with the low byte of a CRC16-CCITT LFSR, which t
 3. **App area** (from flash 0x3000): each 32-byte block encrypted with
    `key = 0xB50F ^ (((addr - 0x3000) >> 2) & 0xFFFF)` (chip key `0xB50F`)
    - `app.bin` @0x100 len 0x77AC8, **runs at `0x01E00100`** (flash mapped at 0x01E00000)
-   - `VM` @0x94000 len 0x6A000 (settings storage)
+   - `VM` @0x94000 len 0x6A000 (JieLi SDK state: Bluetooth pairings, FM presets, volume; not the RF calibration or our settings)
    - `PRCT` @0x1000 len 0x93000, `BTIF` @0xFE000 len 0x1000
 
 ## app.bin
