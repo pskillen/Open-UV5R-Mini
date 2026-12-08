@@ -488,6 +488,7 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] `ENABLE_DEBUGGING=1` build starts
 - \[-\] NRFB radio (stock V0.04): flash from the page with NRFB picked, then the same list from section 1. A user did: it starts, CALIB OK ([issue 1](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/1), 2026-12-03); the rest of the list not reported yet
 - [ ] NRFB: the microphone is as loud as on stock V0.04 (the 6-bit gain), and the V0.04-only init registers did not make receive or transmit worse
+- [ ] NRFB (test build `nrfb-init`, on Clear, V0.05): the BK4819 start-up values are stock V0.04's. In SDR Workbench against the build before: a weak station on 145 and 435 MHz is received as well or better, and transmit deviation on the SDR is as before or nearer stock; CW and AM FIX (airband) still work
 - [ ] NRFB: back to stock V0.04 from the page
 - [ ] Receive (1.0.22): a station that gets much weaker mid-transmission but keeps the squelch open is still heard
 - [ ] NRFB V0.05: flash from the page with stock V0.05 picked: it starts, CALIB OK, receive and transmit

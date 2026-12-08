@@ -616,14 +616,38 @@ Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`)
   2026-12-05, which made the microphone quieter). The V0.04 init (`0x01E4701C`, `0x01E4713A`-`0x01E47242`) also writes
   16 registers our V0.27-derived sequence does not, now in `init_extra` (`src/variant/nrfb.c`): 0x17 0x7829,
   0x1C 0x0422, 0x1D 0x2AAB, 0x1E 0x4C58, 0x25 0x6DBA, 0x29 0xAA00, 0x2C 0x0022, 0x2F 0x9890, 0x3A 0x9A7C,
-  0x46 0x6050, 0x4C 0xE520, 0x4D 0xA015, 0x4E 0x5C10, 0x53 0x2028, 0x73 0x6681, 0x7E 0x303E (0x4D/0x4E are
-  rewritten by the squelch set-up). It gives 15 registers we do write different values (0x10-0x14, 0x1F, 0x28, 0x2A,
-  0x3E, 0x40, 0x48, 0x49, 0x4F, 0x7B, 0x7D: e.g. 0x7D is 0xE912, ours 0xE952) and leaves out 8 NRF writes (0x21,
-  0x26, 0x54, 0x55, 0x5C, 0x5D, 0x72, 0x75); neither is settled. Not used yet: the V0.04-only audio filter selectors at 0xF21B-0xF21E, and `KEYBOARD_Poll`'s
-  extra constant 0x309. MM9PDY's NRFB to-stock patch 1.0.0 gives the flashable base (his L1-v2 loader, which
+  0x46 0x6050, 0x4C 0xE520, 0x4D 0xA015, 0x4E 0x5C10, 0x53 0x2028, 0x73 0x6681, 0x7E 0x303E. The values our
+  V0.27-derived list writes differently from V0.04's, and what is done about them, are in "NRFB radios set up as
+  stock" below. Not used: `KEYBOARD_Poll`'s extra constant 0x309. MM9PDY's NRFB to-stock patch 1.0.0 gives the flashable base (his L1-v2 loader, which
   refuses a radio of the other layout with 0x8F).
 - **Version numbers are two separate lines**, not one sequence: there's no evidence which is newer, and neither
   image holds a build date.
+
+### NRFB radios set up as stock (V0.04 and V0.05)
+
+Facts from the stock V0.04 app run in an emulator and read from its listing; V0.05's init, filter routine and
+calibration readers equal V0.04's (byte compares, `0x01E47012` for the init). Our NRFB build now ends its start-up
+with the registers V0.04's init leaves, and sets the receive and transmit registers the way V0.04 does (below). NRF
+keeps V0.27's values. The kind is chosen at link time: `src/variant/nrfb.c` holds NRFB's values, `nrf.c` NRF's.
+
+**Start-up** (V0.04 init `0x01E4701C`, called from `0x01E4A854`, no RF write before it; 64 writes). The final value of
+each register our V0.27-derived list in `BK4819_Init` sets differently:
+
+| Reg | V0.04 | Ours before | Reg | V0.04 | Ours before |
+| --- | --- | --- | --- | --- | --- |
+| `10` | `0x0318` | `0x007A` | `2A` | `0x6600` | `0x4F18` |
+| `11` | `0x033A` | `0x027B` | `3E` | `0x94C6` | `0xA037` |
+| `12` | `0x03DB` | `0x037B` | `49` | `0x2A32` | `0x2A38` |
+| `13` | `0x03DE` | `0x03BE` | `4F` | `0x2A28` | `0x3732` |
+| `14` | `0x0210` | `0x0019` | `7B` | `0x73DC` | `0x8420` |
+| `1F` | `0x1657` | `0x5454` | `7D` | `0xE912` | `0xE952` |
+| `28` | `0x0B40` | `0x6B38` | | | |
+
+`REG_40` is a read-modify-write in V0.04 as in ours: `(REG_40 & 0xF000) | 0x050A` (ours `0x04D2`). A plain write clears
+bit 12 and the radio transmits a bare carrier. `REG_47` and `REG_48` are written by the init too but rewritten by
+`BK4819_SetAF` and the volume, so they are left. We also write `21`, `26`, `5C`, `5D`, `72` and `36`, which V0.04's init
+does not; they stay. AM FIX puts `REG_13` back to the init value on leaving, `0x03DE` on NRFB (`0x03BE` on NRF).
+Nothing calls `BK4819_SetupSquelch`, so `4D` and `4E` keep their init values on both kinds.
 
 ## How MM9PDY's patches make room (1.1.0, NRF)
 
