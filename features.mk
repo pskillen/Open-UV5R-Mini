@@ -127,7 +127,7 @@ ENABLE_INPUT        ?= 1
 
 # Zones (src/app/zones.c): Up, Down and the channel scan stay inside the zone each side is in, from the zone table Codeplug
 # Studio writes (docs/ZONES-FORMAT.md); the ZONES app picks the zone. Off: src/app/zones.c is not built, the keys walk every
-# channel as before and SYS_Feature answers NULL for the zones table (id 8).
+# channel as before and SYS_Feature answers NULL for the zones table (id 10).
 ENABLE_ZONES        ?= 1
 
 FEATURE_FLAGS := -DINPUT_ENABLE=$(ENABLE_INPUT) -DZONES_ENABLE=$(ENABLE_ZONES) -DPROGRAM_ENABLE=$(ENABLE_CHIRP) -DPROGRAM_SCREEN_TEST=$(ENABLE_SCREEN_TEST) \

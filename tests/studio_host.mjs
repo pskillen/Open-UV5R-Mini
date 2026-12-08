@@ -16,7 +16,9 @@
 // Checks: Read equals the flash; model and stock detection; an unchanged Write erases and changes nothing; an
 // edited Write lands in flash and nothing at or past 0xB000 (calibration 0xF000) changes; a second Read returns what
 // was written; the zones sector (setZoneIntent, then a Write puts Studio's table at 0xC000: write verify passes, the
-// flash holds the encoded table, a shorter table leaves no stale bytes, nothing else changes); and the re-handshake timing of docs/TESTING.md (Studio re-handshakes after its layout's
+// flash holds the encoded table, a shorter table leaves no stale bytes, nothing else changes; then the system's zones
+// code (tests/zones_host.c) on that flash: the stamp, a saved zone restored, Up and Down and the scan map in the zone, a
+// rewritten table not covered by the old record); and the re-handshake timing of docs/TESTING.md (Studio re-handshakes after its layout's
 // sessionEndedAfterMs, Open ends its session after 3 s of quiet; the expectation is derived from both).
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -48,6 +50,12 @@ execFileSync('gcc', ['-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror', '-pthre
   '-DCHANNELS_HOST_TEST', '-DSETTINGS_ENABLE_SAVE=1', '-DPROGRAM_BT=0', '-I', join(ROOT, 'src'), '-o', exe,
   join(ROOT, 'tests', 'studio_host.c'), src('app', 'program.c'), src('app', 'serial.c'), src('app', 'serialguard.c'),
   src('store', 'settings.c'), src('radio', 'tones.c')], { stdio: 'inherit' });
+
+// The system's part of zones (tests/zones_host.c): zones.c and channels.c on the flash a Studio write left.
+const zonesExe = join(OUT, 'zones_host');
+execFileSync('gcc', ['-std=c11', '-O1', '-Wall', '-Wextra', '-Werror', '-DCHANNELS_HOST_TEST', '-DSETTINGS_ENABLE_SAVE=1',
+  '-I', join(ROOT, 'src'), '-o', zonesExe, join(ROOT, 'tests', 'zones_host.c'), src('app', 'zones.c'), src('store', 'channels.c'),
+  src('radio', 'tones.c')], { stdio: 'inherit' });
 
 const esbuild = createRequire(join(studio, 'package.json'))('esbuild');
 const bundle = join(OUT, 'studio_radio_io.mjs');
@@ -345,6 +353,35 @@ async function s2all() {
 }
 
 // ---------------------------------------------------------------------------------------------- zones sector
+/** Run the system's zones code (tests/zones_host.c) on a flash file; answers one line per command. */
+function zonesHost(flashFile, commands) {
+  const out = execFileSync(zonesExe, ['--flash', flashFile], { input: commands.join('\n') + '\n' }).toString().split('\n');
+  return out.slice(0, commands.length);
+}
+
+/** Slot n is a channel as store/channels.c reads it: not FF, an RX frequency in BCD that is not zero. */
+function liveSlot(flash, n) {
+  const r = flash.subarray(n * 32, n * 32 + 4);
+  if (r[0] === 0xff) return false;
+  let v = 0;
+  for (let i = 3; i >= 0; i--) {
+    const hi = r[i] >> 4, lo = r[i] & 15;
+    if (hi > 9 || lo > 9) return false;
+    v = v * 100 + hi * 10 + lo;
+  }
+  return v !== 0;
+}
+
+/** The 32-byte zones record (app/zones.c): 'Z', 1, zone A, zone B, the stamp, scan values 0xFFFF, a check byte. */
+function zonesRecord(a, b, stamp) {
+  const r = Buffer.alloc(32);
+  r[0] = 0x5a; r[1] = 1; r[2] = a; r[3] = b;
+  r.writeUInt32LE(stamp, 4);
+  r.writeUInt16LE(0xffff, 8); r.writeUInt16LE(0xffff, 10);
+  r[31] = (0x5a + r.subarray(0, 31).reduce((x, y) => x + y, 0)) & 0xff;
+  return r;
+}
+
 async function zonesWrite() {
   console.log('--- zones sector: Uv5rMiniProtocol.setZoneIntent then upload writes the table at 0xC000');
   const radio = new Radio(startFlash());
@@ -381,6 +418,45 @@ async function zonesWrite() {
     const p3 = await connect(radio);
     const t3 = await p3.readZoneTable({});
     check('zones: a fresh session reads the table back', eq(t3, enc.sector));
+    // the system's side, on the flash Studio left: the app's stamp (the table's CRC fields), a saved zone, a restart
+    {
+      const slotsOf = intent.zones.map((z) => new Set(z.slotIndexes));
+      const live = [...Array(999).keys()].filter((n) => liveSlot(after.flash, n));
+      const members = (zone) => live.filter((n) => slotsOf[zone - 1].has(n));
+      const stampLine = zonesHost(radio.dumpFile, ['stamp'])[0].split(' ');
+      const stamp = Number(stampLine[1]);
+      const tableCrc = after.flash[0xc03e] | after.flash[0xc03f] << 8;
+      const scanCrc = after.flash[0xc04e] | after.flash[0xc04f] << 8;
+      check('zones hook: the stamp is the table CRC (low half) and the scan block CRC (high half) the write left', stamp === ((scanCrc << 16) | tableCrc) >>> 0, `stamp ${stamp}`);
+      const first = (zone, from, dir) => {
+        const m = members(zone);
+        if (!m.length) return null;
+        return dir > 0 ? (m.find((n) => n > from) ?? m[0]) : ([...m].reverse().find((n) => n < from) ?? m[m.length - 1]);
+      };
+      const r = zonesHost(radio.dumpFile, ['load', 'get 0', 'set 0 2 65535 ' + stamp, 'set 1 4 65535 ' + stamp, 'load', 'get 0', 'get 1',
+        'next 0 -1 1', 'next 0 5 1', 'next 0 5 -1', 'next 1 -1 1', 'scan 0', 'get 0']);
+      check('zones hook: with no record both sides are in ALL CHANNELS', r[1] === 'get 0 0', r[1]);
+      check('zones hook: ZONE TWO and FOURTH saved, then restored after a load', r[5] === 'get 2 ' + stamp && r[6] === 'get 4 ' + stamp, r[5] + ' / ' + r[6]);
+      const z2 = members(2);
+      check('zones hook: the live channels of ZONE TWO are among Studio\'s slots 2 5 7 9 10', z2.every((n) => [2, 5, 7, 9, 10].includes(n)), `live members ${z2}`);
+      if (z2.length) {
+        check('zones hook: Up from nowhere lands on ZONE TWO\'s first live member', r[7] === `next ${first(2, -1, 1)}`, r[7]);
+        check('zones hook: Up and Down from channel 6 step inside ZONE TWO', r[8] === `next ${first(2, 5, 1)}` && r[9] === `next ${first(2, 5, -1)}`, r[8] + ' / ' + r[9]);
+        const sc = r[11].split(' ');
+        check('zones hook: the scan map of ZONE TWO holds its live members', sc[1] === '1' && sc[2].length === 250, sc.slice(0, 2).join(' '));
+      }
+      const m4 = members(4);
+      if (m4.length) check('zones hook: side B in FOURTH steps to its member', r[10] === `next ${m4[0]}`, r[10]);
+      else check('zones hook: side B in FOURTH with no live member answers the next channel', Number(r[10].split(' ')[1]) === live[0], r[10]);
+      // a Write with another table changes the stamp: the saved zones are not applied to it
+      const otherTable = S.encodeUv5rMiniZoneWrite({ zones: [{ name: 'OTHER', slotIndexes: [2, 5] }] });
+      const f2 = Buffer.from(after.flash);
+      f2.set(otherTable.sector, 0xc000);
+      const f2file = radio.dumpFile + '.other';
+      writeFileSync(f2file, f2);
+      const r2 = zonesHost(f2file, ['w 0xA920 ' + Buffer.from(zonesRecord(2, 4, stamp)).toString('hex'), 'load', 'get 0', 'get 1']);
+      check('zones hook: a table Studio rewrote differently is not covered by the old record: ALL CHANNELS', r2[2].startsWith('get 0 ') && r2[3].startsWith('get 0 '), r2[2] + ' / ' + r2[3]);
+    }
     const z = S.decodeUv5rMiniZoneRead(t3);
     console.log('    decoded:', JSON.stringify(z).slice(0, 200));
     // a second, shorter table over the first

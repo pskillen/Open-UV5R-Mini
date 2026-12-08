@@ -258,6 +258,7 @@ check:
 	$(PYTHON) tools/mkappapi.py --check
 	$(PYTHON) tests/appdata_host.py
 	$(PYTHON) tests/featureoff_host.py
+	$(PYTHON) tests/zones_host.py
 	$(PYTHON) tests/serial_session_host.py
 	$(PYTHON) tests/io_host.py
 	$(PYTHON) tests/fence_host.py
@@ -278,6 +279,7 @@ check:
 	gcc -fsyntax-only -std=c11 -Wall -Wextra -Wno-int-to-pointer-cast -Isrc -DSPLIT_IMAGE=1 $(FEATURE_FLAGS) $(SRC)
 	gcc -fsyntax-only -std=c11 -Wall -Wextra -Isrc -DSPLIT_IMAGE=1 -DCORE_BUILD=1 $(CORE_SRC)
 	gcc -fsyntax-only -std=c11 -Wall -Wextra -Isrc $(filter-out -DINPUT_ENABLE=%,$(FEATURE_FLAGS)) -DINPUT_ENABLE=0 $(SRC)
+	gcc -fsyntax-only -std=c11 -Wall -Wextra -Isrc $(filter-out -DZONES_ENABLE=%,$(FEATURE_FLAGS)) -DZONES_ENABLE=0 $(SRC)
 	gcc -fsyntax-only -std=c11 -Wall -Wextra -Isrc src/variant/nrfb.c
 
 clean:
