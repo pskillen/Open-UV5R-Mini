@@ -80,7 +80,7 @@ class Emu extends LineLink {
   async until(f, ms, why) { const t = await this.up(); while (!f() && await this.up() - t < ms) for (let i = 0; i < 10; i++) await this.cmd('ping'); return check(!!f(), why); }
   async key(k) { await this.cmd(`key ${k} 70`); await this.wait(200); }
   async digits(t) { await this.key('#'); for (const c of t) await this.key(c); }
-  hear(hex) { this.p.stdin.write(`FSK ${hex}\n`); }
+  hear(hex, badCrc = false) { this.p.stdin.write(`FSK ${hex}${badCrc ? ' bad' : ''}\n`); }      // badCrc: the chip's CRC result (REG_0B bit 4) is clear
   async rows() { const out = []; for (const s of (await readConf(this)).sections) out.push(...await readSection(this, s.id)); return out; }
   async set(n, what) { const r = (await this.rows()).find(x => x.name === n), o = await readOptions(this, r); await putSetting(this, r.id, o.indexOf(what)); }
   async home() { for (let i = 0; i < 5 && !(await this.state()).includes('screen MAIN'); i++) await this.key('EXIT'); }
@@ -186,6 +186,13 @@ n = r.text.length;
 r.hear(Buffer.alloc(72, 0x81).toString('hex'));
 await r.wait(1500);
 check(r.text.length === n, 'K5: rubbish is not shown');
+// the chip checks the CRC (REG_5C bit 6) and says so in REG_0B bit 4 on RX done: a printable packet whose CRC failed is dropped
+const k5 = Buffer.concat([Buffer.from('Bad crc'), Buffer.alloc(65)]).toString('hex');
+r.hear(k5, true);
+await r.wait(2500);
+check(r.text.length === n && !r.text.includes('BAD CRC'), 'K5: a printable packet whose CRC failed is not shown');
+r.hear(k5);
+await r.until(() => r.text.includes('BAD CRC'), 4000, 'K5: the same packet with a good CRC is shown');
 await r.key('*');
 await r.home();
 
