@@ -176,6 +176,7 @@ jl-uboot-tool. Make it again after every build.
 make check
 python tests/update_host.py      # update mode against the real flasher
 python tests/chirp_host.py       # CHIRP's own driver against our programming mode (needs a CHIRP checkout)
+node tests/studio_host.mjs       # Codeplug Studio's own UV-5R Mini code against it (needs a codeplug-studio checkout, `npm ci`)
 python tests/settings_host.py    # saving, against your flash dump if you have one
 ```
 

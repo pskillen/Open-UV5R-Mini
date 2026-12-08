@@ -1,0 +1,340 @@
+#!/usr/bin/env node
+// Run Codeplug Studio's own, unchanged UV-5R Mini radio-io code against our programming mode (src/app/program.c)
+// on the PC, the way tests/chirp_host.py runs CHIRP's driver.
+//
+//   node tests/studio_host.mjs [--studio PATH_TO_CODEPLUG_STUDIO_CHECKOUT]
+//
+// Needs a checkout of Codeplug Studio with `npm ci` done (default: ../codeplug-studio next to this repo, or the
+// STUDIO environment variable), node 20+ and a host gcc. Nothing in the Studio checkout is changed: its TypeScript
+// is bundled into build/host with the esbuild it already has, using its own tsconfig paths.
+//
+// What runs: Studio's Uv5rMiniProtocol (the stock target, radio-io-uv5r-mini): connect (ident + F/M/SEND! magics,
+// model check for 5RMINI), download, firmware detection, decode, encode over the prior image, upload. The radio is
+// tests/studio_host.c: program.c built for the PC behind a byte stream, with chirp_host.c's fake external flash.
+// Time is real, because Studio's timers (session idle, ACK waits) are real; the session cases run side by side.
+//
+// Checks: Read equals the flash; model and stock detection; an unchanged Write erases and changes nothing; an
+// edited Write lands in flash and nothing at or past 0xB000 (calibration 0xF000) changes; a second Read returns what
+// was written; and the re-handshake timing of docs/TESTING.md (Studio re-handshakes 2.5 s after its last
+// frame, Open ends its session after 3 s of quiet).
+import { spawn, execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const OUT = join(ROOT, 'build', 'host');
+const FLASH = 0x200000;
+
+function arg(name) {
+  const i = process.argv.indexOf(name);
+  return i >= 0 ? process.argv[i + 1] : undefined;
+}
+
+const studio = resolve(arg('--studio') ?? process.env.STUDIO ?? join(dirname(ROOT), 'codeplug-studio'));
+const R = join(studio, 'src', 'integrations', 'radio-io');
+if (!existsSync(join(R, 'radios', 'uv5r-mini', 'protocol.ts')) || !existsSync(join(studio, 'node_modules', 'esbuild'))) {
+  console.log(`SKIPPED: no Codeplug Studio checkout with node_modules at ${studio} (git clone, npm ci; or --studio PATH)`);
+  process.exit(0);
+}
+
+// ---------------------------------------------------------------------------------------------- build
+mkdirSync(OUT, { recursive: true });
+const exe = join(OUT, 'studio_host');
+const src = (...p) => join(ROOT, 'src', ...p);
+execFileSync('gcc', ['-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread', '-DPROGRAM_HOST_TEST',
+  '-DCHANNELS_HOST_TEST', '-DSETTINGS_ENABLE_SAVE=1', '-DPROGRAM_BT=0', '-I', join(ROOT, 'src'), '-o', exe,
+  join(ROOT, 'tests', 'studio_host.c'), src('app', 'program.c'), src('app', 'serial.c'), src('app', 'serialguard.c'),
+  src('store', 'settings.c'), src('radio', 'tones.c')], { stdio: 'inherit' });
+
+const esbuild = createRequire(join(studio, 'package.json'))('esbuild');
+const bundle = join(OUT, 'studio_radio_io.mjs');
+await esbuild.build({
+  stdin: {
+    contents: `
+export { Uv5rMiniProtocol } from '${R}/radios/uv5r-mini/protocol.ts';
+export { UV5R_MINI_LAYOUT } from '${R}/radios/uv17pro-family/layout.ts';
+export { uv5rMiniProfileIdForDetection } from '${R}/radios/uv5r-mini/firmwareDetect.ts';
+export { createRealisticPriorImage } from '${R}/radios/uv5r-mini/__fixtures__/realisticPriorImage.ts';
+export { memoryMapFromBytes } from '${R}/kit/memoryMap.ts';
+export { RadioTimeoutError } from '${R}/kit/errors.ts';
+`,
+    resolveDir: studio,
+    loader: 'ts',
+  },
+  bundle: true, platform: 'node', format: 'esm', outfile: bundle, tsconfig: join(studio, 'tsconfig.app.json'),
+  logLevel: 'warning', define: { __BUILD_ENV__: '"test"' },
+});
+const S = await import(bundle);
+const layout = S.UV5R_MINI_LAYOUT;
+
+// ---------------------------------------------------------------------------------------------- the fake radio
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let seq = 0;
+
+/** One radio process: the serial port Studio sees (BytePipe) and the test's control line. */
+class Radio {
+  constructor(flashImage) {
+    const file = join(OUT, `studio_host_${process.pid}_${seq++}.flash`);
+    writeFileSync(file, flashImage);
+    this.child = spawn(exe, ['--flash', file, '--seed'], { stdio: ['pipe', 'pipe', 'inherit', 'pipe'] });
+    this.buf = Buffer.alloc(0);
+    this.waiters = [];
+    this.sent = 0;
+    this.received = 0;
+    this.child.stdout.on('data', (d) => {
+      this.buf = Buffer.concat([this.buf, d]);
+      this.received += d.length;
+      this.waiters.splice(0).forEach((w) => w());
+    });
+    this.ctlBuf = '';
+    this.ctlWait = null;
+    this.child.stdio[3].on('data', (d) => {
+      this.ctlBuf += d;
+      const nl = this.ctlBuf.indexOf('\n');
+      if (nl >= 0 && this.ctlWait) {
+        const line = this.ctlBuf.slice(0, nl);
+        this.ctlBuf = this.ctlBuf.slice(nl + 1);
+        this.ctlWait(line);
+      }
+    });
+    this.dumpFile = file + '.dump';
+  }
+
+  // BytePipe, as Studio's Web Serial pipe: writes go out, readExact waits up to the timeout.
+  async write(data) {
+    this.sent += data.length;
+    this.child.stdin.write(Buffer.from(data));
+  }
+
+  async readExact(n, timeoutMs) {
+    const end = Date.now() + timeoutMs;
+    while (this.buf.length < n) {
+      const left = end - Date.now();
+      if (left <= 0) throw new S.RadioTimeoutError(`needed ${n}, have ${this.buf.length}`);
+      await new Promise((res) => {
+        const t = setTimeout(res, left);
+        this.waiters.push(() => { clearTimeout(t); res(); });
+      });
+    }
+    const out = new Uint8Array(this.buf.subarray(0, n));
+    this.buf = this.buf.subarray(n);
+    return out;
+  }
+
+  async flush() { this.buf = Buffer.alloc(0); }
+  async close() {}
+
+  /** { erases, programs, refused, bad, sessions, flash } from the radio process. */
+  async state() {
+    const line = await new Promise((res) => {
+      this.ctlWait = res;
+      this.child.stdio[3].write(`dump ${this.dumpFile}\n`);
+    });
+    const [erases, programs, refused, bad, sessions] = line.trim().split(' ').map(Number);
+    return { erases, programs, refused, bad, sessions, flash: readFileSync(this.dumpFile) };
+  }
+
+  /** Close the session by sending END, as a friendly client would, and wait until the radio has left it. */
+  async endSession() {
+    const n = (await this.state()).sessions;
+    await this.write(Uint8Array.of(0x45));
+    for (let i = 0; i < 100; i++) {
+      if ((await this.state()).sessions > n) return;
+      await sleep(50);
+    }
+    throw new Error('session did not end');
+  }
+
+  kill() { this.child.kill(); }
+}
+
+// ---------------------------------------------------------------------------------------------- the data
+const prior = S.createRealisticPriorImage();          // Studio's synthetic image: channels and DTMF, no real radio's bytes
+const REGIONS = layout.memStarts.map((start, i) => ({
+  start, size: layout.memSizes[i], packed: layout.memSizes.slice(0, i).reduce((a, b) => a + b, 0),
+}));
+const CH = REGIONS[0], SET = REGIONS[1], DTMF = REGIONS[2];   // 0x0000-0x803F (channels + VFOs), 0x9000, 0xA000
+
+function startFlash() {
+  const f = Buffer.alloc(FLASH, 0xff);
+  f.set(prior.subarray(0, 0x8000), 0);                 // channels; the VFO and settings logs come from the seeding
+  f.set(prior.subarray(DTMF.packed, DTMF.packed + DTMF.size), DTMF.start);
+  for (let a = 0xf000; a < 0x10000; a++) f[a] = ((a * 7) % 253) + 1;   // stand-in for the calibration: 1..253, never 0x00 or 0xFF, so a leaked program or erase at any byte shows
+  return f;
+}
+
+/** The current slot of a stock log (settings.h): the last slot that is not all FF. */
+function currentSlot(flash, first, size, max) {
+  let cur = -1;
+  for (let i = 0; i < max; i++) if (flash.subarray(first + i * size, first + i * size + size).some((b) => b !== 0xff)) cur = i;
+  return cur;
+}
+
+const fails = [];
+function check(name, ok, detail = '') {
+  console.log(`${name.padEnd(62)} ${ok ? 'ok' : 'FAILED'} ${detail}`);
+  if (!ok) fails.push(name);
+}
+const eq = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
+const diffAt = (a, b, base = 0, max = 6) => {
+  const d = [];
+  for (let i = 0; i < Math.min(a.length, b.length) && d.length < max; i++) if (a[i] !== b[i]) d.push('0x' + (base + i).toString(16));
+  return d.join(', ');
+};
+
+async function connect(radio) {
+  const proto = new S.Uv5rMiniProtocol();
+  await proto.connect(radio, {});                      // ident, F/M/SEND! magics, the 5RMINI model check
+  return proto;
+}
+
+async function readAll(radio) {
+  const proto = await connect(radio);
+  const image = await proto.download({});
+  const detection = await proto.detectFirmware();
+  return { proto, image, detection };
+}
+
+// ---------------------------------------------------------------------------------------------- Read, Write
+async function readWrite() {
+  console.log('--- Read and Write (stock target radio-io-uv5r-mini)');
+  const radio = new Radio(startFlash());
+  try {
+    const f0 = (await radio.state()).flash;
+    const t0 = Date.now();
+    const { proto, image, detection } = await readAll(radio);
+    check(`Read (${((Date.now() - t0) / 1000).toFixed(1)} s): model 5RMINI accepted by the handshake`, true);
+    check('firmware detection: stock', detection.kind === 'stock' &&
+      S.uv5rMiniProfileIdForDetection(detection) === 'radio-io-uv5r-mini', JSON.stringify(detection));
+    check('Read: channels = flash 0x0000-0x7FFF', eq(image.bytes.subarray(0, 0x8000), f0.subarray(0, 0x8000)));
+    check('Read: DTMF and ANI = flash 0xA000-0xA1BF',
+      eq(image.bytes.subarray(DTMF.packed, DTMF.packed + DTMF.size), f0.subarray(0xa000, 0xa1c0)));
+    const sset = currentSlot(f0, 0x9010, 0x60, 41), svfo = currentSlot(f0, 0x8010, 0x42, 60);
+    check('Read: settings = current slot of the settings log',
+      sset >= 0 && eq(image.bytes.subarray(SET.packed, SET.packed + 64), f0.subarray(0x9010 + sset * 0x60, 0x9010 + sset * 0x60 + 64)),
+      `slot ${sset}`);
+    const vfoRead = Buffer.from(image.bytes.subarray(0x8000, 0x8040));
+    const vfoSlot = f0.subarray(0x8010 + svfo * 0x42, 0x8010 + svfo * 0x42 + 64);
+    check('Read: VFOs = current slot of the VFO log (Open re-encodes them)', svfo >= 0 && eq(vfoRead, vfoSlot),
+      eq(vfoRead, vfoSlot) ? `slot ${svfo}` : `slot ${svfo}, differs at ${diffAt(vfoRead, vfoSlot)}`);
+    const st = await radio.state();
+    check('Read: writes nothing', eq(st.flash, f0) && st.erases === 0 && st.programs === 0);
+
+    // Write 1: the library as read, unchanged. Studio encodes over the prior image and uploads at once (live session).
+    const live = proto.decodeChannels(image).filter((c) => !c.empty);
+    check('decode: the synthetic image gives 11 channels', live.length === 11, `${live.length}`);
+    const same = proto.encodeChannels(image, live);
+    check('encode of the unchanged library = the prior image', eq(same.bytes, image.bytes));
+    const e0 = (await radio.state());
+    await proto.upload(same, {});
+    await radio.endSession();
+    const st2 = await radio.state();
+    check('unchanged Write: no erase', st2.erases === e0.erases, `${st2.erases - e0.erases} erases, ${st2.programs - e0.programs} programs`);
+    check('unchanged Write: flash identical', eq(st2.flash, f0), diffAt(st2.flash, f0));
+    check('unchanged Write: nothing refused or badly programmed', st2.refused === 0 && st2.bad === 0);
+
+    // Write 2: one channel edited, one added.
+    const { proto: p2, image: img2 } = await readAll(radio);
+    const lib = p2.decodeChannels(img2).filter((c) => !c.empty);
+    const edited = lib.map((c) => (c.slotIndex === 2 ? { ...c, rxHz: 145_625_000, wireName: 'EDITED' } : c));
+    edited.push({ ...lib[0], slotIndex: 10, wireName: 'NEW TEN', rxHz: 145_312_500, txHz: 145_312_500 });
+    const up = p2.encodeChannels(img2, edited);
+    const before = (await radio.state());
+    await p2.upload(up, {});
+    await radio.endSession();
+    const after = await radio.state();
+    check('edited Write: channels in flash = uploaded image', eq(after.flash.subarray(0, 0x8000), up.bytes.subarray(0, 0x8000)),
+      diffAt(after.flash.subarray(0, 0x8000), up.bytes.subarray(0, 0x8000)));
+    check('edited Write: DTMF in flash = uploaded image',
+      eq(after.flash.subarray(0xa000, 0xa1c0), up.bytes.subarray(DTMF.packed, DTMF.packed + DTMF.size)));
+    check('edited Write: nothing at or past 0xB000 changed (calibration 0xF000)', eq(after.flash.subarray(0xb000), before.flash.subarray(0xb000)));
+    const sectors = new Set();
+    for (let a = 0; a < 0x8000; a++) if (before.flash[a] !== after.flash[a]) sectors.add(a >> 12);
+    check('edited Write: one erase per changed channel sector', after.erases - before.erases === sectors.size,
+      `${after.erases - before.erases} erases for ${sectors.size} changed sector(s)`);
+    check('edited Write: nothing refused or badly programmed', after.refused === 0 && after.bad === 0);
+    const sset2 = currentSlot(after.flash, 0x9010, 0x60, 41), svfo2 = currentSlot(after.flash, 0x8010, 0x42, 60);
+    check('edited Write: settings and VFO logs keep their slot', sset2 === sset && svfo2 === svfo, `settings ${sset}->${sset2}, VFO ${svfo}->${svfo2}`);
+
+    // Read again: what Studio wrote comes back.
+    const { image: img3 } = await readAll(radio);
+    check('second Read = the uploaded image (channels and DTMF)',
+      eq(img3.bytes.subarray(0, 0x8000), up.bytes.subarray(0, 0x8000)) &&
+      eq(img3.bytes.subarray(DTMF.packed), up.bytes.subarray(DTMF.packed)));
+    const back = new S.Uv5rMiniProtocol().decodeChannels(img3).filter((c) => !c.empty);
+    const c2 = back.find((c) => c.slotIndex === 2), c10 = back.find((c) => c.slotIndex === 10);
+    check('channels 2 and 10 read back as edited', c2?.rxHz === 145_625_000 && c2.wireName === 'EDITED' &&
+      c10?.rxHz === 145_312_500 && c10.wireName === 'NEW TEN');
+    await radio.endSession();
+  } finally {
+    radio.kill();
+  }
+}
+
+// ---------------------------------------------------------------------------------------------- re-handshake after 2.5 s
+/** Read, hold the session idle for holdMs, then Write: Studio re-handshakes (after sessionEndedAfterMs) if it has to. */
+async function s2(holdMs) {
+  const radio = new Radio(startFlash());
+  try {
+    const f0 = (await radio.state()).flash;
+    const { proto, image } = await readAll(radio);
+    const live = proto.decodeChannels(image).filter((c) => !c.empty);
+    const same = proto.encodeChannels(image, live);
+    await sleep(holdMs);
+    const t0 = Date.now();
+    const r0 = radio.received;
+    let error;
+    try {
+      await proto.upload(same, {});
+    } catch (e) {
+      error = e;
+    }
+    const secs = (Date.now() - t0) / 1000;
+    const st = await radio.state();
+    const replyBytes = radio.received - r0;
+    const unchanged = eq(st.flash, f0) && st.erases === 0 && st.programs === 0;
+    let recovered = false;
+    if (error) {
+      // The radio leaves the half command after 3 s of quiet; a new Studio connection must then work.
+      await sleep(3300);
+      try {
+        await connect(radio);
+        recovered = true;
+      } catch {
+        recovered = false;
+      }
+    }
+    return { holdMs, ok: !error, error: error && `${error.constructor.name}: ${error.message}`, secs, unchanged,
+      replyBytes, recovered, refused: st.refused };
+  } finally {
+    radio.kill();
+  }
+}
+
+async function s2all() {
+  console.log('--- Studio re-handshake after 2.5 s against Open\'s 3 s session (real time, cases side by side)');
+  console.log(`    Studio: sessionIdleMs ${layout.sessionIdleMs}, sessionEndedAfterMs ${layout.sessionEndedAfterMs}, identTimeoutMs ${layout.identTimeoutMs}; Open: 3000 ms`);
+  const [a, b, c] = await Promise.all([s2(1700), s2(2800), s2(3200)]);
+  for (const r of [a, b]) {
+    const when = r.holdMs === 1700 ? 'idle 1.7 s (Studio waits, ident at 2.5 s)' : 'idle 2.8 s (ident at 2.8 s)';
+    console.log(`    ${when}: ${r.ok ? 'Write ok' : r.error}; after ${r.secs.toFixed(1)} s; radio sent ${r.replyBytes} bytes; ` +
+      `flash ${r.unchanged ? 'unchanged' : 'CHANGED'}; reconnect afterwards ${r.recovered ? 'works' : 'FAILS'}`);
+    check(`re-handshake ${when}: ident gets no ACK, Write stops`, !r.ok && /ident failed/.test(r.error));
+    check(`re-handshake ${when}: no flash write, no reply bytes`, r.unchanged && r.replyBytes === 0 && r.refused === 0);
+    check(`re-handshake ${when}: a new connection works afterwards`, r.recovered);
+  }
+  console.log(`    idle 3.2 s (ident at 3.2 s): ${c.ok ? 'Write ok' : c.error}; ${c.secs.toFixed(1)} s`);
+  check('re-handshake idle 3.2 s: re-handshake accepted, Write completes', c.ok && c.unchanged);
+}
+
+// ---------------------------------------------------------------------------------------------- run
+try {
+  await readWrite();
+  await s2all();
+} finally {
+  // radios are killed in their own finally blocks
+}
+console.log(fails.length ? `FAILED: ${fails.join('; ')}` : 'ALL OK');
+process.exit(fails.length ? 1 : 0);
