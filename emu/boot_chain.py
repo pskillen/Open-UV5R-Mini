@@ -48,6 +48,7 @@ def main():
     ap.add_argument('--calib', action='store_true', help='with --serve: a made-up transmit calibration, so that it transmits')
     ap.add_argument('--ptt-no-pulls', action='store_true', help='model lost paddle pull-ups at startup and trace CW sidetone')
     ap.add_argument('--texts', action='store_true', help='with --serve: what is printed, and the power-hold latch (PB10), as event lines')
+    ap.add_argument('--main-texts', action='store_true', help='with --texts: the main screen is drawn too (slower), so its bottom line shows in the texts')
     ap.add_argument('--pins', action='store_true', help='with --serve: changes of the lamp/backlight/LED pins and the P33 red LED, as event lines')
     ap.add_argument('--drop', type=lambda x: int(x, 16), help='a module address to leave empty')
     ap.add_argument('--add', action='append', default=[], metavar='ADDR=FILE', help='a module put into the flash at an address')
@@ -453,7 +454,7 @@ def main():
             for n, v in (('CALIB_Present', lambda c: 1), ('CALIB_PaBias', lambda c: 40 if c.R[1] & 255 else 100), ('CALIB_PaGain', lambda c: 0x80)):
                 m.observe[sysm[n]] = lambda c, v=v: ret(v(c))
         for n in sysm:                           # not drawn: it takes most of the time. The backlight is a pin: keep it real when pins are watched
-            if (n.startswith('ST7735S_') and not (a.pins and n == 'ST7735S_SetBacklight')) or n in ('UI_PrintString', 'UI_MainDraw', 'UI_PrintPadded'):
+            if (n.startswith('ST7735S_') and not (a.pins and n == 'ST7735S_SetBacklight')) or n in ('UI_PrintString', 'UI_PrintPadded') or (n == 'UI_MainDraw' and not (a.texts and a.main_texts)):
                 m.observe[sysm[n]] = lambda c: ret()
         if a.texts:
             def text(c):
