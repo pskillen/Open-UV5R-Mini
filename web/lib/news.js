@@ -14,6 +14,7 @@ export const SYSTEM_NEWS = [
   { at: '2026-12-08T01:20:41Z', text: 'MORSE works with a paddle plugged in at power-on' },
   { at: '2026-12-08T00:16:54Z', text: 'CW receive at band edges and FM squelch fixes' },
   { at: '2026-12-07T22:21:12Z', text: 'CW carrier and receive audio, WATERFALL opens MORSE' },
+  { at: '2026-12-07T22:00:00Z', text: 'ABOUT says which stock base an NRFB radio has' },
   { at: '2026-12-07T21:00:00Z', text: 'A sharply weaker signal is no longer left muted' },
   { at: '2026-12-07T20:59:00Z', text: 'NRFB radios with stock V0.05 can be flashed' },
   { at: '2026-12-07T14:40:01Z', text: 'MORSE paddles respond faster' },

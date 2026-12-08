@@ -495,6 +495,10 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] Receive (1.0.22): a station that gets much weaker mid-transmission but keeps the squelch open is still heard
 - [ ] NRFB V0.05: flash from the page with stock V0.05 picked: it starts, CALIB OK, receive and transmit
 - [ ] NRFB V0.05: update mode again (PTT-A + `=`), a second flash works, and back to stock V0.05 from the page
+- \[x\] NRFB V0.05: MENU, ABOUT shows `NRFB V0.05 HW V1.7` (Clear, a V0.05 radio, 2026-12-07, build `423b53f`)
+- \[ \] ABOUT on a V0.04 radio shows `NRFB V0.04 HW V1.7`, and on an NRF radio `NRF V0.27 HW V1.7`
+- \[ \] NRFB V0.05: one of our builds goes over another on the same radio (Open to Open, cable or page): it starts and ABOUT still says V0.05
+- \[ \] The page refuses the other NRFB base's stock file: pick V0.05 and load `stock-nrfb-v0.04.ufw` (and the reverse); nothing is built
 
 ## 8. Menu pages (the flicker when a page changes)
 
@@ -504,8 +508,8 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 
 ## 9. Flasher, either kind
 
-- [ ] `python tools/uv5r_flasher.py --radio nrf` and `--radio nrfb` on a radio of each kind: the kind is named before anything is sent, and a file of the other kind is refused
-- [ ] The same for a `.json` patch: an image that is not MM9PDY's to-stock one is refused for its update mode
+- \[ \] `python tools/uv5r_flasher.py --radio nrf`, `--radio nrfb` and `--radio nrfb05` on a radio of each kind: the kind is named before anything is sent, and a file of the other kind is refused
+- \[ \] The same for a `.json` patch: an image that is not MM9PDY's to-stock one is refused for its update mode
 
 ## Layout 4 (bigger firmware)
 
