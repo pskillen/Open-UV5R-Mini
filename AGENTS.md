@@ -32,12 +32,17 @@ Read this before you change anything. It's the context a human contributor build
    - `tools/mkufw.py` refuses images without an update mode (stock's or ours); don't work around it.
    - A radio running an app that crashes before its update check can't be reflashed with the cable
      ([docs/TESTING.md](docs/TESTING.md)).
-4. **Never cross the two kinds.** Nothing made for NRF goes on NRFB, or the other way round. Calibration and
-   settings sit in different places.
+4. **Never cross the two kinds.** Nothing made for NRF goes on NRFB, or the other way round. The RF calibration
+   (external flash `0xF000`) is the same on both, but the SoC's `VM` areas and the update loader's slot sit 4 KB apart.
 5. **Transmit only in legal bands.** Frequency changes widen receive; transmit stays limited to the amateur bands
    by default.
-6. **The flash areas `PRCT` (calibration) and `VM` (settings) must never be erased** by our code, except the update
-   loader's own slot, which the update mode handles.
+6. **Never erase or write the RF calibration or the stock records.**
+   - The RF calibration is on the external SPI flash at `0xF000` (`0xF000`-`0xF21F` is read, `src/store/calib.c`). It is read once at
+     power-on and never written; the driver's fence (`src/driver/extflash.c`, `fenced()`) allows no write there.
+   - `PRCT` (SoC flash `0x1000`, `0x93000` long) holds the app area that Open writes, and the stock Tier 1 record at its end
+     (`0x93FE0` NRF, `0x94FE0` NRFB). Never touch that record.
+   - `VM` holds JieLi SDK state (Bluetooth pairings, FM presets, volume). Never erase it, except the update loader's own slot at
+     its top, which the update mode handles.
 
 ## Quickstart
 
@@ -103,12 +108,12 @@ then `tools/lift/lift.py --variant nrfb`.
   | Area | Where |
   | --- | --- |
   | App | flash `0x4100` (`flash.bin` `0x3100`; `flash.bin` sits at flash `0x1000`), ~479 KB, full; ours is in parts: core, system, apps, patch stage (`src/module/map.h`) |
-  | `PRCT` (protected, includes calibration) | to `0x94000` |
-  | `VM` (settings) | `0x94000`–`0xFE000` |
+  | `PRCT` (the app area, then the stock Tier 1 record at its end; no RF calibration) | to `0x94000` |
+  | `VM` (JieLi SDK state; the update loader's slot at its top) | `0x94000`–`0xFE000` |
   | `BTIF` | `0xFE000` |
   | `key_mac` | `0xFF000` |
 
-  NRFB is shifted 4 KB.
+  NRFB is shifted 4 KB. The RF calibration is not in this table: it is on the external flash at `0xF000` on both kinds.
 
 ## How to work out what the hardware needs
 
