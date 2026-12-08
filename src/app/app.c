@@ -2455,8 +2455,8 @@ char         APP_Side(void) { return s_active ? 'B' : 'A'; }
 int          APP_SideChannel(uint8_t side)      /* the channel a side is on, -1 in VFO mode (app/zones.h) */
 {
 	side &= 1u;
-	if (side == (uint8_t)(s_active ^ (s_peek ? 1u : 0u)))
-		return s_mr ? s_ch : -1;           /* the side tuned now: the working copy */
+	if (side == s_active)
+		return s_mr ? s_ch : -1;           /* the active side: the working copy, also while dual watch peeks (gVfo only is the other's) */
 	return s_side[side].mr ? s_side[side].ch : -1;
 }
 #endif

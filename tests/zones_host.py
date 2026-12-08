@@ -603,6 +603,89 @@ def test_read(exe):
     ok(parse(out[d], 'zread')[0] == '1', 'read: the last byte')
 
 
+def test_scan_bound(exe):
+    """A scan value past the 4,432 member bits is refused by set and never read past the scan block (576 stream bytes)."""
+    sec = encode_table([('ONE', [0, 5, 6]), ('TWO', [5, 7, 9])])
+    stamp = stamp_of(sec)
+    f = Flash(exe)
+    f.channels(ALL_LIVE)
+    f.sector(sec)
+    f.add('load')
+    bad = [f.add('set 0 2 %d %d' % (v, stamp)) for v in (4432, 4433, 60000, 0xFFFD)]
+    g = f.add('get 0')
+    good = f.add('set 0 2 4431 %d' % stamp)
+    s_last = f.add('scan 0')
+    out = f.run()
+    ok(all(parse(out[i], 'set')[0] == '0' for i in bad) and parse(out[g], 'get')[0] == '0',
+       'set: a scan value of 4432 or more (but not NONE or ALL) is refused and changes nothing')
+    p = parse(out[s_last], 'scan')
+    ok(parse(out[good], 'set')[0] == '1' and p[0] == '1' and bytes.fromhex(p[1]) == bytes_of_map([5]),
+       'set: 4431 is taken, and only the member whose bit is the last of the 4,432 can be in (the others are past the block)')
+    # a saved record carries any value: the reader stops at the block's end
+    f = Flash(exe)
+    f.channels(ALL_LIVE)
+    f.sector(sec)
+    f.w(REC, record(2, 2, stamp, 60000, 4431))
+    f.add('load')
+    a, b = f.add('scan 0'), f.add('scan 1')
+    out = f.run()
+    ok(parse(out[a], 'scan')[0] == '0', 'a restored scan value of 60000 reads nothing past the block: no member, ALL CHANNELS')
+    p = parse(out[b], 'scan')
+    ok(p[0] == '1' and bytes.fromhex(p[1]) == bytes_of_map([5]), 'a restored scan value of 4431: the last bit of the block is read, the next are not')
+
+
+def test_side_channel():
+    """APP_SideChannel from app.c's own text, with the side state it reads as dw_begin leaves it (app.c is the whole
+    system and cannot be linked here): the active side's channel is the working copy (s_mr, s_ch), the other's is
+    s_side[], and a dual watch peek (s_peek) changes only gVfo."""
+    import re
+    import tempfile
+    src = open(os.path.join(ROOT, 'src', 'app', 'app.c')).read()
+    m = re.search(r'int\s+APP_SideChannel\(uint8_t side\)[^\n]*\n\{.*?\n\}\n', src, re.S)
+    ok(m is not None, 'app.c: APP_SideChannel found')
+    if not m:
+        return
+    prog = """#include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
+typedef struct { bool mr; int ch; } Side_t;
+static Side_t s_side[2];
+static uint8_t s_active;
+static bool s_peek, s_mr;
+static int s_ch;
+%s
+int main(void)
+{
+	/* A: active, on channel 7 (working copy). B: channel 3. VFO mode is mr false. */
+	for (int peek = 0; peek < 2; peek++)
+		for (int act = 0; act < 2; act++) {
+			s_active = (uint8_t)act;
+			s_mr = true; s_ch = 7;
+			s_side[act].mr = true; s_side[act].ch = 7;          /* side_save() before dw_begin */
+			s_side[act ^ 1].mr = true; s_side[act ^ 1].ch = 3;
+			s_peek = peek;
+			printf("%%d %%d %%d %%d\\n", peek, act, APP_SideChannel((uint8_t)act), APP_SideChannel((uint8_t)(act ^ 1)));
+			s_mr = false;                                        /* the active side in VFO mode */
+			s_side[act].mr = false;
+			printf("%%d %%d %%d %%d\\n", peek, act, APP_SideChannel((uint8_t)act), APP_SideChannel((uint8_t)(act ^ 1)));
+		}
+	return 0;
+}
+""" % m.group(0).replace('#if ZONES_ENABLE', '')
+    with tempfile.TemporaryDirectory() as d:
+        c, exe = os.path.join(d, 'side.c'), os.path.join(d, 'side' + ('.exe' if os.name == 'nt' else ''))
+        open(c, 'w').write(prog)
+        subprocess.run(['gcc', '-std=c11', '-Wall', '-Wextra', '-Werror', c, '-o', exe], check=True)
+        out = subprocess.run([exe], capture_output=True, text=True, check=True).stdout.split('\n')[:-1]
+    want = []
+    for peek in (0, 1):
+        for act in (0, 1):
+            want.append('%d %d 7 3' % (peek, act))
+            want.append('%d %d -1 3' % (peek, act))
+    ok(out == want, 'APP_SideChannel: the active side is the working copy and the other side is s_side[], with and without a dual watch peek%s'
+       % ('' if out == want else ' (got %s)' % out))
+
+
 def main():
     exe = build()
     test_encoder()
@@ -612,7 +695,9 @@ def main():
     test_scan_none(exe)
     test_mmzo_ignored(exe)
     test_record(exe)
+    test_scan_bound(exe)
     test_read(exe)
+    test_side_channel()
     print('FAILED %d' % fails if fails else 'ALL OK')
     return 1 if fails else 0
 
