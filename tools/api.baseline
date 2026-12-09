@@ -221,6 +221,7 @@ fn FMTX_SetPower
 fn FMTX_Tune
 fn SYS_Feature
 fn APP_TimerGet
+fn BK4819_SetFrequency
 var gAppTickMs 4 125
 var gAppsUptimeMs 4 125
 var gAppsTune 4 125
