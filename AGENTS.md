@@ -70,7 +70,7 @@ make ufw-nrfb TOOLCHAIN=... ENABLE_DEBUGGING=1         # the debug build: it mus
 **Watch the size of the system image.** Before you commit a firmware change, `make ufw-nrfb ENABLE_DEBUGGING=1` must link, with
 every feature that is on by default left on. Layout 4 (2026-12-07) gave the system about 102 KB of room: measured on
 `2a5bd54`, `system-nrfb.bin` is 209,136 bytes (NRF 209,072) out of 311,296, 102,160 free (NRF 102,224). The debug build
-has the same size as release.
+is about 96 bytes larger than release.
 
 - The JieLi libraries must be in `build/sdk/` (`tools/sdk/`). Without them FM and Bluetooth are left out, and a build
   that is too big appears to fit. A new git worktree does not have them.
@@ -134,7 +134,7 @@ then `tools/lift/lift.py --variant nrfb`.
 
 ## Checks before you commit
 
-- `make check` (also checks the generated icons are up to date), and `make TOOLCHAIN=…` if you touched firmware code; `make ufw-nrfb TOOLCHAIN=… ENABLE_DEBUGGING=1` too (Quickstart); the RAM region is full (`__bss_end` = 0x22000), so new static state needs something moved out first.
+- `make check` (also checks the generated icons are up to date), and `make TOOLCHAIN=…` if you touched firmware code; `make ufw-nrfb TOOLCHAIN=… ENABLE_DEBUGGING=1` too (Quickstart); the RAM region has about 2,176 bytes left (`__bss_end` = 0x21780 of 0x22000), so large new static state needs something moved out first.
 - Screen or icons changed: `python tests/ui_preview.py`, then look at `build/ui/*.png`; `--screenshots` also refreshes `docs/screenshots/` (the README pictures).
 - Patch code, the updater, the loader or `web/lib/updater.js`, `patch.js` changed: `python tests/patch_host.py`, `python tests/updater_host.py` (Windows), `node tests/update_emu.mjs` (apps put into the built image in the emulator, some minutes), apps of the external flash (`src/module/shelf.c`): `node tests/shelf_emu.mjs` and `node tests/appdata_emu.mjs` (an app's own 256 bytes: saved, loaded after a restart, erased with the app; both need `build/site`), `python emu/boot_chain.py --isa ../pi32v2-isa` (also `--patch`, `--held`). An app uses a system function for the first time: add it at the end of its list in `src/module/modules.def`, run `python tools/mkapi.py`. An app's source changed: raise its version in `src/module/modules.def` (`make check` says so), run `python tools/mkapi.py`, and say what is new in `web/lib/appinfo.js` (`news: { '1.1': '...' }`). Something new for people in the system: a line in `web/lib/news.js`.
 - A pull request that changes a file in `.github/protected-paths.txt` (the core, the updater, flash write limits) fails
