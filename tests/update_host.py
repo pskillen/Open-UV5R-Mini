@@ -16,7 +16,11 @@ plus the refusals, each with result 0x83, nothing handed over and the flash unch
     (a synthetic one, the good image with the length moved by 0x30 and the entry's CRC redone, and real ones: the
     stock V0.04 file, the other kind's Open image)
   * an image whose own app.bin entry does not check
-and one case where the update goes on: the installed directory erased (the check is skipped).
+  * an image whose own entry is bad on a flash with an erased installed directory
+  * a flash.bin shorter than 0x3040 bytes (the app directory block the check reads)
+  * the radio's own image with its loader entry changed (stops at step 3)
+and the cases where the update goes on: the installed directory erased, and the read of the installed entry
+failing (the check is skipped).
 """
 import argparse
 import ctypes
@@ -74,6 +78,9 @@ LOADER_HDR = L['hdr']
 STOCK_HDR = bytes.fromhex(L['stock_hdr'])
 
 
+FAIL_FLASH_READ = set()     # flash addresses whose read the harness reports as failed (see c_fread in run_case)
+
+
 def internal_flash(stock):
     """1 MiB internal flash as on a radio: stock flash.bin at 0x1000, settings banks with data, and an old loader
     left at the top of the VM area by an earlier update (so the store has to erase)."""
@@ -121,7 +128,7 @@ def run_case(lib, stock, image, expect_ok):
 
     def c_fread(addr, buf, n):
         ctypes.memmove(buf, bytes(nor[addr:addr + n]), n)
-        return 0
+        return -1 if addr in FAIL_FLASH_READ else 0     # the data is there, the status says the read failed
 
     def c_ferase(addr):
         if addr & 0xFFF:
@@ -191,6 +198,19 @@ def bad_entry(image):
     return edit_entry(image, edit)
 
 
+def set_length(image, name, n):
+    """The image with the length of file `name` in its container directory set to n (the entry's other fields kept)."""
+    hdr, f = F.ufw_files(image)
+    b = bytearray(image)
+    for i in range(struct.unpack_from('<H', hdr, 8)[0]):
+        o = 0x40 + 0x50 * i
+        r = bytearray(F.jl_crypt(bytes(b[o:o + 0x50])))
+        if r[0x40:].split(b'\0')[0].decode('latin1') == name:
+            struct.pack_into('<I', r, 12, n)
+            b[o:o + 0x50] = F.jl_crypt(bytes(r))
+    return bytes(b)
+
+
 def base_check_cases(lib, stock, image, a, no_loader, check):
     """The app.bin length check of download() (src/update/update.c): cases kept apart from main()'s numbered ones."""
 
@@ -233,6 +253,21 @@ def base_check_cases(lib, stock, image, a, no_loader, check):
         refused('erased directory, image entry with a flipped bit', bad_entry(image), 2)
     finally:
         internal_flash = real
+
+    # d. the read of the installed entry fails: the check is skipped, not passed or failed on what the buffer holds.
+    # The harness still copies the data and reports -1, so a caller that ignores the status would refuse this.
+    FAIL_FLASH_READ.add(0x4020)
+    try:
+        ok6, msg6, st6, _, _ = run_case(lib, stock, other_length(image), True)
+    finally:
+        FAIL_FLASH_READ.clear()
+    check('installed entry read fails: update finishes', ok6 and st6['record'] is not None, msg6)
+
+    # e. flash.bin shorter than the app directory block the check reads (0x3040 bytes)
+    for n in (0, 0x3000, 0x303F):
+        refused('flash.bin length 0x%X' % n, set_length(image, 'flash.bin', n), 2)
+    ok7, msg7, st7, _, _ = run_case(lib, stock, set_length(image, 'flash.bin', 0x3040), False)
+    check('flash.bin length 0x3040 passes the guard', st7['step'] > 2, 'step %d, %s' % (st7['step'], msg7))
 
     # f. the loader check on the radio's own kind: ota.bin's loader entry does not match (the first letter of
     # "uart_user.bin" changed), so the update stops at step 3 whatever the kind
