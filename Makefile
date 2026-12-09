@@ -274,6 +274,7 @@ check:
 	python tests/pin_host.py
 	python tests/analog_host.py
 	python tests/adc_host.py
+	$(PYTHON) tests/version_host.py
 	$(PYTHON) tests/ui_preview.py
 	$(PYTHON) tests/flasher_guard.py
 	gcc -fsyntax-only -std=c11 -Wall -Wextra -Isrc $(FEATURE_FLAGS) $(SRC)

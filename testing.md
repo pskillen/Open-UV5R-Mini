@@ -333,6 +333,8 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] TEXT, between two of ours: a message arrives and shows as delivered; a long one (two parts); SYNC, OK and BAD count
 - [ ] TEXT 5RM with a radio that has jakegarrett13-afk's mod, both ways
 - [ ] TEXT K5 with a UV-K5 that has UV_K5_playground, both ways
+- [ ] TEXT 1.4, K5 mode: a frame with a bad CRC is not shown (for example one cut short by a weak signal), a good one is
+- [ ] TEXT 1.4 and AES TEXT 2.5, dummy loads: text sent from an NRF radio to an NRFB radio and back, both ways arrive; the microphone stays silent while sending (talk into it and listen on the other radio)
 - [ ] TEXT: ready messages, reading, no answer (8 tries, then `!`), EXIT stops it, PTT talks in it, the receiver is as before after EXIT
 - [ ] Radio name: after the update the radio has one (MENU, SYSTEM, RADIO NAME), another on a second radio; the same after switching off and on
 - [ ] Radio name: changed on the radio and on the web page's Tools tab; kept after switching off; channels, settings and DTMF codes are as before
@@ -493,8 +495,13 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] NRFB (test build `nrfb-init`, on Clear, V0.05): the BK4819 start-up values are stock V0.04's. In SDR Workbench against the build before: a weak station on 145 and 435 MHz is received as well or better, and transmit deviation on the SDR is as before or nearer stock; CW and AM FIX (airband) still work
 - [ ] NRFB: back to stock V0.04 from the page
 - [ ] Receive (1.0.22): a station that gets much weaker mid-transmission but keeps the squelch open is still heard
+- [ ] RF chip `0x4829` (Black or Clear; the key test shows `REG_00`): after this build, APRS receive from another radio hears packets; voice receive on a weak station is no worse than before; TEXT with the messaging fix later. On Green (`0x4819`) nothing changes
 - [ ] NRFB V0.05: flash from the page with stock V0.05 picked: it starts, CALIB OK, receive and transmit
 - [ ] NRFB V0.05: update mode again (PTT-A + `=`), a second flash works, and back to stock V0.05 from the page
+- \[x\] NRFB V0.05: MENU, ABOUT shows `NRFB V0.05 HW V1.7` (Clear, a V0.05 radio, 2026-12-07, build `423b53f`)
+- \[ \] ABOUT on a V0.04 radio shows `NRFB V0.04 HW V1.7`, and on an NRF radio `NRF V0.27 HW V1.7`
+- \[ \] NRFB V0.05: one of our builds goes over another on the same radio (Open to Open, cable or page): it starts and ABOUT still says V0.05
+- \[ \] The page refuses the other NRFB base's stock file: pick V0.05 and load `stock-nrfb-v0.04.ufw` (and the reverse); nothing is built
 - [ ] An Open radio refuses a file for the other base (V0.04 file on a V0.05 radio or the reverse) with nothing erased: host test only (`tests/update_host.py`); never try a crossed file on a radio
 
 ## 8. Menu pages (the flicker when a page changes)
@@ -505,8 +512,8 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 
 ## 9. Flasher, either kind
 
-- [ ] `python tools/uv5r_flasher.py --radio nrf` and `--radio nrfb` on a radio of each kind: the kind is named before anything is sent, and a file of the other kind is refused
-- [ ] The same for a `.json` patch: an image that is not MM9PDY's to-stock one is refused for its update mode
+- \[ \] `python tools/uv5r_flasher.py --radio nrf`, `--radio nrfb` and `--radio nrfb05` on a radio of each kind: the kind is named before anything is sent, and a file of the other kind is refused
+- \[ \] The same for a `.json` patch: an image that is not MM9PDY's to-stock one is refused for its update mode
 
 ## Layout 4 (bigger firmware)
 
@@ -532,7 +539,8 @@ No change for people. The linker and the compiler treat these files differently,
 
 ## 11. Programming mode accepts the zones sector (`0xC000`-`0xCFFF`)
 
-Do this with the Studio build that has the MM9PDY target. (The system now reads the table, section 12; without the ZONES app nothing picks a zone.)
+Do this with the Studio build that has the MM9PDY target, by cable. Studio refuses the MM9PDY target over Open's Bluetooth link,
+because Open's write frames differ there; Studio's own Open target is planned. (The system now reads the table, section 12; without the ZONES app nothing picks a zone.)
 
 - [ ] Codeplug Studio's MM9PDY target writes the zone table to Open: the write completes and Studio's read-back verify passes
 - [ ] CHIRP still reads and writes channels, and a channel upload does not touch the zone sector
@@ -545,10 +553,10 @@ as before. Tick only what a person has tried on a radio.
 
 Before the boxes:
 
-1. The system: a build of the fork's `feat/zones-app-tests` branch (it has the zone hook, which no release has), one `.ufw` for
+1. The system: a build of the fork's `main` from `08bb29f` on (it has the zone hook, which no release has), one `.ufw` for
    the kind of radio: `open-uv5r-mini-nrf-zones-<sha>.ufw` for NRF, `open-uv5r-mini-nrfb-zones-<sha>.ufw` or
    `open-uv5r-mini-nrfb-v0.05-zones-<sha>.ufw` for NRFB (stock V0.04 and V0.05). Never put one kind's file on the other.
-2. The table: write a zone table with Codeplug Studio's "Baofeng UV-5R Mini (MM9PDY modded firmware)" target (section 11) first,
+2. The table: write a zone table with Codeplug Studio's "Baofeng UV-5R Mini (MM9PDY modded firmware)" target (section 11), by cable, first,
    with at least 2 zones that hold channels, one of them with "Scan in this zone" set.
 3. The app: ZONES is in no site, and upstream's page cannot offer it (its sources have no zone feature table). Build a page from
    the fork branch, over an apps clone that has no `zones` folder (with one, the repository link below is refused as the name

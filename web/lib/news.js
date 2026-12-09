@@ -3,6 +3,7 @@
 // new for a radio whose build is older than that and a version that is newer. The apps' own are in appinfo.js (news).
 export const SYSTEM_NEWS = [
   { at: '2026-12-08T23:20:00Z', text: 'A file for the other stock base is refused' },
+  { at: '2026-12-08T12:00:00Z', text: 'New RF chip version set up for FSK receive' },
   { at: '2026-12-08T10:45:00Z', text: 'NRFB: radio chip set up as stock V0.04 does' },
   { at: '2026-12-08T10:26:06Z', text: 'Frequency trim from the calibration is now used' },
   { at: '2026-12-08T10:00:00Z', text: 'App API: apps can put a side in a zone' },
@@ -15,6 +16,7 @@ export const SYSTEM_NEWS = [
   { at: '2026-12-08T01:20:41Z', text: 'MORSE works with a paddle plugged in at power-on' },
   { at: '2026-12-08T00:16:54Z', text: 'CW receive at band edges and FM squelch fixes' },
   { at: '2026-12-07T22:21:12Z', text: 'CW carrier and receive audio, WATERFALL opens MORSE' },
+  { at: '2026-12-07T22:00:00Z', text: 'ABOUT says which stock base an NRFB radio has' },
   { at: '2026-12-07T21:00:00Z', text: 'A sharply weaker signal is no longer left muted' },
   { at: '2026-12-07T20:59:00Z', text: 'NRFB radios with stock V0.05 can be flashed' },
   { at: '2026-12-07T14:40:01Z', text: 'MORSE paddles respond faster' },

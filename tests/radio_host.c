@@ -876,6 +876,7 @@ int main(void)
 
 	/* USB and AM FIX: the chip set up, and everything as it was afterwards */
 	{
+		regs[0x73] = 0x4682;                 /* what a 0x4829 chip has from the start-up (bk4819.c) */
 		const uint16_t r3d = regs[0x3D], r73 = regs[0x73];
 		gVfo.squelch = 0;
 		gVfo.tx_freq = 0;
@@ -888,6 +889,7 @@ int main(void)
 		gVfo.mod = MOD_USB;
 		RADIO_Apply();
 		CHECK(af == BK4819_AF_BB2 && regs[0x3D] == 0 && (regs[0x73] & 0x10u) && regs[0x43] == 0x3658, "USB set up");
+		CHECK(regs[0x73] == 0x4692, "USB: only REG_73 bit 4 changes (%04X)", regs[0x73]);
 		CHECK(RADIO_Step() == 50u, "USB step 500 Hz");
 		CHECK(RADIO_TxRefusal() && !RADIO_StartTx(), "no transmit in USB");
 		RADIO_Apply();
@@ -898,6 +900,7 @@ int main(void)
 		gVfo.mod = MOD_FM;
 		RADIO_Apply();
 		CHECK(af == BK4819_AF_FM && regs[0x3D] == r3d && regs[0x73] == r73 && !(regs[0x7E] & 0x8000u), "FM again as before");
+		CHECK(regs[0x73] == 0x4682, "FM again: REG_73 back to 0x4682 (%04X)", regs[0x73]);
 
 		front = true;
 		gRadioAmFix = true;

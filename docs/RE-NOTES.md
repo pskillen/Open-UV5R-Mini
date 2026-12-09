@@ -576,6 +576,12 @@ the same, 30 changed or went, 77 are new or changed. Same bootloader and app-are
 (`0x01E42AB6`), its ioctl (`0x01E42228`) and the VM init (`0x01E56BD0`). So it is the `nrfb` variant. The shipped file
 has no loader. MM9PDY's V0.05 loader (15,848 bytes) is NRF's but for 10 bytes, and unlike V0.04's.
 
+ABOUT names the base (`VERSION_Radio`, `src/app/version.c`): on NRFB it reads the installed `app.bin` length at
+`0x01E00028` (the app area's directory is at the start of the mapped flash) and shows `NRFB V0.05 HW V1.7` for
+0x77D4C, else the variant's own text. Proven on a V0.05 radio (Clear, 2026-12-07, build `423b53f`): the mapped flash
+returns the directory. `tests/version_host.py` checks the decision. The flasher's `kind_of_flash` and the page's
+`baseKind` tell the two NRFB bases apart by the same length, since their VM entry is the same.
+
 Open's update mode refuses an image whose `app.bin` length differs from the installed one (V0.04 against V0.05, or NRF against NRFB), before the loader is read: a crossed L1 loader erases the app (F324). See [UPDATE-MODE](UPDATE-MODE.md), "The file checks".
 
 ## NRF (V0.27) and NRFB (V0.04)
@@ -624,6 +630,22 @@ Both are `Hardware:V1.7`. Found by unpacking both stock files (`tools/setup.py`)
 flashable base (his L1-v2 loader, which refuses a radio of the other layout with 0x8F).
 - **Version numbers are two separate lines**, not one sequence: there's no evidence which is newer, and neither
   image holds a build date.
+
+### The two versions of the RF chip (REG_00 = 0x4819 or 0x4829)
+
+The board's RF chip comes in two versions, told apart by reading `REG_00` after the soft reset (the keytest screen shows
+it). `0x4819` is the BK4819; `0x4829` is the FD6818B. The owner's radios: Green (NRF) `0x4819`; Black and Clear (both
+NRFB) `0x4829`. The chip does not follow the kind of radio, so `BK4819_Init` decides by the ID, never by NRF or NRFB.
+
+`REG_73` is the AFC register. On the `0x4829`, FSK packets from the other version never synced with `REG_73 = 0x6681`
+(what stock V0.04's init writes and our NRFB list copies) and synced in both directions with `0x4682` while receiving
+(bench, 2026-11-19, one radio pair). Not confirmed beyond that pair: no other `0x4829` radio, and no `0x4819` radio
+with `0x4682`, has been tried. `BK4819_Init` writes `0x4682` at its end on a `0x4829`, after the kind's init list, and
+on any other ID leaves `REG_73` as before. Every later write of `REG_73` is a read-modify-write of bit 4 (the AM/USB
+path, `RADIO_Apply`), so the value holds; no path may write it to a fixed value. The soft reset (`REG_00` = `0x8000`,
+then `0x0000`) is in `BK4819_Init` only, which `app.c` and the key test call. The sleep and wake, CW, tone scan and the
+spectrum probe write `REG_30` and `REG_37`, not `REG_73`. An app that writes `REG_73` through `BK4819_WriteRegister`
+is the app's own choice. `tests/nrfb_regs_host.py` covers both IDs on both kinds, and `tests/radio_host.py` the bit-4 path.
 
 ### NRFB radios set up as stock (V0.04 and V0.05)
 

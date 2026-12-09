@@ -123,6 +123,13 @@ void BK4819_Init(void)
 	 * it. */
 	for (unsigned i = 0; i < gVariantInitExtraN; i++)
 		BK4819_WriteRegister(gVariantInitExtra[i][0], gVariantInitExtra[i][1]);
+	/* The board's RF chip comes in two versions, told apart by REG_00 (read after the soft reset above): 0x4819 and
+	 * 0x4829 (FD6818B). On the 0x4829, FSK from the other version never synced with REG_73 at 0x6681 (NRFB's init, stock
+	 * V0.04's) and did with 0x4682 (one radio pair, 2026-11-19). Chosen by the chip ID, not by the kind of radio, and
+	 * after the kind's init list so that its write cannot win. Nothing writes REG_73 to a fixed value after this: the
+	 * AM/USB path changes bit 4 only (radio.c). */
+	if (BK4819_ReadRegister(BK4819_REG_00) == BK4819_CHIP_4829)
+		BK4819_WriteRegister(BK4819_REG_73, 0x4682);
 }
 
 /* REG_4F, the squelch's noise thresholds, by band at every receive set-up, as stock V0.04 does with REG_78 (NRFB
