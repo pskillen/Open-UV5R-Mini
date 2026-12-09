@@ -300,7 +300,7 @@ static int download(void)
 
 	/* An image packed for another stock base has an app.bin of another length. The loader that comes with it takes
 	 * the file and erases the app before it notices the mismatch (stock V0.04 and V0.05 images on each other's
-	 * radio, F324), so refuse it here, before the loader is read and before anything is written. Every image made
+	 * radio, seen in an emulator run), so refuse it here, before the loader is read and before anything is written. Every image made
 	 * for a base keeps that base's app.bin length (docs/UPDATE-MODE.md). The image's entry must check. When the
 	 * installed entry does not check, or cannot be read, the check is skipped and the update goes on as before: a
 	 * radio that runs this code has a valid directory, and refusing would leave it with no cable route. flash.bin
