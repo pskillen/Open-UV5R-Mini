@@ -292,8 +292,11 @@ def main():
                 dtmf[:] = ['0123456789ABCD*#'.index(x) for x in line[5:].strip()]
                 line = ''
             if line.startswith('FSK '):      # FSK hex [bad]: a packet at the BK4819's modem, as a transmitter's FIFO had it; "bad": its CRC failed
-                w = line[4:].split()
-                fsk[:] = [bytes.fromhex(w[0]), -2]
+                w = line[4:].split()          # it comes once the modem listens (REG_59 start, REG_3F), at the baud rate of REG_72, a word in 16 bits
+                b = bytes.fromhex(w[0])
+                b += bytes(len(b) & 1)
+                pk.clear()
+                pk.update(w=[b[i] | b[i + 1] << 8 for i in range(0, len(b), 2)], t0=None, due=0, fifo=[], lost=False, sync=False, done=False, crc=True)
                 fsk_crc[0] = 'bad' not in w[1:]
                 line = ''
             if a.ble_link and line.startswith('UART '):
@@ -389,8 +392,10 @@ def main():
                 m.observe[sysm[n]] = f
         bk = {}
         slept = [0]                              # ms waited with the transmitter on (REG_30) since the last packet
+        waited = [0]                             # every ms waited in SYSTEM_DelayMs: the clock for a packet's words
         if 'SYSTEM_DelayMs' in sysm:
             def delay_ms(c):
+                waited[0] += c.R[0]
                 slept[0] += c.R[0] if bk.get(0x30, 0) & 8 else 0
                 ret()
             m.observe[sysm['SYSTEM_DelayMs']] = delay_ms
@@ -408,13 +413,34 @@ def main():
                 print('#mark %d' % u[0], flush=True)
         m.observe[sysm['sleep_tick' if 'sleep_tick' in sysm else 'BATTERY_Level']] = status
         signal = [0]
-        fsk, air, dtmf = [], [], []
+        air, dtmf = [], []
         fsk_crc = [True]                         # the CRC of the packet at the modem: REG_0B bit 4 on RX done, set when good
+        FIFO_WORDS = int(os.environ.get('EMU_FIFO_WORDS', 8))                          # the modem's receive FIFO, EMU_FIFO_WORDS to try another depth (Beken registers v1.1, REG_5E): a word that finds it full is lost
+        pk = {}                                  # the packet at the modem: w its words, t0 when it began (None: not yet heard), due the words that have come, fifo what the chip holds
 
         def fsk_there():
-            return fsk and bk.get(0x59, 0) & 0x1000 and bk.get(0x3F, 0) & 0x1000
+            return pk and bk.get(0x59, 0) & 0x1000 and bk.get(0x3F, 0) & 0x1000
+
+        def fsk_catch():
+            # The words that have come since the last look go into the FIFO, or are lost when it is full. A lost word spoils the packet:
+            # the words after it follow in the FIFO's order (the chip keeps what it had), and the chip's CRC fails.
+            if not pk or not fsk_there():
+                return
+            t = clock[0] + waited[0]
+            if pk['t0'] is None:                 # the modem finds the sync word: the packet begins
+                pk['t0'] = t
+                pk['ms'] = 16000 * 10.32444 / max(bk.get(0x72, 0), 1)
+            due = min(len(pk['w']), int((t - pk['t0']) / pk['ms']))
+            while pk['due'] < due:
+                if len(pk['fifo']) < FIFO_WORDS:
+                    pk['fifo'].append(pk['w'][pk['due']])
+                else:
+                    pk['lost'] = True
+                pk['due'] += 1
+            pk['done'] = pk['due'] == len(pk['w'])
 
         def bk_read(c):
+            fsk_catch()
             if c.R[0] == 0x0C and (fsk_there() or bk.get(0x59, 0) & 0x800):
                 return ret(1 | (2 if bk.get(0x30, 0) and signal[0] in (1, bk.get(0x38, 0) | bk.get(0x39, 0) << 16) else 0))   # the squelch's bit beside the interrupt's, as the chip has it
             if c.R[0] == 0x0C and dtmf and signal[0] == 1:
@@ -423,19 +449,18 @@ def main():
                 f = bk.get(0x38, 0) | bk.get(0x39, 0) << 16
                 heard = bk.get(0x30, 0) and signal[0] in (1, f)
                 return ret({0x0C: 2, 0x67: 180}[c.R[0]] if heard else {0x0C: 0, 0x67: 60}[c.R[0]])
-            if c.R[0] == 0x5F and fsk:
-                b, n = fsk
-                fsk[1] = n + 2
-                v = b[n] | b[n + 1] << 8 if n + 1 < len(b) else 0
-                if n + 2 >= len(b):
-                    fsk.clear()
+            if c.R[0] == 0x5F and pk and pk['t0'] is not None:
+                v = pk['fifo'].pop(0) if pk['fifo'] else 0      # an empty FIFO reads 0
                 return ret(v)
             return ret(bk.get(c.R[0], 0))
         m.observe[sysm['BK4819_ReadRegister']] = bk_read
 
         def bk_write(c):
             r, v = c.R[0], c.R[1]
+            fsk_catch()
             bk[r] = v
+            if r == 0x59 and v & 0x4000 and pk and pk['t0'] is not None:     # the FIFO cleared in the middle of a packet: the rest is not found without its sync word
+                pk.clear()
             if r == 0x59 and v & 0x8000:
                 air.clear()
             if r == 0x5F:
@@ -448,11 +473,16 @@ def main():
                 if dtmf and signal[0] == 1:
                     bk[2], bk[0x0B] = 0x800, dtmf.pop(0) << 8
                 elif fsk_there():
-                    k = (bk.get(0x5E, 0) & 7) * 2
-                    bk[2] = 2 if fsk[1] < 0 else 0x1000 if fsk[1] + k < len(fsk[0]) else 0x3000
-                    if bk[2] & 0x2000:           # RX done: the chip's CRC result
-                        bk[0x0B] = bk.get(0x0B, 0) & ~0x10 | (0x10 if fsk_crc[0] else 0)
-                    fsk[1] = max(fsk[1], 0)
+                    if not pk['sync']:
+                        pk['sync'] = True
+                        bk[2] = 2
+                    elif pk['done']:
+                        bk[2] = 0x3000
+                        bk[0x0B] = bk.get(0x0B, 0) & ~0x10 | (0x10 if fsk_crc[0] and not pk['lost'] else 0)     # RX done: the chip's CRC result
+                        if not pk['fifo']:
+                            pk.clear()
+                    elif len(pk['fifo']) >= max(bk.get(0x5E, 0) & 7, 1):
+                        bk[2] = 0x1000
             ret()
         m.observe[sysm['BK4819_WriteRegister']] = bk_write
         if a.calib:
