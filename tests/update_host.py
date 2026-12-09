@@ -153,6 +153,7 @@ def run_case(lib, stock, image, expect_ok):
     radio.thread.start()
     ok, msg = F.flash_radio(link, image, lambda s: logs.append(s))
     time.sleep(0.2)
+    state['step'] = ctypes.c_uint32.in_dll(lib, 'gUpdateStep').value
     return ok, msg, state, radio, logs
 
 
@@ -193,11 +194,12 @@ def bad_entry(image):
 def base_check_cases(lib, stock, image, a, no_loader, check):
     """The app.bin length check of download() (src/update/update.c): cases kept apart from main()'s numbered ones."""
 
-    def refused(what, img):
+    def refused(what, img, step=None):
         ok_, msg_, st_, _, _ = run_case(lib, stock, img, False)
         check(what, not ok_ and st_['result'] == 0x83 and st_['record'] is None
-              and bytes(st_['nor']) == st_['nor_before'], '%s, result %s, flash %s' % (
-                  msg_, st_['result'] if st_['result'] is None else hex(st_['result']),
+              and bytes(st_['nor']) == st_['nor_before'] and step in (None, st_['step']),
+              '%s, result %s, step %d, flash %s' % (
+                  msg_, st_['result'] if st_['result'] is None else hex(st_['result']), st_['step'],
                   'unchanged' if bytes(st_['nor']) == st_['nor_before'] else 'CHANGED'))
 
     # a. an image for another stock base: another app.bin length than the installed one. The loader would take it
@@ -226,9 +228,11 @@ def base_check_cases(lib, stock, image, a, no_loader, check):
     internal_flash = erased
     try:
         ok5, msg5, st5, _, _ = run_case(lib, stock, image, True)
+        check('installed directory erased: update finishes', ok5 and st5['record'] is not None, msg5)
+        # the image's own entry must verify even when there is nothing installed to compare with
+        refused('erased directory, image entry with a flipped bit', bad_entry(image), 2)
     finally:
         internal_flash = real
-    check('installed directory erased: update finishes', ok5 and st5['record'] is not None, msg5)
 
 
 def main():
