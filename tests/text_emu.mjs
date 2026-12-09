@@ -232,6 +232,16 @@ await r.wait(4000);
 check((await tones()).has(885), 'a receive tone of 88.5 on the side, saved: the saved tones are readable');
 await opened('the tone: TEXT open');
 check(await tone() === '254.1', 'TEXT open: the receive tone is 254.1: ' + await tone());
+r.p.stdin.write('RX 1\n\n');            // under a signal the speaker stays off: the forced tone keeps the squelch shut
+await r.wait(600);
+n = r.air.length;
+r.hear(seal5(77, 20, 0, 1, 'Muted'));
+const af0 = (await r.cmd('bk 47'))[0];
+check((parseInt(af0.split('=')[1], 16) >> 8 & 15) === 0, 'TEXT open under a signal: the speaker stays off: ' + af0);
+await r.until(() => r.text.includes('MUTED'), 4000, 'TEXT open under a signal: received');
+r.p.stdin.write('RX 0\n\n');
+await r.until(() => r.air.length > n, 6000, 'TEXT open: answered once the signal is gone');
+await r.wait(1500);
 await putSetting(r, bl.id, 2);          // a change that wants saving, while TEXT is open
 await r.wait(4000);
 let tn = await tones();
