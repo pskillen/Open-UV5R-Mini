@@ -234,6 +234,13 @@ def base_check_cases(lib, stock, image, a, no_loader, check):
     finally:
         internal_flash = real
 
+    # f. the loader check on the radio's own kind: ota.bin's loader entry does not match (the first letter of
+    # "uart_user.bin" changed), so the update stops at step 3 whatever the kind
+    _, f = F.ufw_files(image)
+    b = bytearray(image)
+    b[f['ota.bin'][0] + 16] ^= 0x20
+    refused('own image, loader entry name changed', bytes(b), 3)
+
 
 def main():
     ap = argparse.ArgumentParser()
