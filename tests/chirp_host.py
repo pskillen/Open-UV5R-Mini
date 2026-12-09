@@ -227,7 +227,7 @@ def run(drv, link):
     acks, got = zones_session([(0xC800, names), (0xC000, head), (0xC200, names)],        # the stray one goes with the erase
                               [(0xC000, 64), (0xC200, 64), (0xC800, 64), (0x9040, 4)])
     lock = got[3]                                                         # the TX lock, ours: HAM, ITU or US
-    check('TX lock read', lock[:2] == b'T' and lock[3] == 0, repr(lock))
+    check('TX lock read', lock[:1] == b'T' and lock[3] == 0, repr(lock))
     check('zones: written and read back', acks == [b'\x06'] * 3 and got[:3] == [head, names, b'\xFF' * 64])
     acks, _ = zones_session([(0xB000, head)])                             # the stock logs: refused
     check('zones: 0xB000 refused', acks[0] != b'\x06', repr(acks))

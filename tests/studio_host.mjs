@@ -49,7 +49,7 @@ const src = (...p) => join(ROOT, 'src', ...p);
 execFileSync('gcc', ['-std=gnu11', '-O1', '-Wall', '-Wextra', '-Werror', '-pthread', '-DPROGRAM_HOST_TEST',
   '-DCHANNELS_HOST_TEST', '-DSETTINGS_ENABLE_SAVE=1', '-DPROGRAM_BT=0', '-I', join(ROOT, 'src'), '-o', exe,
   join(ROOT, 'tests', 'studio_host.c'), src('app', 'program.c'), src('app', 'serial.c'), src('app', 'serialguard.c'),
-  src('store', 'settings.c'), src('radio', 'tones.c')], { stdio: 'inherit' });
+  src('store', 'settings.c'), src('radio', 'tones.c'), src('radio', 'txlock.c')], { stdio: 'inherit' });
 
 // The system's zone reader (src/store/zones.c, tests/studio_zones_host.c): zones.c and channels.c on the flash a Studio write left.
 const zonesExe = join(OUT, 'studio_zones_host');
