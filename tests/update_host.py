@@ -201,7 +201,7 @@ def base_check_cases(lib, stock, image, a, no_loader, check):
                   'unchanged' if bytes(st_['nor']) == st_['nor_before'] else 'CHANGED'))
 
     # a. an image for another stock base: another app.bin length than the installed one. The loader would take it
-    # and erase the app (F324), so the update mode refuses it before it reads the loader.
+    # and erase the app (the loader erases the app before it notices the mismatch, seen in an emulator run), so the update mode refuses it before it reads the loader.
     refused('app.bin length +0x30, entry CRC redone', other_length(image))
     refused('app.bin length -0x30, entry CRC redone', other_length(image, -0x30))
     for what, p in (('stock V0.04 file (has a loader)', 'firmware/stock-nrfb-v0.04.ufw'),

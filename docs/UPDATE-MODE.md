@@ -45,7 +45,7 @@ before the last one passes.
 
 Why the base check. Every image made for one stock base (Open's, MM9PDY's, the to-stock files) keeps that base's `app.bin` length: NRF V0.27
 `0x77AC8`, NRFB V0.04 `0x77D1C`, NRFB V0.05 `0x77D4C`. The loader that comes with an image for the other NRFB base takes the file and erases the
-app before it notices that the packing does not match (F324). So a V0.04 image on a V0.05 radio, or the reverse, is refused here, before the
+app before it notices that the packing does not match. So a V0.04 image on a V0.05 radio, or the reverse, is refused here, before the
 loader is read. NRF and NRFB images are refused the same way, before the loader's own refusal (`0x8F`).
 
 - There is no table of lengths: the rule is "the same as installed", so a new base needs no core change. An image that changes `app.bin`'s length on

@@ -582,7 +582,7 @@ ABOUT names the base (`VERSION_Radio`, `src/app/version.c`): on NRFB it reads th
 returns the directory. `tests/version_host.py` checks the decision. The flasher's `kind_of_flash` and the page's
 `baseKind` tell the two NRFB bases apart by the same length, since their VM entry is the same.
 
-Open's update mode refuses an image whose `app.bin` length differs from the installed one (V0.04 against V0.05, or NRF against NRFB), before the loader is read: a crossed L1 loader erases the app (F324). See [UPDATE-MODE](UPDATE-MODE.md), "The file checks".
+Open's update mode refuses an image whose `app.bin` length differs from the installed one (V0.04 against V0.05, or NRF against NRFB), before the loader is read: a crossed L1 loader erases the app (seen in an emulator run). See [UPDATE-MODE](UPDATE-MODE.md), "The file checks".
 
 ## NRF (V0.27) and NRFB (V0.04)
 
