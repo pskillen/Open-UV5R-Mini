@@ -337,6 +337,8 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] TEXT 5RM with a radio that has jakegarrett13-afk's mod, both ways
 - [ ] TEXT K5 with a UV-K5 that has UV_K5_playground, both ways
 - [ ] TEXT 1.5, two radios with no receive tone set on the channel (the bench case that failed with SYNC n, BAD n, OK 0): a 5RM message each way and a K5 message each way arrive; OK counts, BAD does not; the speaker of the receiving radio stays silent during the packet
+- [ ] TEXT 1.5, a channel with a real receive tone (for example 88.5): open TEXT, then leave it by EXIT, by a call, and by power-off while it is open (PTT in TEXT is voice and the app stays open); each time the main screen shows the channel's own tone, never 254.1, and it is still there after a power cycle
+- [ ] TEXT 1.5, squelch 0 (and the monitor key): the speaker of the receiving radio is open then, and a 5RM and a K5 packet are still received (OK counts)
 - [ ] TEXT 1.4, K5 mode: a frame with a bad CRC is not shown (for example one cut short by a weak signal), a good one is
 - [ ] TEXT 1.4 and AES TEXT 2.5, dummy loads: text sent from an NRF radio to an NRFB radio and back, both ways arrive; the microphone stays silent while sending (talk into it and listen on the other radio)
 - [ ] TEXT: ready messages, reading, no answer (8 tries, then `!`), EXIT stops it, PTT talks in it, the receiver is as before after EXIT
