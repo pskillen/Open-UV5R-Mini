@@ -9,7 +9,12 @@ const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // the radio notifies
 const enc = new TextEncoder(), dec = new TextDecoder();
 
 export class LineLink {
-  constructor() { this.buf = ''; this.waiting = null; this.closed = false; this.onEvent = () => {}; this.onLine = () => {}; this.onReply = () => {}; this.onPic = null; this.onAudio = null; this.busy = Promise.resolve(); }
+  constructor() { this.buf = ''; this.waiting = null; this.closed = false; this.onEvent = () => {}; this.onLine = () => {}; this.onReply = () => {}; this.onPic = null; this.onAudio = null; this.busy = Promise.resolve(); this.lent = null; }
+  // The bytes as they come off the link. While the CPS has them lent (lend) they go to it instead of becoming lines.
+  onBytes(b) {
+    if (this.lent) { this.lent.arrive(b); return; }
+    this.gotText(dec.decode(b, { stream: true }));
+  }
   gotText(t) {
     this.buf += t;
     let i;
@@ -31,6 +36,7 @@ export class LineLink {
   // one command at a time; the radio's first command after a pause is sometimes lost, so one retry on a timeout
   cmd(c, ms = 3000) {
     const run = async () => {
+      if (this.lent) throw new Error('the CPS has the link');
       for (let tryN = 0; ; tryN++) {
         if (this.closed) throw new Error('the link was closed');
         try {
@@ -52,7 +58,60 @@ export class LineLink {
     this.busy = p.catch(() => {});
     return p;
   }
-  send(c) { return this.write(enc.encode('!' + c + '\r\n')); }
+  send(c) {
+    if (this.lent) return Promise.reject(new Error('the CPS has the link'));
+    return this.write(enc.encode('!' + c + '\r\n'));
+  }
+  // Hand the raw bytes to the CPS (lib/cps.js speaks the radio's programming protocol) for a while, and take them back
+  // with release(). The port stays open. Nothing else may send in the meantime: cmd() and send() refuse, and the page
+  // stops its polling.
+  lend() {
+    if (this.closed) throw new Error('the link was closed');
+    if (this.lent) throw new Error('the CPS already has the link');
+    this.buf = '';
+    this.lent = new RawLink(this);
+    return this.lent;
+  }
+  unlend(raw) {
+    if (this.lent !== raw) return;
+    this.lent = null;
+    this.buf = '';
+  }
+}
+
+// A link lent to the CPS: the interface lib/cps.js expects, read(ms) and write(bytes), over the same open port.
+// release() gives the line protocol back, also after an error or a cancel.
+export class RawLink {
+  constructor(link) { this.link = link; this.parts = []; this.waiters = []; this.done = false; }
+  arrive(b) {
+    if (this.done || !b || !b.length) return;
+    this.parts.push(new Uint8Array(b));
+    this.waiters.splice(0).forEach(w => w());
+  }
+  async read(ms) {
+    if (this.done) throw new Error('the link is no longer lent to the CPS');
+    if (!this.parts.length && ms > 0) {
+      await new Promise(res => { const t = setTimeout(res, ms); this.waiters.push(() => { clearTimeout(t); res(); }); });
+    }
+    const parts = this.parts.splice(0);
+    let n = 0;
+    for (const p of parts) n += p.length;
+    const out = new Uint8Array(n);
+    let o = 0;
+    for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+  async write(b) {
+    if (this.done) throw new Error('the link is no longer lent to the CPS');
+    return this.link.write(b);
+  }
+  release() {
+    if (this.done) return;
+    this.done = true;
+    this.parts.length = 0;
+    this.waiters.splice(0).forEach(w => w());      // a read still waiting is answered with nothing
+    this.link.unlend(this);
+  }
 }
 
 export class SerialRemote extends LineLink {
@@ -67,7 +126,7 @@ export class SerialRemote extends LineLink {
       while (!this.closed && this.port.readable) {
         try {
           if (!this.reader) this.reader = this.port.readable.getReader();
-          for (;;) { const { value, done } = await this.reader.read(); if (done) break; this.gotText(dec.decode(value, { stream: true })); }
+          for (;;) { const { value, done } = await this.reader.read(); if (done) break; this.onBytes(value); }
           break;
         } catch { /* */ }
         try { this.reader.releaseLock(); } catch { /* */ }
@@ -125,7 +184,10 @@ export class BleRemote extends LineLink {
     const svc = await gatt.getPrimaryService(NUS);
     this.rx = await svc.getCharacteristic(NUS_RX);
     this.tx = await svc.getCharacteristic(NUS_TX);
-    this.tx.addEventListener('characteristicvaluechanged', e => this.gotText(dec.decode(e.target.value)));
+    this.tx.addEventListener('characteristicvaluechanged', e => {
+      const v = e.target.value;          // a DataView: as bytes
+      this.onBytes(new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    });
     await this.tx.startNotifications();
   }
   // Links can stop in the middle of much data, some with the browser none the wiser: a new one to the same radio. hold: one that

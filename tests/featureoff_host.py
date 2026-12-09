@@ -16,20 +16,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def main():
     out = os.path.join(ROOT, 'build', 'host')
     os.makedirs(out, exist_ok=True)
+    exe = os.path.join(out, 'featureoff_host.exe')
     env = dict(os.environ, TMPDIR=out, TEMP=out, TMP=out)
-    for exe_name, flags in (('featureoff_host.exe', ['-DINPUT_ENABLE=0']), ('featureoff_zones_host.exe', ['-DINPUT_ENABLE=0', '-DZONES_ENABLE=0'])):
-        exe = os.path.join(out, exe_name)
-        r = subprocess.run(['gcc', '-std=c11', '-O1', '-Wall', '-Wextra', '-Werror', '-Isrc'] + flags + [
-                           os.path.join(ROOT, 'src', 'module', 'feature.c'),
-                           os.path.join(ROOT, 'src', 'app', 'serial.c'),
-                           os.path.join(ROOT, 'tests', 'featureoff_host.c'),
-                           '-o', exe], cwd=ROOT, env=env, capture_output=True, text=True)
-        if r.returncode:
-            print(r.stderr)
-            return 1
-        if subprocess.run([exe]).returncode:
-            return 1
-    return 0
+    r = subprocess.run(['gcc', '-std=c11', '-O1', '-Wall', '-Wextra', '-Werror',
+                        '-Isrc', '-DINPUT_ENABLE=0',
+                        os.path.join(ROOT, 'src', 'module', 'feature.c'),
+                        os.path.join(ROOT, 'src', 'app', 'serial.c'),
+                        os.path.join(ROOT, 'tests', 'featureoff_host.c'),
+                        '-o', exe], cwd=ROOT, env=env, capture_output=True, text=True)
+    if r.returncode:
+        print(r.stderr)
+        return 1
+    return subprocess.run([exe]).returncode
 
 
 if __name__ == '__main__':

@@ -222,7 +222,7 @@ fn SYS_Feature
 # TIMER's clocks as the system keeps them while the app is closed (app/apps.h)
 fn APP_TimerGet
 
-# the receive frequency with the calibration's trim (REG_38/39 only), for apps that tune the chip themselves
+# the receive frequency as the system tunes it (REG_38/39 only), for apps that tune the chip themselves
 fn BK4819_SetFrequency
 
 # variables the modules may use, with the room kept for each (bytes)

@@ -1,4 +1,5 @@
 /* Open-UV5R-Mini: the remote-control monitor on the cable. See app/monitor.h. */
+#include "app/program.h"
 #include "app/monitor.h"
 #include "app/audiolink.h"
 #if MON_ENABLE
@@ -478,5 +479,17 @@ void MON_Pump(void)
 		s_out_i = (uint8_t)(s_out_i + k);
 	}
 }
-void MON_BtReceive(const uint8_t *in, uint16_t got) { feed(&s_bt, true, in, (int)got); }
+/* The remote's link carries programming too (app/program.c watches for the hello): the web page's CPS needs no app on
+ * the radio for it. While a session runs its bytes are not command lines. */
+void MON_BtReceive(const uint8_t *in, uint16_t got)
+{
+#if PROGRAM_BT
+	PROGRAM_BtReceive(in, got);
+	if (PROGRAM_Busy()) {
+		s_bt.n = 0;
+		return;
+	}
+#endif
+	feed(&s_bt, true, in, (int)got);
+}
 #endif

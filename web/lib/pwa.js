@@ -19,9 +19,8 @@ function offer() {
   const box = $('install');
   if (!box) return;
   box.hidden = asApp() || !!get('install-no') || !(ask || (ios && phone));
-  $('i-text').textContent = ask ? 'Install this as an app: it opens on the remote control, full screen, and starts without a network.'
-    : 'Put this on your home screen: tap Share, then “Add to Home Screen”. One catch on iPhones and iPads: Safari has no Web Bluetooth, '
-      + 'so it shows everything here but cannot reach the radio.';
+  $('i-text').textContent = ask ? 'Install: full screen, remote control first, works offline.'
+    : 'Tap Share, then “Add to Home Screen”. Safari cannot reach the radio over Bluetooth.';
   $('i-yes').hidden = !ask;
 }
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; offer(); });

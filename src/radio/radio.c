@@ -626,12 +626,22 @@ bool RADIO_ProbeWatch(void)
 	return s_watch_open >= WATCH_OPEN && s_watch_tone >= 3u;
 }
 
+/* Fast scan's look. The squelch's open level alone is not enough: where it is under the noise (VHF with stock's formula,
+ * 1.0.22), every step was a hit and the scan waited on each (issue 23). So a hit must also stand out of what the looks
+ * before it read, unless it is far over the open level anyway. */
+#define HIT_OVER_NOISE 8u                 /* 4 dB */
+#define HIT_SURE       24u                /* 12 dB over the open level */
+static uint16_t s_hit_noise;              /* the average of the looks lately, 8ths; 0 = none yet */
+
 bool RADIO_ProbeHit(void)
 {
 	uint8_t o, c;
+	uint16_t r, noise = s_hit_noise / 8u;
 
 	sq_levels(&o, &c);
-	return RADIO_ProbeRssi(gVfo.freq, 3200) + 4u >= o;
+	r = RADIO_ProbeRssi(gVfo.freq, 3200);
+	s_hit_noise = s_hit_noise ? (uint16_t)(s_hit_noise - noise + r) : (uint16_t)(r * 8u);
+	return r + 4u >= o && (!noise || r >= noise + HIT_OVER_NOISE || r >= o + HIT_SURE);
 }
 
 void RADIO_ProbeEnd(void)

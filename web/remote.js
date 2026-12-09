@@ -3,6 +3,7 @@ import { SerialRemote, BleRemote, parseScreen, Picture } from './lib/remote.js';
 import { Player } from './lib/audio.js';
 import { connected, disconnected, updating } from './apps.js';
 import * as tools from './tools.js';
+import * as cps from './cps.js';
 import * as make from './make.js';
 import * as sources from './sources.js';
 import { asApp, phone } from './lib/pwa.js';
@@ -13,7 +14,15 @@ const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private w
 let link = null, timer = null, polling = false, connecting = false;
 let pic = null, noPic = false, stateAt = 0, stream = false, streamAt = 0, seq = -1, dirty = false, noStream = false;   // noPic: the radio's firmware only knows the text screen
 
-function msg(t, kind = '') { $('rmsg').textContent = t; $('rmsg').className = 'msg ' + kind; }
+// the compact top bar: the state of the link and one button, Connect or Disconnect
+function connBar() {
+  $('conn').textContent = link ? 'Connected, ' + (link.ble ? 'Bluetooth' : 'Cable') : 'Not connected';
+  $('conn').classList.toggle('on', !!link);
+  $('b-one').textContent = link ? 'Disconnect' : 'Connect';
+  $('b-one').classList.toggle('primary', !link);
+  if (link) document.body.classList.remove('choosing');
+}
+function msg(t, kind = '') { $('rmsg').textContent = t; $('rmsg').className = 'msg ' + kind; connBar(); }
 function log(t) { const l = $('rlog'); l.textContent += t + '\n'; if (l.textContent.length > 20000) l.textContent = l.textContent.slice(-15000); l.scrollTop = l.scrollHeight; }
 
 // the screen: the radio's text shadow (21 columns of 6 px, rows by pixel), drawn at 2x like its 5x7 font
@@ -57,9 +66,13 @@ async function stopStream() {
 }
 
 async function poll() {
-  if (!link || polling || updating()) return;
-  if ($('p-remote').hidden || document.hidden) { polling = true; await stopStream(); polling = false; return; }
+  if (!link || polling || updating() || cpsRaw) return active || Promise.resolve();
   polling = true;
+  active = pollBody().finally(() => { polling = false; active = null; });
+  return active;
+}
+async function pollBody() {
+  if ($('p-remote').hidden || document.hidden) { await stopStream(); return; }
   try {
     if (!$('live').checked) await stopStream();
     if ($('live').checked && !noStream && await keepStream()) { /* it comes by itself */ }
@@ -82,9 +95,41 @@ async function poll() {
       stateAt = performance.now();
       $('state').textContent = (await link.cmd('state')).join(' ');
     }
-  } catch (e) { pic = null; stream = false; if (link) msg('No reply: ' + e.message + '. Is the radio on its normal screens, built with ENABLE_REMOTE?', 'bad'); }
-  polling = false;
+  } catch (e) { pic = null; stream = false; if (link) msg('No reply. Check the radio is on its main screen.', 'bad'); }
 }
+
+// The CPS (cps.js, Tools) works on the page's one connection: it borrows the cable's raw bytes while it reads or writes
+// the radio's memory (src/app/program.c). While it has the cable nothing else sends: no polling, no Listen, and the
+// keys and the apps' buttons are held off (body.cps-link in style.css). release() puts all of that back, after an error
+// or a cancel too.
+let cpsRaw = null, cpsHeard = false, active = null;
+async function cpsBorrow() {
+  if (!link) throw new Error('Connect at the top to read or write the radio.');
+  if (cpsRaw) throw new Error('The CPS already has the cable.');
+  if (updating()) throw new Error('Wait for the app or system update to finish.');
+  const l = link;
+  clearInterval(timer); timer = null;
+  await active;                                // a poll that was already on its way
+  await l.busy;                                // and a settings or app command
+  await stopStream();
+  cpsHeard = !!player;
+  if (cpsHeard) { listenOff(); try { await l.cmd('audio 0'); } catch { /* it stops by itself */ } }
+  if (link !== l) throw new Error('the radio went away');
+  const raw = l.lend();
+  cpsRaw = raw;
+  document.body.classList.add('cps-link');
+  await new Promise(r => setTimeout(r, 60));   // what was still on its way from the line protocol
+  await raw.read(0);
+  return raw;
+}
+async function cpsRelease() {
+  if (cpsRaw) { try { cpsRaw.release(); } catch { /* */ } cpsRaw = null; }
+  document.body.classList.remove('cps-link');
+  if (cpsHeard) { cpsHeard = false; if (link) $('b-listen').click(); }
+  if (link && !timer) { timer = setInterval(poll, link.ble ? 1000 : 200); poll(); }
+}
+// what cps.js asks of the page; it has no link of its own
+cps.usePort({ state: () => (!link ? 'none' : link instanceof SerialRemote ? 'cable' : 'bluetooth'), borrow: cpsBorrow, release: cpsRelease });
 
 async function connect(kind, port = null) {       // port: one this page had open before, or its Bluetooth radio (no picker, no complaints)
   if (connecting) return false;               // a second click while the first still waits for the radio
@@ -99,7 +144,7 @@ async function connect(kind, port = null) {       // port: one this page had ope
     await l.open(port);
     l.onEvent = e => log('# ' + e);
     l.onPic = gotPic;
-    if (!port) msg(kind === 'ble' ? 'Waiting for the radio… If the phone asks for a code, it is on the radio’s screen.' : 'Waiting for the radio…');
+    if (!port) msg(kind === 'ble' ? 'Waiting. The code is on the radio’s screen.' : 'Waiting…');
     const pong = await l.cmd('ping', kind === 'ble' && !port ? 30000 : 3000);   // the first time there is a code to type
     link = l;
     if (kind === 'ble') {
@@ -107,7 +152,7 @@ async function connect(kind, port = null) {       // port: one this page had ope
       keepAwake();
     }
     set('last', JSON.stringify(kind === 'ble' ? { kind, id: l.dev.id } : { kind, usb: l.port.getInfo?.() }));
-    msg('Connected (' + link.name + '): ' + (pong[0] || 'radio'), 'good');
+    msg('Connected: ' + (pong[0] || 'radio'), 'good');
     log('> ping  ' + pong.join(' '));
     $('b-off').disabled = false;
     $('b-listen').disabled = false;
@@ -118,11 +163,11 @@ async function connect(kind, port = null) {       // port: one this page had ope
     poll();
     connected(l, restarted).finally(() => { make.linkChanged(); sources.render(); });
     tools.connected(l);
+    cps.linkChanged();
   } catch (e) {
     if (l) await l.close();
     link = null;
-    if (!port) msg('Not connected: ' + (e.message === 'no reply' ? 'the radio did not answer. Turn it on, push the plug all the '
-      + 'way in, and leave the update screen. It needs a build with ENABLE_REMOTE on.' : e.message), 'bad');
+    if (!port) msg('Not connected: ' + (e.message === 'no reply' ? 'no answer. Turn the radio on and check the cable.' : e.message), 'bad');
   }
   connecting = false;
   $('b-cable').disabled = $('b-ble').disabled = false;
@@ -163,27 +208,36 @@ async function keepAwake() {
 $('awake-row').hidden = !navigator.wakeLock;
 $('awake').checked = get('awake') === '1';
 $('awake').addEventListener('change', () => { set('awake', $('awake').checked ? '1' : '0'); keepAwake(); });
+// the state, log and command box are the side column on a computer; on a phone they are a sheet that starts closed
+const narrow = matchMedia('(max-width: 44rem)'), adv = $('adv');
+const setAdv = () => { adv.open = !narrow.matches; };
+setAdv();
+narrow.addEventListener?.('change', setAdv);
 
 // the radio restarts after a change: by cable, the same port again once it answers
 async function restarted(system) {
   const old = link;
   await disconnect();
   if (!(old instanceof SerialRemote)) { lost(old.dev); msg('The radio is restarting…'); return; }
-  msg('Waiting for the radio to come back…');
+  msg('Waiting for the radio…');
   for (const end = performance.now() + (system ? 120000 : 30000); performance.now() < end && !link && !connecting;) {
     await new Promise(r => setTimeout(r, 3000));
     if (link || connecting) return;
     if (await connect('cable', old.port)) return;
   }
-  if (!link) msg('The radio has not come back yet. Connect again when it shows its main screen.');
+  if (!link) msg('No answer. Connect again when it shows its main screen.');
 }
 async function disconnect(gone) {
   clearInterval(timer); timer = null;
+  if (cpsRaw) { try { cpsRaw.release(); } catch { /* */ } cpsRaw = null; }
+  cpsHeard = false;
+  document.body.classList.remove('cps-link');
   const l = link; link = null;
   disconnected();
   make.linkChanged();
   sources.render();
   tools.disconnected();
+  cps.linkChanged();
   if (gone !== true) { want = null; wake?.(); }
   if (l) await l.close();
   keepAwake();
@@ -208,14 +262,23 @@ $('b-listen').addEventListener('click', async () => {
   player.start();
   const p = player;
   link.onAudio = l => p.feed(l);
-  $('b-listen').textContent = 'Stop listening';
+  $('b-listen').textContent = 'Stop';
   try {
     const r = await link.cmd('audio 1');
     if (!/1/.test(r.join(' '))) throw new Error('no AUDIO LINK in this build');
   } catch (e) { listenOff(); msg('Listen: ' + e.message, 'bad'); }
 });
-$('b-cable').addEventListener('click', () => connect('cable'));
-$('b-ble').addEventListener('click', () => connect('ble'));
+$('b-cable').addEventListener('click', () => { document.body.classList.remove('choosing'); connect('cable'); });
+$('b-ble').addEventListener('click', () => { document.body.classList.remove('choosing'); connect('ble'); });
+// the top bar's one button: Disconnect while linked; Connect asks which kind if there are two, else it just connects
+$('b-one').addEventListener('click', () => {
+  if (link) { set('last', ''); disconnect(); return; }
+  if ($('link-row').hidden) return;                 // this browser cannot reach a radio
+  if (document.body.classList.contains('choosing')) { document.body.classList.remove('choosing'); return; }
+  const cable = !$('b-cable').hidden, ble = !$('b-ble').hidden;
+  if (cable && ble) { document.body.classList.add('choosing'); return; }
+  connect(ble ? 'ble' : 'cable');
+});
 for (const id of ['b-off', 'b-off2']) $(id).addEventListener('click', () => { set('last', ''); disconnect(); });   // asked for: not again by itself
 
 // keypad: the radio's keys, named as the monitor's !key takes them
@@ -272,9 +335,17 @@ function tab() {
     $('t-' + id).setAttribute('aria-selected', id === now);
     id === now ? $('n-' + id).setAttribute('aria-current', 'page') : $('n-' + id).removeAttribute('aria-current');
   }
+  for (const id in TABS) {
+    const nb = $('nb-' + id);
+    if (nb) id === now ? nb.setAttribute('aria-current', 'page') : nb.removeAttribute('aria-current');
+  }
+  $('nb-more').classList.toggle('on', now === 'make');     // Make is behind More
+  document.body.classList.toggle('view-remote', now === 'remote');   // a phone: the remote control fills the window
   window.scrollTo(0, 0);
   $('page-h').textContent = TABS[now];
+  document.querySelector('main')?.classList.toggle('wide', now === 'tools');   // the CPS needs the width
   tools.shown(now === 'tools');
+  cps.shown(now === 'tools');
   make.shown(now === 'make');
   if (now === 'remote') poll();
 }
@@ -284,6 +355,39 @@ for (const id in TABS) $('t-' + id).addEventListener('click', () => { location.h
 for (const id in TABS) $('n-' + id)?.addEventListener('click', e => { e.preventDefault(); location.hash = '#' + id; });
 window.addEventListener('hashchange', tab);
 tab();
+connBar();
+
+// More: Make, Wiki, Build and flash, About and GitHub, so the bar itself holds four things
+const more = $('nb-more'), sheet = $('more-sheet');
+const back = $('sheet-back');
+const showBack = () => { back.hidden = !(!sheet.hidden || (adv.open && narrow.matches)); };
+const closeMore = () => { sheet.hidden = true; more.setAttribute('aria-expanded', 'false'); showBack(); };
+more.addEventListener('click', () => {
+  const open = sheet.hidden;
+  sheet.hidden = !open;
+  more.setAttribute('aria-expanded', String(open));
+  showBack();
+});
+// a tap anywhere outside the open sheet closes it
+back.addEventListener('click', () => { closeMore(); if (narrow.matches) adv.open = false; showBack(); });
+adv.addEventListener('toggle', showBack);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMore(); if (narrow.matches) adv.open = false; showBack(); } });
+
+// Full screen: the radio's screen and keys alone. The browser's own full screen where there is one, else the page's.
+const leaveFocus = () => {
+  document.body.classList.remove('focus');
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+};
+$('focus-btn').addEventListener('click', async () => {
+  document.body.classList.add('focus');
+  closeMore();
+  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch { /* the page's own full screen stays */ }
+});
+$('focus-exit').addEventListener('click', leaveFocus);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('focus'); });
+window.addEventListener('hashchange', leaveFocus);
+sheet.addEventListener('click', e => { if (e.target.closest('a')) closeMore(); });
+window.addEventListener('hashchange', closeMore);
 
 // After a refresh: the radio from last time again, without asking, unless Disconnect was pressed. Cables are remembered by every
 // browser that has them; Bluetooth radios only by some.
@@ -292,12 +396,12 @@ async function cableAgain(usb) {
   const same = p => { const i = p.getInfo?.() || {}; return i.usbVendorId === usb?.usbVendorId && i.usbProductId === usb?.usbProductId; };
   const port = ports.find(same);
   if (!port) return false;
-  msg('Connecting to the radio from last time…');
+  msg('Connecting to the last radio…');
   for (const wait of [0, 1500, 3000]) {        // the tab before may still be letting go of it
     await new Promise(r => setTimeout(r, wait));
     if (link || connecting || await connect('cable', port)) return true;
   }
-  msg('The radio from last time did not answer. Turn it on and press Connect by cable.');
+  msg('The last radio did not answer. Turn it on and press Connect.');
   return false;
 }
 async function again() {
@@ -309,8 +413,7 @@ async function again() {
   } else if (last.kind === 'ble' && navigator.bluetooth) {
     const d = await BleRemote.known(last.id);
     if (d && !link && !connecting) lost(d, 'Looking for the radio from last time…');
-    else if (!d) msg('Press Connect by Bluetooth to get your radio back. This browser does not let a page do that by itself after a refresh'
-      + (navigator.bluetooth.getDevices ? '.' : ' (Chrome can: chrome://flags, “Use the new permissions backend for Web Bluetooth”).'));
+    else if (!d) msg('Press Connect to get your radio back. This browser does not let a page do that by itself after a refresh.');
   }
 }
 again().catch(() => {});

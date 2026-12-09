@@ -21,9 +21,9 @@
  * last 64 at 0x8000 are VFO A and B), settings 0x9000 (64 bytes), DTMF and ANI 0xA000-0xA1BF. Channels and 0xA000
  * are written in place, through a 4 KB sector buffer (a sector is erased only if a byte in it changed); VFO and
  * settings live in stock's two logs (store/settings.h), so 0x8000 and 0x9000 read and write the current slot.
- * The zones table at 0xC000-0xCFFF (MM9PDY format, written by Codeplug Studio) is one more in-place sector: a W at
- * 0xC000 starts it blank, so a shorter table leaves no stale bytes, and R returns the pending sector until it is saved.
- * Nothing else is written; the external-flash driver refuses anything else past 0xAFFF (calibration at 0xF000).
+ * The zone table, 0xC000-0xCFFF (store/zones.h), is read and written the same way, as MM9PDY's Codeplug Studio does it
+ * on stock-based firmware: a write at 0xC000 empties the whole sector first, so the header goes first.
+ * Nothing else is written; the external-flash driver refuses the rest of this block anyway (calibration at 0xF000).
  *
  * Two links (PROGRAM_BT, the Bluetooth edition only): the same protocol also comes over Bluetooth SPP, as stock's
  * "Wireless Cps" (docs/BLUETOOTH.md). The SPP glue hands received bytes to PROGRAM_BtReceive, which queues them; the
@@ -44,6 +44,7 @@
 #include "driver/uart.h"
 #include "driver/system.h"
 #include "driver/extflash.h"
+#include "radio/txlock.h"
 #include "store/settings.h"
 #if PROGRAM_BT
 #include "bt/bt.h"
@@ -96,6 +97,7 @@ void program_test_wait_ms(uint32_t ms);
 #define CH_END      0x8000u          /* channels, written in place */
 #define VFO_ADDR    0x8000u          /* 64 bytes: VFO A, B (the VFO log's current slot) */
 #define SET_ADDR    0x9000u          /* 64 bytes: settings (the settings log's current slot) */
+#define LOCK_ADDR   0x9040u          /* 4 bytes, read only, ours: 'T', TX lock mode, region, 0 (radio/txlock.h) */
 #define PIC_ADDR    EXTFLASH_PIC_LO  /* the power-on picture, 128 x 128 RGB565 low byte first ("P"/"Q", ours) */
 #define PIC_END     EXTFLASH_PIC_HI
 #define DTMF_ADDR   0xA000u          /* written in place, up to the end of its sector */
@@ -212,7 +214,7 @@ void PROGRAM_Init(void)
 	if (s_off || s_diag == s_diag_buf || PROGRAM_SCREEN_TEST) {
 		ST7735S_FillRect(0, 0, 128, 128, COLOR_BG);
 		ST7735S_SetBacklight(true);      /* power-on keeps the LCD dark until the picture (app.c) */
-		UI_PrintString("CHIRP CABLE", 31, 52, COLOR_TEXT, COLOR_BG, 1);
+		UI_PrintString("CPS CABLE", 37, 52, COLOR_TEXT, COLOR_BG, 1);
 		UI_PrintString(s_diag, 34, 68, s_off ? COLOR_WARN : COLOR_ACCENT, COLOR_BG, 1);
 		for (int i = 0; i < 30; i++) {
 			SYSTEM_DelayMs(100);
@@ -276,8 +278,8 @@ static int load_sector(uint32_t addr)
 
 static bool in_place(uint32_t a, uint32_t n)
 {
-	return (a + n <= CH_END) || (a >= DTMF_ADDR && a + n <= DTMF_END) ||
-	       (a >= EXTFLASH_ZONES_LO && a + n <= EXTFLASH_ZONES_HI);
+	return (a + n <= CH_END) || (a >= DTMF_ADDR && a + n <= DTMF_END)
+	       || (a >= EXTFLASH_ZONES_LO && a + n <= EXTFLASH_ZONES_HI);
 }
 
 /* ------------------------------------------------------------------------------------------- blocks */
@@ -308,6 +310,11 @@ static void read_block(uint32_t a, uint8_t *d, uint32_t n)
 	} else if (a == SET_ADDR && n <= sizeof gStock.raw) {
 		for (i = 0; i < n; i++)
 			d[i] = gStock.raw[i];
+	} else if (a == LOCK_ADDR && n == 4u) {          /* so the web page can say what would not transmit */
+		d[0] = 'T';
+		d[1] = (uint8_t)TXLOCK_Mode();
+		d[2] = (uint8_t)TXLOCK_Region();
+		d[3] = 0;
 	}
 }
 
@@ -318,10 +325,7 @@ static bool write_block(uint32_t a, const uint8_t *d, uint32_t n)
 	return false;                         /* built without saving (features.mk): CHIRP's upload stops at once */
 #else
 	if (in_place(a, n)) {
-		/* The zones table: a W at its start begins the sector blank, as an erase would. This is on every W at
-		 * EXTFLASH_ZONES_LO, so a client sends 0xC000 once, first, per session, then the rest of the table (Studio
-		 * does; CHIRP never writes it). Sent again after later blocks, it blanks them. */
-		if (a == EXTFLASH_ZONES_LO) {
+		if (a == EXTFLASH_ZONES_LO && n) {   /* a new table: nothing of the old one stays */
 			if (load_sector(a))
 				return false;
 			for (uint32_t i = 0; i < SECTOR; i++)
@@ -563,7 +567,7 @@ static int session(void)
 {
 	uint32_t idle = 0;
 
-	screen(s_link == LINK_BT ? "CHIRP BT" : "CHIRP");
+	screen(s_link == LINK_BT ? "CPS BT" : "CPS");
 	s_failed = s_written = s_sec_dirty = false;
 	s_sec_addr = -1;
 	s_in_n = 0;

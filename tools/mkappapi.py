@@ -158,8 +158,8 @@ def build():
          ' * It is for reading: an app includes "app/userapp.h", not this file. docs/MAKE-APPS.md is the guide.',
          ' *',
          ' * Part 1: the feature tables, asked for with SYS_Feature(id, rev). A system without one answers 0.',
-         ' * Part 2: the system\'s functions and variables, by header. "frozen": kept for apps that already call it;',
-         ' *         do not use it in a new app.',
+         ' * Part 2: the system\'s functions and variables, by header. "frozen": usable, but its behaviour is not',
+         ' *         promised across a major version of the interface.',
          ' */', '', '/* ---- 1. Feature tables ---- */', '']
     ids = [ln for ln in read('src', 'module', 'feature.h').split('\n') if ln.startswith('#define SYS_FEATURE_')]
     s += ids + ['']

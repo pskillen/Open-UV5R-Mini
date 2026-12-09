@@ -22,9 +22,9 @@
 #include "app/apptx.h"
 #include "app/scratch.h"
 #include "app/tot.h"
-#include "app/zones.h"
 #include "store/calib.h"
 #include "store/channels.h"
+#include "store/zones.h"
 #include "app/keys.h"
 #include "app/launch.h"
 #include "app/memory.h"
@@ -222,6 +222,20 @@ typedef struct {
 static Side_t   s_side[2];
 static uint8_t  s_active;                /* 0 = A, 1 = B */
 
+/* Zones (store/zones.h): how many the table has, and each side's, 0 = all channels. UP, DOWN and the channel scan stay
+ * in the side's zone; a channel entered by number need not be in it. Kept in bytes 14-16 of MODE_REC. */
+static uint8_t  s_zones, s_zone[2];
+
+static unsigned zone_of(unsigned side) { return s_zone[side] <= s_zones ? s_zone[side] : 0u; }
+
+static int ch_next(int n, int dir)       /* CHANNEL_Next, within the active side's zone */
+{
+	unsigned z = zone_of(s_active);
+	int m = z ? ZONES_Next(z - 1u, n, dir) : -1;
+
+	return m >= 0 ? m : CHANNEL_Next(n, dir);   /* a zone with no channel left: all of them */
+}
+
 /* Modes of apps (MOD_F_MODE, apps.h gAppMode): each side's, by the app's id and which of its modes (an app may offer up
  * to four, map.h ModHead_t modes): id | index << 8, 0: the chip's own, gVfo.mod. Kept in a record of the external flash
  * (channels.h STORE_LO + 8 * 32: 'M', A's id, B's id, the sum, A's index, B's index). The side's VFO is FM meanwhile.
@@ -327,6 +341,14 @@ static void mode_load(void)
 		uint8_t c[7];
 		key_codes(c);
 		keys_load(c);
+	}
+	{
+		uint8_t z[3];
+		EXTFLASH_Read(MODE_REC + 14u, z, sizeof z);
+		if (z[2] == 'Z') {
+			s_zone[0] = z[0];
+			s_zone[1] = z[1];
+		}
 	}
 }
 
@@ -595,6 +617,16 @@ static void side_view(UiSide_t *u, uint8_t n, const Vfo_t *vf, bool mr, int ch, 
 			}
 			*q = 0;
 			copy_text(u->big, name, sizeof u->big);
+		}
+		if (zone_of(n)) {                /* in a zone: the number and the zone's name, "005 REPEATER" */
+			char z[ZONES_NAME_LEN + 1u];
+			const char *d3 = UI_FormatDec(b, (uint32_t)ch + 1, 3);
+			char *q = u->label;
+			while (*d3)
+				*q++ = *d3++;
+			*q++ = ' ';
+			ZONES_Name(zone_of(n) - 1u, z);
+			copy_text(q, z, (unsigned)(sizeof u->label - (unsigned)(q - u->label)));
 		}
 	}
 	u->am = vf->mod == MOD_USB ? 2 : vf->mod == MOD_AM || (vf->mod == MOD_AUTO && vf->freq >= 10800000u && vf->freq < 13600000u);
@@ -892,25 +924,27 @@ static void draw_main(void)
 
 /* ------------------------------------------------------------------------------------------- menu */
 enum { M_AB, M_DW, M_MEM, M_SCAN, M_SCANMODE, M_SQL, M_VOL, M_STEP, M_BW, M_MOD, M_RXTONE, M_TXTONE, M_SHIFT,
-       M_OFFSET, M_POWER, M_TSCAN, M_TSCANSAVE, M_CHSAVE, M_CHDEL, M_SCANADD, M_CHNAME, M_FREQ, M_SCANLO, M_SCANHI, M_NAME, M_SET0 };
+       M_OFFSET, M_POWER, M_TSCAN, M_TSCANSAVE, M_CHSAVE, M_CHDEL, M_SCANADD, M_CHNAME, M_FREQ, M_SCANLO, M_SCANHI, M_NAME, M_ZONE, M_SET0 };
 static const char *const MENU_NAMES[M_SET0] = {
 	"A/B", "DUAL WATCH", "MEMORY", "SCAN", "SCAN MODE", "SQUELCH", "VOLUME", "STEP", "BANDWIDTH", "MODULATION",
 	"RX TONE", "TX TONE", "SHIFT", "OFFSET", "TX POWER", "TONE SCAN", "TSCAN SAVE", "SAVE CH", "DEL CH", "SCAN ADD",
-	"CH NAME", "FREQUENCY", "SCAN FROM", "SCAN TO", "RADIO NAME",
+	"CH NAME", "FREQUENCY", "SCAN FROM", "SCAN TO", "RADIO NAME", "ZONE",
 };
 
 /* Settings with a menu row each, kept in one byte: a list of names, or a number shown as add + mul x value with a unit
  * (stock's bytes: values as CHIRP's UV-5R Mini driver has them, settings_obj in chirp/drivers/baofeng_uv17Pro.py).
  * A new one needs a row here (at the end), its M_ name, its place in a section below, and for a byte of our own a
  * place in gStock.ext (save_now, start_from_stock). The menu and the web page's Tools tab (app/remset.h) then have it. */
+enum { SET_CHOICES, SET_KEYS, SET_NUMBER, SET_NUMBER_OFF };
 typedef struct {
-	const char        *name;
-	uint8_t           *var;
-	uint8_t            count;
-	const char *const *list;      /* names, or 0 for a number */
-	uint16_t           mul, add;
-	const char        *unit;
-	bool               zero_off;  /* 0 shows OFF */
+	const char *name;
+	uint8_t    *var;
+	union {
+		const char *const *list; /* SET_CHOICES or SET_KEYS */
+		const char        *unit; /* SET_NUMBER or SET_NUMBER_OFF */
+	};
+	uint16_t mul, add;
+	uint8_t  count, style;
 } SetItem_t;
 static const char *const L_ONOFF[] = { "OFF", "ON" };
 static const char *const L_BACKLIGHT[] = { "ALWAYS", "5S", "10S", "15S", "20S" };
@@ -953,39 +987,48 @@ static uint8_t s_chg_sleep = 1;          /* CHG SLEEP: off, no sleep by itself w
 
 static uint8_t s_bt_on;                  /* the remote control's link, for paired phones, from power-on (bg_tick) */
 #define RAW(o) &gStock.raw[o]
+#define CHOICES(label, value, n, names) \
+	{ .name = label, .var = value, .list = names, .count = n, .style = SET_CHOICES }
+#define BUTTON(label, key) \
+	{ .name = label, .var = &s_key_act[key], .list = L_KEYACT, .count = KA_MAX, .style = SET_KEYS }
+#define NUMBER(label, value, n, factor, base, suffix, format) \
+	{ .name = label, .var = value, .unit = suffix, .mul = factor, .add = base, .count = n, .style = format }
 static const SetItem_t SET_ITEMS[] = {
-	{ "BACKLIGHT",  RAW(SET_BACKLIGHT), 5,  L_BACKLIGHT, 0,   0,   0,    false },
-	{ "BEEP",       RAW(SET_BEEP),      2,  L_ONOFF,     0,   0,   0,    false },
-	{ "TX TIMEOUT", RAW(SET_TOT),       13, 0,           15,  0,   "S",  true },
-	{ "BUSY LOCK",  RAW(SET_BCL),       2,  L_ONOFF,     0,   0,   0,    false },
-	{ "ROGER",      RAW(SET_ROGER),     2,  L_ONOFF,     0,   0,   0,    false },
-	{ "TAIL ELIM",  RAW(SET_STE),       2,  L_ONOFF,     0,   0,   0,    false },
-	{ "RPT TAIL",   RAW(SET_RPT_CLEAR), 11, 0,           100, 0,   "MS", false },
-	{ "PTT ID",     RAW(SET_PTT_ID),    4,  L_PTTID,     0,   0,   0,    false },
-	{ "SIDETONE",   RAW(SET_DTMF_MON),  4,  L_SIDETONE,  0,   0,   0,    false },
-	{ "VOX",        RAW(0x3A),          2,  L_ONOFF,     0,   0,   0,    false },
-	{ "VOX LEVEL",  RAW(0x02),          9,  0,           1,   1,   "",   false },
-	{ "VOX DELAY",  RAW(0x20),          16, 0,           100, 500, "MS", false },
-	{ "DTMF HOLD",  RAW(0x39),          8,  0,           1,   3,   "S",  false },
-	{ "AUTO LOCK",  RAW(SET_AUTO_LOCK), 2,  L_ONOFF,     0,   0,   0,    false },
-	{ "MENU EXIT",  RAW(0x21),          11, L_MENU_EXIT, 0,   0,   0,    false },
-	{ "SHOW A AS",  RAW(SET_DISP_A),    3,  L_DISP,      0,   0,   0,    false },   /* a channel's name, frequency, number */
-	{ "SHOW B AS",  RAW(SET_DISP_B),    3,  L_DISP,      0,   0,   0,    false },
-	{ "BATTERY",    &s_batt_show,       3,  L_BATT,      0,   0,   0,    false },   /* on the status bar */
-	{ "SLEEP",      &s_sleep_set,       SLEEP_N, L_SLEEP, 0,  0,   0,    false },   /* after this long idle */
-	{ "BAT SAVE",   &s_bsave,           4,  L_BSAVE,     0,   0,   0,    false },   /* the receiver's duty cycle while awake */
-	{ "= PRESS",    &s_key_act[K_EQ],     KA_MAX, L_KEYACT, 0, 0, 0,    false },   /* BUTTON MAP: choices are ka_at's */
-	{ "= DOUBLE",   &s_key_act[K_EQ2],    KA_MAX, L_KEYACT, 0, 0, 0,    false },
-	{ "= HOLD",     &s_key_act[K_EQHOLD], KA_MAX, L_KEYACT, 0, 0, 0,    false },
-	{ "LOCK PTT",   &s_lock_ptt,        2,  L_ONOFF,     0,   0,   0,    false },   /* the key lock locks PTT too */
-	{ "LAMP PRESS", &s_key_act[K_LAMP],   KA_MAX, L_KEYACT, 0, 0, 0,    false },   /* the flashlight key, main screen */
-	{ "A/B HOLD",   &s_key_act[K_AB],     KA_MAX, L_KEYACT, 0, 0, 0,    false },
-	{ "V/M HOLD",   &s_key_act[K_VM],     KA_MAX, L_KEYACT, 0, 0, 0,    false },
-	{ "MENU HOLD",  &s_key_act[K_MENU],   KA_MAX, L_KEYACT, 0, 0, 0,    false },
-	{ "AM FIX",     &s_am_fix,          2,  L_ONOFF,     0,   0,   0,    false },   /* row 28 */
-	{ "BLUETOOTH",  &s_bt_on,           2,  L_ONOFF,     0,   0,   0,    false },   /* row 29: the first one under BLUETOOTH */
-	{ "CHG SLEEP",  &s_chg_sleep,       2,  L_ONOFF,     0,   0,   0,    false },   /* row 30: sleeps while it is charged too */
+	CHOICES("BACKLIGHT",  RAW(SET_BACKLIGHT), 5, L_BACKLIGHT),
+	CHOICES("BEEP",       RAW(SET_BEEP),      2, L_ONOFF),
+	NUMBER("TX TIMEOUT",  RAW(SET_TOT),     13,  15,   0, "S",  SET_NUMBER_OFF),
+	CHOICES("BUSY LOCK",  RAW(SET_BCL),       2, L_ONOFF),
+	CHOICES("ROGER",      RAW(SET_ROGER),     2, L_ONOFF),
+	CHOICES("TAIL ELIM",  RAW(SET_STE),       2, L_ONOFF),
+	NUMBER("RPT TAIL",    RAW(SET_RPT_CLEAR), 11, 100, 0, "MS", SET_NUMBER),
+	CHOICES("PTT ID",     RAW(SET_PTT_ID),    4, L_PTTID),
+	CHOICES("SIDETONE",   RAW(SET_DTMF_MON),  4, L_SIDETONE),
+	CHOICES("VOX",        RAW(0x3A),          2, L_ONOFF),
+	NUMBER("VOX LEVEL",   RAW(0x02),          9,   1,   1, "",    SET_NUMBER),
+	NUMBER("VOX DELAY",   RAW(0x20),         16, 100, 500, "MS",  SET_NUMBER),
+	NUMBER("DTMF HOLD",   RAW(0x39),          8,   1,   3, "S",   SET_NUMBER),
+	CHOICES("AUTO LOCK",  RAW(SET_AUTO_LOCK), 2, L_ONOFF),
+	CHOICES("MENU EXIT",  RAW(0x21),          11, L_MENU_EXIT),
+	CHOICES("SHOW A AS",  RAW(SET_DISP_A),    3, L_DISP),             /* a channel's name, frequency, number */
+	CHOICES("SHOW B AS",  RAW(SET_DISP_B),    3, L_DISP),
+	CHOICES("BATTERY",    &s_batt_show,       3, L_BATT),
+	CHOICES("SLEEP",      &s_sleep_set,       SLEEP_N, L_SLEEP),
+	CHOICES("BAT SAVE",   &s_bsave,           4, L_BSAVE),
+	BUTTON("= PRESS", K_EQ),
+	BUTTON("= DOUBLE", K_EQ2),
+	BUTTON("= HOLD", K_EQHOLD),
+	CHOICES("LOCK PTT",   &s_lock_ptt,        2, L_ONOFF),
+	BUTTON("LAMP PRESS", K_LAMP),
+	BUTTON("A/B HOLD", K_AB),
+	BUTTON("V/M HOLD", K_VM),
+	BUTTON("MENU HOLD", K_MENU),
+	CHOICES("AM FIX",     &s_am_fix,          2, L_ONOFF),           /* row 28 */
+	CHOICES("BLUETOOTH",  &s_bt_on,           2, L_ONOFF),           /* row 29 */
+	CHOICES("CHG SLEEP",  &s_chg_sleep,       2, L_ONOFF),           /* row 30 */
 };
+#undef NUMBER
+#undef BUTTON
+#undef CHOICES
 #undef RAW
 #define SET_COUNT  ((int)(sizeof SET_ITEMS / sizeof SET_ITEMS[0]))
 #define M_SETEND   (M_SET0 + SET_COUNT)  /* first item after the setting bytes */
@@ -1023,7 +1066,7 @@ static bool s_menu_hidden;               /* the hidden items are in the list */
 #define BT_ROW (MON_ENABLE && BT_LE_ENABLE)  /* BLUETOOTH ON/OFF, before the Bluetooth apps */
 static const uint8_t SEC_CH[] = { M_FREQ, M_CHNAME, M_RXTONE, M_TXTONE, M_SHIFT, M_OFFSET, M_POWER, M_BW, M_MOD,
                                   M_STEP, M_SQL, M_SCANADD, M_CHSAVE, M_CHDEL };
-static const uint8_t SEC_SCAN[] = { M_AB, M_MEM, M_DW, M_SCAN, M_SCANMODE, M_SCANLO, M_SCANHI, M_TSCAN, M_TSCANSAVE };
+static const uint8_t SEC_SCAN[] = { M_AB, M_MEM, M_DW, M_SCAN, M_SCANMODE, M_SCANLO, M_SCANHI, M_TSCAN, M_TSCANSAVE, M_ZONE };
 static const uint8_t SEC_TX[] = { SI(2), SI(3), SI(4), SI(5), SI(6), SI(7), SI(8), SI(9), SI(10), SI(11), SI(12) };
 static const uint8_t SEC_SYS[] = { M_VOL, SI(1), SI(0), SI(15), SI(16), M_BATT, M_BSAVE, M_SLEEP, SI(30), M_SLEEPNOW, SI(13), M_LOCKPTT, SI(28),
                                    SI(14), M_NAME, M_BTNMAP, M_TASKS,
@@ -1145,12 +1188,15 @@ static void mode_save(void)
 {
 #if SETTINGS_ENABLE_SAVE
 	uint8_t a = (uint8_t)s_vfo_mode[0], b = (uint8_t)s_vfo_mode[1];
-	uint8_t r[CHANNEL_SIZE] = { 'M', a, b, (uint8_t)('M' + a + b), (uint8_t)(s_vfo_mode[0] >> 8), (uint8_t)(s_vfo_mode[1] >> 8) }, was[14];
+	uint8_t r[CHANNEL_SIZE] = { 'M', a, b, (uint8_t)('M' + a + b), (uint8_t)(s_vfo_mode[0] >> 8), (uint8_t)(s_vfo_mode[1] >> 8) }, was[17];
 	bool same = true;
 
 	for (unsigned i = 0; i < K_COUNT; i++)
 		r[6u + i] = (uint8_t)(s_key_act[i] + 1u);
 	r[6u + K_COUNT] = 'K';
+	r[14] = s_zone[0];
+	r[15] = s_zone[1];
+	r[16] = 'Z';
 	EXTFLASH_Read(MODE_REC, was, sizeof was);
 	for (unsigned i = 0; i < sizeof was; i++)
 		same = same && was[i] == r[i];
@@ -1189,7 +1235,7 @@ static int ka_apps(void)
 
 static int set_count(const SetItem_t *it)
 {
-	return it->list == L_KEYACT ? KA_N + ka_apps() : it->count;
+	return it->style == SET_KEYS ? KA_N + ka_apps() : it->count;
 }
 
 static uint8_t ka_at(int i)
@@ -1209,13 +1255,13 @@ static const char *set_label(const SetItem_t *it, uint8_t v, char *b)
 {
 	char *p;
 
-	if (it->list == L_KEYACT && v >= KA_N) {
+	if (it->style == SET_KEYS && v >= KA_N) {
 		const AppDef_t *a = menu_app(M_APP0 + v - KA_N);
 		return a ? a->name : "";
 	}
-	if (it->list)
+	if (it->style == SET_CHOICES || it->style == SET_KEYS)
 		return it->list[v];
-	if (it->zero_off && !v)
+	if (it->style == SET_NUMBER_OFF && !v)
 		return "OFF";
 	p = put_num(b, (unsigned)(it->add + it->mul * v));
 	copy_text(p, it->unit, 4);
@@ -1224,7 +1270,7 @@ static const char *set_label(const SetItem_t *it, uint8_t v, char *b)
 
 static int set_index(const SetItem_t *it)        /* -1: an app that is not in the radio (now) */
 {
-	if (it->list == L_KEYACT) {
+	if (it->style == SET_KEYS) {
 		int i = set_count(it);
 		while (--i >= 0 && ka_at(i) != *it->var)
 			;
@@ -1233,7 +1279,7 @@ static int set_index(const SetItem_t *it)        /* -1: an app that is not in th
 	return *it->var < it->count ? *it->var : 0;
 }
 
-static void set_to(const SetItem_t *it, int i) { *it->var = it->list == L_KEYACT ? ka_at(i) : (uint8_t)i; }
+static void set_to(const SetItem_t *it, int i) { *it->var = it->style == SET_KEYS ? ka_at(i) : (uint8_t)i; }
 
 static const char *set_value(const SetItem_t *it, char *b)
 {
@@ -1249,7 +1295,7 @@ static void set_changed(const SetItem_t *it)
 		VOX_Reset();
 	if (it->var == &s_bt_on)
 		bt_switch();
-	if (it->list == L_KEYACT)
+	if (it->style == SET_KEYS)
 		RADIO_Monitor(false);            /* a monitor left on by the old action ends */
 }
 
@@ -1403,6 +1449,15 @@ static const char *menu_value(int i, char *b)
 	case M_SLEEPNOW: case M_BTNMAP: return "PRESS MENU";
 	case M_NAME:
 		return s_menu_edit ? s_name_buf : gRadioName;
+	case M_ZONE:
+		if (!s_zones)
+			return "NO ZONES";
+		if (!s_mr)
+			return "VFO: NONE";
+		if (!zone_of(s_active))
+			return "ALL";
+		ZONES_Name(zone_of(s_active) - 1u, b);
+		return b;
 	case M_CHNAME:
 		if (s_menu_edit)
 			return s_name_buf;
@@ -1531,6 +1586,20 @@ static void menu_change(int i, int dir)
 		return;
 	}
 	switch (i) {
+	case M_ZONE: {                       /* the next zone that has a channel, and all of them */
+		unsigned z = zone_of(s_active);
+		if (!s_zones || !s_mr) {
+			RADIO_Beep(400, 120);
+			return;
+		}
+		do
+			z = (z + s_zones + 1u + (dir < 0 ? -1 : 1)) % (s_zones + 1u);
+		while (z && ZONES_Next(z - 1u, -1, +1) < 0);
+		s_zone[s_active] = (uint8_t)z;
+		if (z && !ZONES_Has(z - 1u, (unsigned)s_ch))
+			channel_show(ZONES_Next(z - 1u, s_ch, +1));
+		break;
+	}
 	case M_NAME: case M_CHNAME:          /* the last character, through what a name may have (ui/textentry.c) */
 		TEXT_Key(&s_name_te, dir > 0 ? KEY_UP : KEY_DOWN, SYSTEM_Ms());
 		s_name_cur = (int8_t)(s_name_te.len < 12 ? s_name_te.len : 11);
@@ -2078,8 +2147,6 @@ static void sweep_end(void)
 
 static void scan_map(void)
 {
-	if (ZONES_ScanMap(s_active, s_scan_map))
-		return;
 	for (unsigned n = 0; n < CHANNEL_COUNT; n++) {
 		Channel_t ch;
 		uint8_t bit = (uint8_t)(1u << (n & 7u));
@@ -2094,11 +2161,18 @@ static void scan_map(void)
 static bool scan_next(void)
 {
 	if (s_mr) {
-		int n = s_ch;
-		for (unsigned i = 0; i < CHANNEL_COUNT; i++) {
-			n = (n + (int)CHANNEL_COUNT + SCAN_Dir()) % (int)CHANNEL_COUNT;
-			if ((s_scan_map[n >> 3] & ~s_skip.map[n >> 3]) >> (n & 7) & 1u && channel_set(n))
-				return true;
+		unsigned z = zone_of(s_active);
+		/* in a zone: its SCAN ADD channels, or, when it has none, all of its channels */
+		for (unsigned pass = 0; pass < (z ? 2u : 1u); pass++) {
+			int n = s_ch;
+			for (unsigned i = 0; i < CHANNEL_COUNT; i++) {
+				n = (n + (int)CHANNEL_COUNT + SCAN_Dir()) % (int)CHANNEL_COUNT;
+				uint8_t want = pass ? 0xFFu : s_scan_map[n >> 3];
+				if (!((want & ~s_skip.map[n >> 3]) >> (n & 7) & 1u) || (z && !ZONES_Has(z - 1u, (unsigned)n)))
+					continue;
+				if ((!pass || CHANNEL_Next(n - 1, +1) == n) && channel_set(n))
+					return true;
+			}
 		}
 		SCAN_Stop();                     /* no channel to scan */
 		RADIO_Beep(400, 150);
@@ -2322,7 +2396,7 @@ static void key_main(KEY_Code_t k)
 		return;
 	}
 	if ((k == KEY_ACT_UP || k == KEY_ACT_DOWN) && s_mr)
-		channel_show(ZONES_Next(s_active, s_ch, k == KEY_ACT_UP ? +1 : -1));
+		channel_show(ch_next(s_ch, k == KEY_ACT_UP ? +1 : -1));
 	else if (k == KEY_ACT_UP)
 		freq_step(+1);
 	else if (k == KEY_ACT_DOWN)
@@ -2425,7 +2499,7 @@ void APP_SetChannelMode(bool mr)
 void APP_Step(int dir)                   /* the next channel, or a frequency step */
 {
 	if (s_mr)
-		channel_show(ZONES_Next(s_active, s_ch, dir));
+		channel_show(ch_next(s_ch, dir));
 	else
 		freq_step(dir);
 }
@@ -2451,15 +2525,6 @@ bool APP_TuneFreq(uint32_t f)            /* VFO mode; false outside the receiver
 }
 
 char         APP_Side(void) { return s_active ? 'B' : 'A'; }
-#if ZONES_ENABLE
-int          APP_SideChannel(uint8_t side)      /* the channel a side is on, -1 in VFO mode (app/zones.h) */
-{
-	side &= 1u;
-	if (side == s_active)
-		return s_mr ? s_ch : -1;           /* the active side: the working copy, also while dual watch peeks (gVfo only is the other's) */
-	return s_side[side].mr ? s_side[side].ch : -1;
-}
-#endif
 const Vfo_t *APP_Vfo(void) { return s_peek ? &s_side[s_active].vfo : &gVfo; }
 void         APP_OwnSide(void) { dw_end(); }
 
@@ -3158,7 +3223,7 @@ static void menu_enter(void)
 		}
 		s_menu_edit = 0;
 		if (CHANNEL_Delete((uint16_t)s_ch) == 0) {
-			int n = ZONES_Next(s_active, s_ch, +1);
+			int n = CHANNEL_Next(s_ch, +1);
 			note("CHANNEL DELETED", COLOR_WARN);
 			if (n >= 0)
 				channel_show(n);
@@ -3513,61 +3578,56 @@ static void help_close(void)
 	s_redraw = true;
 }
 
-static const char *const HELP_MAIN[] = {
-	"HOLD, OR F THEN KEY:",
-	"1 STEP     2 A/B",
-	"3 VFO/MR   4 FCOPY",
-	"5 SPECTRUM 6 POWER",
-	"7 F7:VOX   8 DUAL W",
-	"9 MONITOR  0 FM RADIO",
-	"* SCAN     F * TONES",
-	"F UP/DN    SQUELCH",
-	"TAP: # F   * W/N",
-	"SCAN: 0 SKIP 1 UNSKIP",
-	"F A/B REV F V/M >VFO",
-	"HOLD # KEY LOCK",
-	0
-};
+static const char HELP_MAIN[] =
+	"HOLD, OR F THEN KEY:\n"
+	"1 STEP     2 A/B\n"
+	"3 VFO/MR   4 FCOPY\n"
+	"5 SPECTRUM 6 POWER\n"
+	"7 F7:VOX   8 DUAL W\n"
+	"9 MONITOR  0 FM RADIO\n"
+	"* SCAN     F * TONES\n"
+	"F UP/DN    SQUELCH\n"
+	"TAP: # F   * W/N\n"
+	"SCAN: 0 SKIP 1 UNSKIP\n"
+	"F A/B REV F V/M >VFO\n"
+	"HOLD # KEY LOCK";
 
-static const char *const HELP_MENU[] = {
-	"UP/DN   MOVE",
-	"0-9     ITEM NUMBER",
-	"MENU    OPEN / SET",
-	"EXIT    BACK",
-	"EXIT HOLD DELETE APP",
-	"# TAP   F ON/OFF",
-	"# HOLD  KEY LOCK",
-	"LAMP    LIGHT",
-	"LAMP HOLD  THIS PAGE",
-	0
-};
+static const char HELP_MENU[] =
+	"UP/DN   MOVE\n"
+	"0-9     ITEM NUMBER\n"
+	"MENU    OPEN / SET\n"
+	"EXIT    BACK\n"
+	"EXIT HOLD DELETE APP\n"
+	"# TAP   F ON/OFF\n"
+	"# HOLD  KEY LOCK\n"
+	"LAMP    LIGHT\n"
+	"LAMP HOLD  THIS PAGE";
 
 static void draw_help(void)
 {
-	const char *const *l = HELP_MAIN;
+	const char *lines = HELP_MAIN;
 	const char *title = "MAIN";
-	const char *app = 0;
+	uint16_t color = COLOR_INFO;
 	uint8_t y = 14;
 
 	if (s_help_from == SCREEN_MENU || s_help_from == SCREEN_ABOUT) {
-		l = HELP_MENU;
+		lines = HELP_MENU;
 		title = "MENU";
+		color = COLOR_TEXT;
 	} else if (s_help_from == SCREEN_APP && s_app) {
-		l = 0;
 		title = s_app->name;
-		app = s_app->help;
+		lines = s_app->help;
+		color = COLOR_TEXT;
 	}
 	ST7735S_FillRect(0, 0, 128, 128, COLOR_BG);
 	UI_TitleBar("KEYS", title);
-	for (; l && *l; l++, y = (uint8_t)(y + 9))
-		UI_PrintString(*l, 2, y, l == HELP_MAIN ? COLOR_INFO : COLOR_TEXT, COLOR_BG, 1);
-	if (app) {                           /* the app's lines, "\n" between */
+	if (lines) {
 		char b[22];
 		unsigned n = 0;
-		for (const char *p = app;; p++) {
+		for (const char *p = lines;; p++) {
 			if (*p == '\n' || !*p) {
 				b[n] = 0;
-				UI_PrintString(b, 2, y, COLOR_TEXT, COLOR_BG, 1);
+				UI_PrintString(b, 2, y, color, COLOR_BG, 1);
 				y = (uint8_t)(y + 9);
 				n = 0;
 				if (!*p)
@@ -3719,11 +3779,11 @@ static bool splash(void)
 
 static void start_from_stock(void)
 {
-	ZONES_Load();                           /* each side's zone, before anything picks a channel */
 	SETTINGS_Defaults();
 	s_active = 0;
 	side_save();                            /* without stock settings both sides start as the default VFO */
 	s_side[1] = s_side[0];
+	s_zones = s_xf_ok ? (uint8_t)ZONES_Check() : 0u;
 	if (!s_xf_ok || !SETTINGS_Load())
 		return;
 	/* A setting byte outside its menu range shows as the menu's first value (set_value), so it acts as that too:
@@ -3816,7 +3876,7 @@ static void start_side(uint8_t side)
 	if ((gStock.raw[SET_WORK_MODE] >> (side ? 4 : 0) & 0xFu) == 1) {
 		int saved = ext_ok() ? (int)(gStock.ext[EXT_CH_A + 2 * side] | gStock.ext[EXT_CH_A + 2 * side + 1] << 8) : -1;
 		int n = saved >= 0 && saved < (int)CHANNEL_COUNT && CHANNEL_Next(saved - 1, +1) == saved
-		        ? saved : ZONES_Next(side, -1, +1);     /* the saved channel if it is still filled, else the first in the zone */
+		        ? saved : CHANNEL_Next(-1, +1);     /* the saved channel if it is still filled, else the first */
 		if (n >= 0) {
 			s_vfo_keep[side] = gVfo;         /* the VFO from the stock log, for VFO/MR later */
 			s_vfo_kept[side] = true;
@@ -5022,7 +5082,11 @@ void APP_Tick(void)
 	    && (!RF_SessionActive() || RF_ServiceDue(RF_SERVICE_SERIAL))) {
 #if MON_ENABLE
 		int p = PROGRAM_IDLE;
-		if (!pause_cable) {
+#if PROGRAM_BT
+		if (gMonBt && !s_app && !UPD_Busy() && !REMSET_Busy())
+			p = PROGRAM_PollBt();        /* programming on the remote's link (MON_BtReceive); a BT app polls its own */
+#endif
+		if (p == PROGRAM_IDLE && !pause_cable) {
 			uint8_t mb[32];
 			int mn = UART_Receive(mb, sizeof mb, 0);
 			if (mn > 0) {
@@ -5595,7 +5659,7 @@ static bool is_setting(int id)           /* a menu row that is a value to change
 #if KEYTEST_ENABLE
 	case M_KEYTEST:
 #endif
-	case M_PCINST:                       /* not over the link */
+	case M_PCINST: case M_ZONE:          /* not over the link */
 		return false;
 	case M_NAME:
 		return SETTINGS_ENABLE_SAVE && s_xf_ok;

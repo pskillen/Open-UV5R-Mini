@@ -9,7 +9,7 @@ no build step: mksite.py calls make() so the wiki goes out with the page at /wik
 
 What the Markdown here supports: headings (# is the page title, ## and ### the sections), paragraphs,
 lists (nested with two spaces), tables, fenced code, blockquotes, links, images, **bold**, *italic*,
-`code`, {{KEY}} for a key cap and [[have]], [[pc]], [[todo]], [[exp]] for a status badge. A link to
+`code`, ":::tab Name" blocks ended by ":::" (a switch between alternatives), {{KEY}} for a key cap and [[have]], [[pc]], [[todo]], [[exp]] for a status badge. A link to
 another page ends in .md and is rewritten to .html. An image alone on its line becomes a figure with
 its alt text as the caption.
 """
@@ -125,7 +125,7 @@ def list_html(nodes):
     return ''.join(out)
 
 
-BLOCK_START = re.compile(r'^(#{2,4}\s|\s*[-*]\s|\s*\d+\.\s|>\s?|\||\s*```|---+\s*$|!\[[^\]]*\]\([^)]+\)\s*$)')
+BLOCK_START = re.compile(r'^(:::|#{2,4}\s|\s*[-*]\s|\s*\d+\.\s|>\s?|\||\s*```|---+\s*$|!\[[^\]]*\]\([^)]+\)\s*$)')
 
 
 def convert(text):
@@ -139,6 +139,23 @@ def convert(text):
 
         if not s:
             i += 1
+            continue
+
+        if s.startswith(':::tab '):               # alternatives under one switch (wiki.js); all shown without scripts
+            tabs = []
+            while i < len(lines) and lines[i].strip() != ':::':
+                if lines[i].strip().startswith(':::tab '):
+                    tabs.append((lines[i].strip()[7:], []))
+                else:
+                    tabs[-1][1].append(lines[i])
+                i += 1
+            if i == len(lines):
+                raise SystemExit('a ":::tab" block needs a closing ":::"')
+            i += 1
+            body.append('<div class="tabs">%s</div>' % ''.join(
+                '<section data-tab="%s"><p class="tab-name">%s</p>%s</section>'
+                % (html.escape(name), html.escape(name), convert('# .\n' + '\n'.join(part))[1])
+                for name, part in tabs))
             continue
 
         if s.startswith('```'):
@@ -301,6 +318,90 @@ PAGE = '''<!doctype html>
 # Pages that are not written in wiki/: they are made from the repository's own files at every build, so they follow them.
 MADE = ('make-apps', 'app-api')
 
+# Page and group names, the same in every version, whatever its files call them.
+TITLES = {
+    'install': 'Installation', 'screen': 'Main screen', 'keys': 'Key bindings', 'memory-map': 'Flash memory map',
+    'menu': 'Menu reference', 'hidden': 'Hidden menu', 'features': 'Feature status', 'computer': 'Web tools and cable',
+    'updates': 'Firmware and app updates', 'make-apps': 'App development', 'app-api': 'App API reference',
+    'help': 'Troubleshooting', 'contribute': 'Contributing',
+}
+GROUPS = {'Start here': 'Getting started', 'Using the radio': 'Radio reference', 'Make apps': 'Development',
+          'Help and work': 'Support'}
+
+# The app pages are not versioned: they are the apps repository as it is when the site is built (daily, and at every
+# push), the same under every firmware version. Category in a manifest -> (page, title).
+APP_PAGES = {'Listen': ('apps-listen', 'Receiver apps'), 'Tools': ('apps-tools', 'Utility apps'),
+             'Digital': ('apps-digital', 'Digital mode apps'), 'Games': ('apps-games', 'Games'),
+             'Bluetooth': ('apps-bluetooth', 'Bluetooth apps')}
+BUILT_IN = {'apps'} | {p for p, _ in APP_PAGES.values()}
+FIRST_SHELF = (1, 0, 8)                     # the first release that takes apps from the external flash
+
+
+def number(v):
+    m = re.match(r'v?(\d+)\.(\d+)\.(\d+)$', v or '')
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def load_apps(src, market):
+    """The apps repository's manifests, each with 'minimum': the oldest release it is built for. src: a checkout.
+    market: the site's market/index.json (which release took which app), or None."""
+    built = {}
+    if market and os.path.exists(market):
+        for v in json.load(open(market, encoding='utf-8'))['versions']:
+            n = number(v['name'])
+            if n:
+                for a in v.get('extra', []) + v.get('apps', []):
+                    built[a['name']] = min(n, built.get(a['name'], n))
+    apps = []
+    for f in sorted(os.listdir(src)):
+        path = os.path.join(src, f, 'manifest.json')
+        if os.path.isfile(path):
+            m = json.load(open(path, encoding='utf-8'))
+            said = number(m.get('system', ''))
+            known = [n for n in (said, built.get(m['name'])) if n]
+            m['minimum'] = '.'.join(map(str, max(known + [FIRST_SHELF]))) if known else None
+            pic = os.path.join(src, f, os.path.basename(m.get('picture', '') or 'none'))
+            m['picture_file'] = (f + '.png', pic) if os.path.isfile(pic) else None
+            apps.append(m)
+    if not apps:
+        raise SystemExit('wiki: no apps in %s (a clone of UV-5R-Mini-Apps)' % src)
+    return sorted(apps, key=lambda m: m['name'])
+
+
+def app_page(name, apps):
+    """The Markdown of 'apps' (the overview, from wiki/apps.md, and an index) or of a category's page."""
+    def plain(t):
+        return ' '.join(str(t).split()).replace('|', '/')
+
+    def minimum(m):
+        return m['minimum'] or 'not built for a release yet'
+
+    if name == 'apps':
+        with open(os.path.join(ROOT, 'wiki', 'apps.md'), encoding='utf-8') as f:
+            out = [f.read().replace('\r\n', '\n').split('## Every app')[0].rstrip(), '', '## Every app', '',
+                   '| App | Category | Version | Minimum firmware |', '| --- | --- | --- | --- |']
+        for m in apps:
+            page, title = APP_PAGES.get(m.get('category'), ('apps-tools', 'Utility apps'))
+            out.append('| %s | [%s](%s.md) | %s | %s |' % (m['name'], title, page, m.get('version', ''), minimum(m)))
+        return '\n'.join(out) + '\n'
+    category = next(c for c, (p, _) in APP_PAGES.items() if p == name)
+    out = ['# %s' % APP_PAGES[category][1], '',
+           'From [UV-5R-Mini-Apps](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps). An app\'s keys are on the radio: '
+           'hold the flashlight key with the app open.']
+    for m in apps:
+        if (m.get('category') if m.get('category') in APP_PAGES else 'Tools') != category:
+            continue
+        out += ['', '## %s' % m['name'], '', '| Version | Minimum firmware |', '| --- | --- |',
+                '| %s | %s |' % (m.get('version', ''), minimum(m))]
+        if m['picture_file']:
+            out += ['', '![%s screen](img/apps/%s)' % (m['name'], m['picture_file'][0])]
+        out += ['', plain(m.get('description', ''))]
+        if m.get('mod'):
+            out += ['', '**Needs a hardware change:** ' + plain(m['mod'])]
+        if m.get('warning'):
+            out += ['', '**Warning:** ' + plain(m['warning'])]
+    return '\n'.join(out) + '\n'
+
 
 def from_docs(name, root, ref):
     """The Markdown of a page in MADE, from the tree at root; links to the repository go to ref."""
@@ -319,18 +420,129 @@ def from_docs(name, root, ref):
             return '](%s/blob/%s/%s%s)' % (REPO, ref, path, '#' + mark if mark else '')
         return re.sub(r'\]\(([^)\s]*)\)', link, read('docs', 'MAKE-APPS.md'))
 
-    head = read('docs', 'app_api.h')              # the interface, a section for each header it was taken from
-    parts = re.split(r'^/\* (?:----|====) (.*?) (?:----|====) \*/\n', head, flags=re.M)
-    out = ['# The app interface', '',
-           'Everything an app can use. This page is made from `docs/app_api.h`, which `tools/mkappapi.py` generates '
-           'from the firmware\'s headers. [Make your own app](make-apps.md) is the guide.', '',
-           'A system function marked `frozen` is kept for apps that already call it. Do not use it in a new app.']
-    for title, body in zip(parts[1::2], parts[2::2]):
-        title = re.sub(r'^\d\. ', '', title)
-        out += ['', '## %s' % title]
-        if body.strip():
-            out += ['', '```c', body.strip('\n'), '```']
-    return '\n'.join(out) + '\n'
+
+def api_page(root):
+    """The app interface (docs/app_api.h of the tree at root) as tables: (body html, [h2 headings])."""
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    from mkappapi import items, bare            # the splitter that wrote the file reads it back
+    with open(os.path.join(root, 'docs', 'app_api.h'), encoding='utf-8') as f:
+        text = f.read().replace('\r\n', '\n')
+    body, toc, seen = [], [], set()
+
+    def esc(t):
+        return html.escape(t, quote=False)
+
+    def words(comment):
+        t = re.sub(r'/\*|\*/|^\s*//', ' ', comment, flags=re.M)
+        t = ' '.join(re.sub(r'^\s*\*(?=\s|$)', ' ', t, flags=re.M).split())
+        return t.strip('- ')
+
+    def split(code):
+        """A statement and what its comments say: (declaration, description, frozen)."""
+        said = [words(c) for c in re.findall(r'/\*.*?\*/|//[^\n]*', code, flags=re.S)]
+        decl = ' '.join(bare(code).split()).rstrip(';')
+        return decl, ' '.join(s for s in said if s != 'frozen'), 'frozen' in said
+
+    def head(level, name):
+        hid = slug(name, seen)
+        if level == 2:
+            toc.append((hid, name))
+        body.append('<h%d id="%s">%s</h%d>' % (level, hid, esc(name), level))
+
+    def grid(columns, rows):
+        if rows:
+            body.append('<div class="tw"><table class="api"><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (
+                ''.join('<th>%s</th>' % c for c in columns),
+                ''.join('<tr>%s</tr>' % ''.join('<td>%s</td>' % c for c in r) for r in rows)))
+
+    def code(t):
+        return '<code>%s</code>' % esc(t)
+
+    def statements(chunk):
+        """Each statement of chunk with the comments above it."""
+        notes = []
+        for kind, src in items(chunk):
+            if kind == 'comment':
+                notes.append(words(src))
+            elif kind == 'code':
+                yield ' '.join(notes), src
+                notes = []
+
+    parts = re.split(r'^/\* (----|====) (.*?) (?:----|====) \*/\n', text, flags=re.M)[1:]
+    sections = [(parts[i + 1], parts[i + 2]) for i in range(0, len(parts), 3)]
+
+    body.append('<p>Everything an app can use, made from <code>docs/app_api.h</code>, which is generated from the '
+                'firmware\'s headers. <a href="make-apps.html">App development</a> is the guide.</p>')
+    body.append('<p>A function marked <em>frozen</em> can be used. Its behaviour is not promised to stay the same in a '
+                'later major version of the interface.</p>')
+
+    for title, chunk in sections:
+        if 'Feature tables' in title:
+            head(2, 'Feature tables')
+            body.append('<p>Ask for one with <code>SYS_Feature(id, revision)</code>. A system without it answers 0. '
+                        'Every table starts with <code>size</code> and <code>rev</code>.</p>')
+            ids, rest = [], []
+            for line in chunk.split('\n'):
+                m = re.match(r'#define (SYS_FEATURE_\w+) (\d+)u\s*/\* (.*?): (\w+), revision (\w+) \*/', line)
+                if m:
+                    ids.append([code(m.group(1)), m.group(2), code(m.group(4)), code(m.group(3))])
+                else:
+                    rest.append(line)
+            grid(['Feature', 'Id', 'Table', 'Header'], ids)
+            for block in re.split(r'^(?=/\* [\w/]+\.h \*/$)', '\n'.join(rest), flags=re.M):
+                m = re.match(r'/\* ([\w/]+\.h) \*/\n', block)
+                if not m:
+                    continue
+                notes, constants = [], []
+                for above, src in statements(block[m.end():]):
+                    if src.startswith('#define'):
+                        d = re.match(r'#define\s+(\w+)\s+(\S+)', src)
+                        constants.append([code(d.group(1)), code(d.group(2)),
+                                          esc(' '.join(filter(None, [above, split(src[d.end():])[1]])))])
+                        continue
+                    s = re.match(r'typedef struct \{\n(.*)\n\}\s*(\w+);', src, re.S)
+                    if not s:
+                        continue
+                    head(3, s.group(2))
+                    body.append('<p>%s<code>%s</code></p>' % (esc(above + ' ') if above else '', esc(m.group(1))))
+                    grid(['Constant', 'Value', 'Description'], constants)
+                    constants = []
+                    rows = []
+                    for over, member in statements(s.group(1)):
+                        decl, after, _ = split(member)
+                        if re.match(r'uint16_t (size|rev)\b', decl):
+                            continue
+                        decl = re.sub(r'\(\*(\w+)\)', r'\1', decl)
+                        rows.append([code(decl), esc(' '.join(filter(None, [over, after])))])
+                    grid(['Member', 'Description'], rows)
+        elif 'helpers' in title:
+            head(2, 'Helpers in app/userapp.h')
+            rows, above = [], []
+            for kind, src in items(chunk):
+                if kind == 'comment':
+                    above.append(words(src))
+                    continue
+                if kind != 'code':
+                    continue
+                m = re.match(r'#define\s+(\w+\([^)]*\))', src) or re.match(r'static inline ([^{]*\))', src)
+                if m:
+                    rows.append([code(' '.join(m.group(1).split())), esc(' '.join(above))])
+                    above = []
+            grid(['Helper', 'Description'], rows)
+        elif title.endswith('.h'):
+            head(2, title)
+            rows = []
+            for above, src in statements(chunk):
+                decl, after, frozen = split(src)
+                decl = re.sub(r'^extern ', '', decl)
+                rows.append([code(decl), esc(' '.join(filter(None, [above, after]))), 'frozen' if frozen else ''])
+            grid(['Function or variable', 'Description', 'Status'], rows)
+        elif 'Functions' not in title:
+            raise SystemExit('wiki: a part of docs/app_api.h that the page does not know: ' + title)
+    return '\n'.join(body), toc
+
+
+APP_PAGES_TITLES = {p: t for p, t in APP_PAGES.values()}
 
 
 def nav_of(src, root):
@@ -344,13 +556,15 @@ def nav_of(src, root):
     new = [n for n in made if n not in listed]
     if new:
         nav['groups'].append({'name': 'Make apps', 'pages': new})
+    for g in nav['groups']:
+        g['name'] = GROUPS.get(g['name'], g['name'])
     if 'memory-map' not in listed and os.path.exists(os.path.join(src, 'memory-map.md')):
         nav['groups'][0]['pages'].append('memory-map')
     nav['groups'] = [g for g in nav['groups'] if g['pages']]
     return nav
 
 
-def make_one(out, root, version, versions):
+def make_one(out, root, version, versions, apps):
     """One version of the wiki, from the tree at root, into out/. versions: [(name, {page names})], 'main' first."""
     src = os.path.join(root, 'wiki')
     nav = nav_of(src, root)
@@ -363,13 +577,20 @@ def make_one(out, root, version, versions):
 
     for name in order:
         path = os.path.join(src, name + '.md')
-        if name in MADE:
+        if name == 'app-api':                    # tables, made straight to HTML
+            body, toc = api_page(root)
+            pages[name] = {'title': TITLES[name], 'body': body, 'toc': toc}
+            continue
+        if name in BUILT_IN:
+            text = app_page(name, apps)
+        elif name in MADE:
             text = from_docs(name, root, version)
         elif os.path.exists(path):
             text = open(path, encoding='utf-8').read()
         else:
             raise SystemExit('wiki/nav.json lists %s, but wiki/%s.md is missing' % (name, name))
         title, body, toc = convert(text)
+        title = APP_PAGES_TITLES.get(name) or TITLES.get(name, title)
         pages[name] = {'title': title, 'body': body, 'toc': toc}
 
     known = set(order)
@@ -383,7 +604,7 @@ def make_one(out, root, version, versions):
         body = pages[name]['body']
         for m in re.finditer(r'<img src="([^"]+)"', body):
             path = m.group(1)
-            if '://' not in path and not os.path.exists(os.path.join(src, path)):
+            if '://' not in path and not path.startswith('img/apps/') and not os.path.exists(os.path.join(src, path)):
                 raise SystemExit('wiki: %s.md uses %s, which is not there' % (name, path))
         for m in re.finditer(r'<a href="([^"]+)"', body):
             href = m.group(1).split('#')[0]
@@ -446,6 +667,11 @@ def make_one(out, root, version, versions):
     img = os.path.join(src, 'img')
     if os.path.isdir(img):
         shutil.copytree(img, os.path.join(out, 'img'))
+    os.makedirs(os.path.join(out, 'img', 'apps'), exist_ok=True)
+    shutil.copy(os.path.join(ROOT, 'wiki', 'img', 'app_channels.png'), os.path.join(out, 'img'))
+    for m in apps:
+        if m['picture_file']:
+            shutil.copy(m['picture_file'][1], os.path.join(out, 'img', 'apps', m['picture_file'][0]))
     open(os.path.join(out, '.nojekyll'), 'w').close()
     return len(order)
 
@@ -481,9 +707,11 @@ def releases():
         return []                                # a copy without git: main only
 
 
-def make(out):
+def make(out, apps_dir=None, market=None):
     """Write the wiki into out/ (the site's wiki/ folder): main there, each release under out/v/<tag>/. A release is
     built from its own files, with wiki/archive/<tag>/ of today's tree laid over them (a page added or put right since)."""
+    apps = load_apps(apps_dir or os.environ.get('UV5R_APPS') or os.path.join(os.path.dirname(ROOT), 'UV-5R-Mini-Apps'),
+                     market)
     if os.path.isdir(out):
         shutil.rmtree(out)
     with tempfile.TemporaryDirectory() as tmp:
@@ -499,7 +727,7 @@ def make(out):
         versions = [(v, {n for g in nav_of(os.path.join(r, 'wiki'), r)['groups'] for n in g['pages']}) for v, r in trees]
         count = 0
         for version, root in trees:
-            count += make_one(out if version == 'main' else os.path.join(out, 'v', version), root, version, versions)
+            count += make_one(out if version == 'main' else os.path.join(out, 'v', version), root, version, versions, apps)
     return count
 
 
@@ -510,8 +738,10 @@ def fname(name):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-o', '--out', default=os.path.join(ROOT, 'build', 'wiki'))
+    ap.add_argument('--apps', help='a clone of UV-5R-Mini-Apps (default: UV5R_APPS, or next to this repository)')
+    ap.add_argument('--market', help='a built site\'s market/index.json, for each app\'s minimum firmware')
     a = ap.parse_args()
-    n = make(a.out)
+    n = make(a.out, a.apps, a.market)
     print('wiki: %d pages in %s' % (n, a.out))
 
 

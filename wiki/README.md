@@ -58,3 +58,9 @@ Do not add `make-apps.md` or `app-api.md` here. The first is `docs/MAKE-APPS.md`
 The wiki at `/wiki/` is `main`. Each release also has its own copy at `/wiki/v/<tag>/`, built from the files of its
 tag, so a release needs no extra step. To add or correct a page of a release after it is out, put the file in
 `wiki/archive/<tag>/`. `wiki/versions.json` names releases from before the wiki and the commit their pages come from.
+
+## App pages
+
+`apps-*.md` are not files here. They are made from the manifests of UV-5R-Mini-Apps when the site is built, and are the
+same under every firmware version. To change what a page says about an app, change the app's `manifest.json`.
+`wiki/apps.md` is the overview; its index of apps is added at build time.

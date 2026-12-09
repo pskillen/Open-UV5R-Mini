@@ -17,7 +17,7 @@ LE, run from the main loop, so Bluetooth costs power only while an app uses it.
 | BT INFO | The radio's Bluetooth address and what the chip can do |
 | FIND HUB | A tracker signal Android phones nearby report. Off by default and experimental |
 
-Each of these apps, with its keys, is on [Bluetooth apps](apps-bluetooth.md).
+Each of these apps is on [Bluetooth apps](apps-bluetooth.md).
 
 ## Pairing
 

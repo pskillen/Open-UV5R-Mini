@@ -12,7 +12,6 @@
 #include "app/memory.h"
 #include "app/rf.h"
 #include "app/serial.h"
-#include "app/zones.h"
 
 static int fails;
 
@@ -58,14 +57,6 @@ int LAUNCH_Read(void *b, uint8_t m, char *f) { (void)b; (void)m; (void)f; return
 bool APP_MemorySave(uint16_t n, const Channel_t *c) { (void)n; (void)c; return false; }
 bool APP_MemoryRemove(uint16_t n) { (void)n; return false; }
 
-/* app/zones.c's and app/app.c's: tests/zones_host.py tests zones.c; here only what SYS_Feature hands out */
-bool ZONES_Read(uint16_t o, void *b, uint16_t l) { (void)o; (void)b; (void)l; return false; }
-uint8_t ZONES_Get(uint8_t s, uint32_t *st) { (void)s; *st = 0; return 0; }
-bool ZONES_Set(uint8_t s, uint8_t z, uint16_t sc, uint32_t st) { (void)s; (void)z; (void)sc; (void)st; return false; }
-int APP_SideChannel(uint8_t s) { (void)s; return -1; }
-char APP_Side(void) { return 'A'; }
-bool CHANNEL_Load(uint16_t n, Channel_t *c) { (void)n; (void)c; return false; }
-
 /* app/light.c's: the lights are in every build (the core resets them); this test only asks that the table is there */
 void LIGHT_Flashlight(bool on) { (void)on; }
 void LIGHT_Backlight(bool on) { (void)on; }
@@ -83,16 +74,6 @@ static void ok(bool cond, const char *what)
 
 int main(void)
 {
-#if !ZONES_ENABLE
-	/* built with ENABLE_ZONES=0: the zones table is gone, the others stay (tests/featureoff_host.py builds this twice) */
-	ok(SYS_Feature(SYS_FEATURE_ZONE, 0) == 0, "zones switched out: the zones table is NULL at any revision");
-	ok(SYS_Feature(SYS_FEATURE_ZONE, ZONE_FEATURE_REV) == 0, "and at its own revision");
-	ok(SYS_Feature(SYS_FEATURE_MEMORY, MEMORY_FEATURE_REV) != 0 && SYS_Feature(SYS_FEATURE_LAUNCH, LAUNCH_FEATURE_REV) != 0,
-	   "launch and memory, the ids before it, are still handed out");
-	ok(SYS_Feature(SYS_FEATURE_SERIAL, SERIAL_FEATURE_REV) != 0, "and so is the cable's session");
-	printf(fails ? "FAIL: %d\n" : "all ok\n", fails);
-	return fails ? 1 : 0;
-#endif
 	ok(INPUT_ENABLE == 0, "built with the input feature switched out");
 	ok(SYS_Feature(SYS_FEATURE_INPUT, 0) == 0, "the input feature: NULL, at any revision");
 	ok(SYS_Feature(SYS_FEATURE_INPUT, INPUT_FEATURE_REV) == 0, "and at its own revision: NULL");
