@@ -3,7 +3,7 @@
 #define MODULE_MODULES_H
 
 #define API_MAJOR 1u
-#define API_COUNT 210u
+#define API_COUNT 211u
 enum {
 	MOD_WEATHER = 1,
 	MOD_HEARD = 2,

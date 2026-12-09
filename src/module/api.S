@@ -420,6 +420,8 @@
 	goto SYS_Feature
 	.balign 4
 	goto APP_TimerGet
+	.balign 4
+	goto BK4819_SetFrequency
 /* a function this build leaves out: a module calling it gets 0 back */
 	.section .text.api_none,"ax"
 	.weak APPS_FormatMhz
@@ -838,5 +840,7 @@ FMTX_Tune:
 SYS_Feature:
 	.weak APP_TimerGet
 APP_TimerGet:
+	.weak BK4819_SetFrequency
+BK4819_SetFrequency:
 	r0 = 0
 	rts

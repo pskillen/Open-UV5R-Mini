@@ -182,6 +182,7 @@ Frequencies are in 10 Hz: `14552000` is 145.520 MHz. The level in dBm is `raw / 
 | `RADIO_ProbeRssi(f, 10000)` | borrowed: tunes to `f`, waits 10,000 µs, reads the level | `int raw = RADIO_ProbeRssi(14550000, 10000);` |
 | `RADIO_ProbeListen(f)` | borrowed: plays `f`; 0 is silence | `RADIO_ProbeListen(14550000);` |
 | `RADIO_ProbeLevel()` | the level where `RADIO_ProbeListen` tuned | `int raw = RADIO_ProbeLevel();` |
+| `BK4819_SetFrequency(f)` | for an app that sets the chip itself: writes the frequency to REG_38 and REG_39 with the calibration's trim (byte 0x216), which writing the registers directly misses | `BK4819_SetFrequency(14550000);` |
 
 ### Transmitting
 
@@ -668,7 +669,7 @@ The jump table is append-only. To add one:
 ## Frozen calls
 
 These are exported so an installed app that already calls one keeps working, but they are **not supported** for new apps:
-no promise is made about their arguments, behaviour or staying in a future major. The 179 names below are frozen. The other 31 exports (named above, outside this list) are the supported surface. A function is frozen, not removed: `API_MAJOR` is still 1.
+no promise is made about their arguments, behaviour or staying in a future major. The 179 names below are frozen. The other 32 exports (named above, outside this list) are the supported surface. A function is frozen, not removed: `API_MAJOR` is still 1.
 
 - `APPS_PutInt`, `APP_AprsConf`, `APP_Channel`, `APP_ChannelMode`, `APP_ChannelName`, `APP_CopySave`
 - `APP_Heard`, `APP_HeardClear`, `APP_HoldSaves`, `APP_OwnSide`, `APP_SetAprsConf`, `APP_SetChannelMode`
