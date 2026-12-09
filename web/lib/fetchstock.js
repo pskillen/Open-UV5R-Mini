@@ -21,7 +21,7 @@ export const SOURCES = {
     patchSha: '55de01669b514a17eeee4062024ca5a5dccc8fc625e892b671298fa7e9c3fefe',
   },
   nrfb05: {
-    stock: null,          // no link here: the user loads their own file
+    stock: 'https://mega.nz/file/RlNzWSRL#QL3ljcDdDuRnRi1a9hWwPLThwAUftjXgWS6pbFAkMgg',
     patch: 'uv5rmini-fw-to-stock-nrfb-v0.05-hw1.7-1.1.2.patch.json',
     patchSha: 'bbc7b4afcaa76a688af016cdd76fb7ce68de532ec89a4f1e6c3347cf4cffc016',
   },

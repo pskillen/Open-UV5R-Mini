@@ -79,15 +79,15 @@ function rows() {
 const updates = () => rows().filter(x => x.state === 'update' && !x.twice);
 
 const install = what => run(async () => {
-  if (!$('sr-ok').checked) { msg('Read the note and tick it first.', 'bad'); $('sr-ok').scrollIntoView({ block: 'center' }); return; }
+  if (!$('sr-ok').checked) { msg('Tick the box first.', 'bad'); $('src-box').open = true; $('sr-ok').scrollIntoView({ block: 'center' }); return; }
   const have = radioHave();
   if (!have) throw new Error('connect a radio first');
-  msg('Building. The first time downloads the compiler (21 MB).');
+  msg('Building. First time: 21 MB download.');
   const made = await buildAll(what.map(x => x.a.code), marketVersion(), have, log, SITE()).catch(async e => {
     if (!e.needs) throw e;
     const name = await chooseNewer(sha => versionHas(sha, e.needs)).catch(() => '');
-    throw new Error(e.message + (name ? `. It needs ${name}. That one is chosen at the top of the page now: press "Update everything" there, then install the app again`
-      : '. Update the radio first: the newest version, or the newest from Build and flash'));
+    throw new Error(e.message + (name ? `. It needs ${name}, chosen above: press "Update all" there, then install again`
+      : '. Update the radio first.'));
   });
   msg('Press MENU on the radio to go ahead.');
   const bar = $('sr-bar');
@@ -140,7 +140,7 @@ export function render() {
   $('sr-sync').disabled = $('sr-add').disabled = busy;
   $('sr-up').hidden = !up.length || !radioApps();
   $('sr-up').disabled = busy;
-  $('sr-up').textContent = `Update ${up.length} from here`;
+  $('sr-up').textContent = `Update (${up.length})`;
   $('sr-note').hidden = !list.length;
 }
 

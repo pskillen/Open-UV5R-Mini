@@ -1152,6 +1152,31 @@ int main(void)
 		RADIO_EndTx();
 	}
 
+	{	/* fast scan: noise over the squelch's open level is not a signal (issue 23) */
+		uint8_t o, c;
+		int hits = 0;
+
+		at(14552000u);
+		gVfo.squelch = 1;
+		CALIB_Squelch(gVfo.freq, 1, &o, &c);
+		RADIO_ProbeBegin();
+		for (int i = 0; i < 40; i++) {
+			rssi = (uint16_t)(o + (i * 5) % 7);      /* noise, a few counts either way, above the level */
+			hits += i >= 8 && RADIO_ProbeHit();
+			if (i < 8)
+				(void)RADIO_ProbeHit();
+		}
+		CHECK(!hits, "fast scan: steady noise above the squelch level is not a hit (%d hits)", hits);
+		rssi = (uint16_t)(o + 16);
+		CHECK(RADIO_ProbeHit(), "fast scan: a signal over the noise is a hit");
+		for (int i = 0; i < 40; i++) {
+			rssi = (uint16_t)(o + 40);
+			(void)RADIO_ProbeHit();
+		}
+		CHECK(RADIO_ProbeHit(), "fast scan: a signal far over the squelch level is a hit whatever came before");
+		RADIO_ProbeEnd();
+	}
+
 	printf(fails ? "radio_host (TX %d): %d FAILED\n" : "radio_host (TX %d): all passed\n", RADIO_ENABLE_TX, fails);
 	return fails != 0;
 }

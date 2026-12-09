@@ -105,7 +105,7 @@ async function fillOptions(l) {
 
 async function load() {
   if (!link || loading || !visible) return;
-  if (updating()) return msg('Wait for the app or system update to finish.');
+  if (updating()) return msg('Wait for the update.');
   const l = link;
   loading = true;
   $('s-again').disabled = true;
@@ -128,7 +128,7 @@ async function load() {
   } catch (e) {
     if (link === l) {
       $('s-old').hidden = !(e instanceof NoSettings);
-      msg(e instanceof NoSettings ? '' : 'Could not read the settings: ' + e.message, 'bad');
+      msg(e instanceof NoSettings ? '' : 'Not read: ' + e.message, 'bad');
     }
   }
   loading = false;
@@ -151,7 +151,7 @@ async function reread(l, secs) {
 async function put(sec, r, value) {
   const l = link;
   if (!l || !conf) return;
-  if (updating() || job) { renderSection(sec); return msg('Wait for the transfer to finish.', 'bad'); }
+  if (updating() || job) { renderSection(sec); return msg('Wait for the transfer.', 'bad'); }
   try {
     const now = await putSetting(l, r.id, value);
     msg(`${pretty(r.name)}: ${now?.value ?? 'changed'}`, 'good');
@@ -185,7 +185,7 @@ $('bt-file').addEventListener('change', () => choose().catch(() => pmsg('That is
 $('bt-fit').addEventListener('change', () => choose().catch(() => {}));
 async function picJob(what, fn) {
   if (!link || job) return;
-  if (updating()) return pmsg('Wait for the app or system update to finish.', 'bad');
+  if (updating()) return pmsg('Wait for the update.', 'bad');
   job = true; buttons();
   pmsg(what + '…'); $('bt-bar').hidden = false; $('bt-bar').value = 0;
   try { await fn(link); } catch (e) { pmsg(e.message, 'bad'); }
@@ -194,18 +194,18 @@ async function picJob(what, fn) {
 const progress = p => { $('bt-bar').value = p; };
 $('bt-up').addEventListener('click', () => picJob('Uploading', async l => {
   await writeBoot(l, pic, { progress });
-  pmsg('Done, and read back the same. Switch the radio off and on to see it.', 'good');
+  pmsg('Saved. Restart the radio to see it.', 'good');
 }));
 $('bt-read').addEventListener('click', () => picJob('Reading', async l => {
   pic = await readBoot(l, { progress });
   drawRgb565($('bt-pic'), pic);
-  pmsg(pic.every(x => x === 0xFF) ? 'The radio has no picture.' : 'This is the radio\'s picture. Download it if you want to keep a copy.', 'good');
+  pmsg(pic.every(x => x === 0xFF) ? 'The radio has no picture.' : 'The radio\'s picture. Download it to keep it.', 'good');
 }));
 $('bt-off').addEventListener('click', () => {
-  if (!confirm('Remove the power-on picture? It is gone for good unless you read and download it first.')) return;
+  if (!confirm('Remove the power-on picture? Download it first to keep a copy.')) return;
   picJob('Removing the picture', async l => {
     await writeBoot(l, BLANK_PICTURE(), { progress });
-    pmsg('Removed. The radio starts straight on its main screen.', 'good');
+    pmsg('Removed. The radio starts on its main screen.', 'good');
   });
 });
 $('bt-dl').addEventListener('click', () => {
@@ -220,7 +220,7 @@ $('fh-form').addEventListener('submit', async e => {
   e.preventDefault();
   const k = $('fh-key').value.replace(/[\s:]/g, ''), l = link;
   if (!l || job) return;
-  if (!/^[0-9a-f]{40}$/i.test(k)) return fmsg(`That is not a key: it has to be 40 digits, 0-9 and A-F (this is ${k.length} long).`, 'bad');
+  if (!/^[0-9a-f]{40}$/i.test(k)) return fmsg(`A key is 40 digits, 0-9 and A-F (this is ${k.length}).`, 'bad');
   try {
     if (!/\bapp FIND_HUB\b/.test((await l.cmd('state')).join(' '))) return fmsg('Open FIND HUB on the radio first.', 'bad');
     await l.cmd('app key ' + k);

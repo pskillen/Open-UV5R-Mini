@@ -2,23 +2,22 @@
 
 This page is the format document of the MM9PDY firmware, shared with Open-UV5R-Mini (the document and the golden
 vectors are shared, the code is not). The vectors are in `tests/vectors/` (`mmz1-v1.json`, `mmzs-v1.json`,
-`mmzo-v1.json`) and `tests/zones_host.py` runs the system's code against them. Where the text below says "the firmware",
+`mmzo-v1.json`) and `tests/zones_host.py` runs the system's reader (`src/store/zones.c`) against them. Where the text below says "the firmware",
 read the MM9PDY firmware, `tools/mmz1.py` and `tools/test_mmz1.py` belong to that project, and `spi-nor-map` is its
 flash map. What Open-UV5R-Mini does differently is the next section.
 
 ## What Open-UV5R-Mini does with it
 
+The reader is `src/store/zones.c`; the main screen and the keys that use it are in `src/app/app.c` (MENU, SCAN, ZONE).
+
 | | |
 |---|---|
-| Who reads the table | The system (`src/app/zones.c`) reads only the member bitmaps at `0xC400` and the scan bits of the `MMZS` block. The ZONES app checks everything else (magic, version, flags, names, pad bits, both CRCs, the `MMZS` rules) and tells the system which zone each side is in. Without the app having looked at a table, both sides stay in ALL CHANNELS. |
+| Who reads the table | The system (`src/store/zones.c`). It checks the magic, version 1, *N* ≤ 24, flags (byte 6), slot count 999, every name, the bitmaps' pad bits and the CRC. It does not check byte 7, bytes 10-61 or name bytes 12-15 (the CRC covers them). Any failure, an all-`FF` sector or *N* = 0 means no zones: MENU says NO ZONES and both sides are in ALL CHANNELS. |
 | Zone number | 0 is ALL CHANNELS, 1-24 are the table's zones 0-23. |
-| Each side's zone | Kept in a 32-byte record at `0xA920` (`STORE_LO + 9 * 32`), written only by the feature table's `set`: `'Z'`, `1`, the zone of A and B, the **stamp**, the scan value of A and B (u16 LE), 0 to byte 30, byte 31 = `0x5A` + the sum of bytes 0-30. The stamp is the table's CRC field (`0xC03E`, u16 LE) in the low half and the scan block's CRC field (`0xC04E`, u16 LE) in the high half, as read. The record is applied at power-on and after programming only when its stamp is the table's now, so a table Studio rewrote differently is not covered by the old record. The `0xB000` log of the MM9PDY firmware ("The radio's own state", below) is not used. |
-| Scan value of a side | `0xFFFF`: no scan sets (a member with SCAN ADD scans; with none, every live member). `0xFFFE`: every member scans (kind 0). Else the bit offset of the zone's first bit in the `MMZS` data (kind 1). |
-| Order | `MMZO` is not read. Up, Down and the scan visit a zone's live members in slot order. |
-| Writes | The system never writes `0xC000-0xCFFF`. Programming mode (Studio) does. |
-
-The system reads the stream's byte at `o = 22 + ((offset + k) >> 3)`: `0xC040 + o` for `o < 448`, else `0xC380 + o - 448`,
-for the member of rank *k* (members as written, live or not).
+| Each side's zone | Kept in the radio's mode record, SPI `0xA900` (`MODE_REC`): byte 14 is the zone of side A, byte 15 of side B, byte 16 is `'Z'` once they are saved. There is no stamp or generation: the zone number is kept while it is not above the new count, so a table written differently can leave a side in a different zone of the same number. It is saved with the rest of the radio's state after a key, only when it changed. The `0xB000` log of the MM9PDY firmware ("The radio's own state", below) is not used. |
+| Scan sets (`MMZS`) | Not read. In a zone the scan takes the members with SCAN ADD, else every filled member. |
+| Order (`MMZO`) | Not read. Up, Down and the scan visit a zone's filled members in slot order. |
+| Writes | The system never writes `0xC000-0xCFFF`. Programming mode (Studio, the CPS) does. |
 
 Zones on the UV-5R Mini live in a 4 KiB table in the external SPI NOR at `0xC000–0xCFFF` (assigned to MM9PDY data,
 DEC11; see its `spi-nor-map` document). Codeplug Studio writes it over the clone protocol; the patched firmware only

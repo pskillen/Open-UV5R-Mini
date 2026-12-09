@@ -33,7 +33,7 @@ which one you have:
 | --- | --- | --- | --- |
 | `5RMINI NRF` | `V0.27` | [stock-nrf-v0.27.ufw](https://mega.nz/file/U5NSDIhZ#DqRVur6RPVay1ylKZFQsz2zrXnR3ZrAMBToPHgPnPvQ) | the kind our firmware is tried on |
 | `5RMINI NRFB` | `V0.04` | [stock-nrfb-v0.04.ufw](https://mega.nz/file/NgFkWZTS#l4b9-Z6dSISLWBNc8OWMHYUfmzyFV_WT9f268APxnt0) | builds (`make ufw-nrfb`, and on the web page), runs on one radio: someone flashed it from the web page, it starts and its calibration reads OK ([issue 1](https://github.com/MegaTheLEGEND/Open-UV5R-Mini/issues/1), 2026-12-03) |
-| `5RMINI NRFB` | `V0.05` | `stock-nrfb-v0.05.ufw` (no link here: your own copy) | builds (`make ufw-nrfb05`, and on the web page), **never tried on a radio** |
+| `5RMINI NRFB` | `V0.05` | [stock-nrfb-v0.05.ufw](https://mega.nz/file/RlNzWSRL#QL3ljcDdDuRnRi1a9hWwPLThwAUftjXgWS6pbFAkMgg) | builds (`make ufw-nrfb05`, and on the web page), **never tried on a radio** |
 
 **On an NRFB radio, check whether it shipped with V0.04 or V0.05.** A V0.05 radio that is sent the V0.04 file erases
 its firmware and does not start ([MM9PDY's recovery notes](https://github.com/pskillen/mm9pdy-firmware/blob/main/docs/baofeng-uv5rmini/recovery.md)).

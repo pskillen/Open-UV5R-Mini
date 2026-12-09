@@ -1,0 +1,41 @@
+# A pull request that changes one of these fails the Guard check until the owner adds the label core-change-approved.
+# One path a line; a line ending in / or . is a prefix. tests/extflash_fence_host.py checks that all of the core is here.
+
+# the core: what runs first and only a cable update replaces
+src/core/
+src/update/
+src/patch/
+src/board.
+src/core.
+src/app/scratch.
+src/ui/font.
+src/ui/helper.
+src/variant
+src/driver/uart.
+src/driver/flash.
+src/driver/gpio.
+src/driver/keyboard.
+src/driver/st7735s.
+src/driver/spi1.
+src/driver/extflash.
+src/driver/system.
+src/driver/mem.
+src/driver/io.
+
+# where things are written
+src/module/map.h
+src/module/image.ld
+src/firmware.ld
+
+# the flashers and their checks
+tools/uv5r_flasher.py
+tools/mkufw.py
+web/lib/flasher.js
+web/lib/ufw.js
+
+# the guard itself
+tests/flasher_guard.py
+tests/extflash_fence_host.py
+.github/workflows/
+.github/guard.py
+.github/protected-paths.txt

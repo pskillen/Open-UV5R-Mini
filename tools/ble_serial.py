@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""Bridge the radio's Bluetooth serial link (BLE, Nordic UART Service) to a TCP port, for CHIRP or a terminal.
 
-On the radio: MENU -> BLUETOOTH -> BT CHIRP (or BT SERIAL). It advertises under its name (MENU -> SYSTEM -> RADIO NAME).
+On the radio: MENU -> BLUETOOTH -> BT CPS (or BT SERIAL). It advertises under its name (MENU -> SYSTEM -> RADIO NAME).
 On the PC:
 
     pip install bleak                       # once
@@ -47,7 +47,7 @@ async def find(name, address, timeout):
     dev = await BleakScanner.find_device_by_filter(
         lambda d, a: d.name == name if name else NUS in [u.lower() for u in a.service_uuids], timeout=timeout)
     if not dev:
-        sys.exit(f'{name or "the radio"} not found: is BT CHIRP or BT SERIAL open on the radio?')
+        sys.exit(f'{name or "the radio"} not found: is BT CPS or BT SERIAL open on the radio?')
     return dev
 
 

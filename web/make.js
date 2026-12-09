@@ -98,7 +98,7 @@ async function build(have) {
   const text = code(), name = nameOf(text), out = [];
   $('mk-log').textContent = '';
   marks([]);
-  msg('Building. The first time downloads the compiler (21 MB).');
+  msg('Building. First time: 21 MB download.');
   try {
     const m = await buildOwn(text, marketVersion(), have, log, l => out.push(l), [...APPS.filter(a => !a.moved).map(a => a.name), ...ourNames()]);
     const s = load();
@@ -133,7 +133,7 @@ $('mk-build').addEventListener('click', () => run(async () => {
   msg(`${m.name} builds: ${m.size} bytes.${radioApps() ? '' : ' Connect a radio to install it.'}`, 'good');
 }));
 $('mk-put').addEventListener('click', () => run(async () => {
-  if (!$('mk-ok').checked) { msg('Read the note above the buttons and tick it first.', 'bad'); return; }
+  if (!$('mk-ok').checked) { msg('Tick the box first.', 'bad'); return; }
   const m = await build(radioHave());
   const back = radioApps()?.find(x => x.id === m.id);
   msg(`Press MENU on the radio to ${back ? 'replace' : 'install'} ${m.name}.`);

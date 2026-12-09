@@ -21,7 +21,6 @@ extern "C" {
 #include "app/light.h"
 #include "app/memory.h"
 #include "app/serial.h"
-#include "app/zones.h"
 #include "module/feature.h"
 #include "driver/st7735s.h"
 #include "driver/system.h"

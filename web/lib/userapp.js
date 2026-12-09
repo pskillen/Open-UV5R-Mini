@@ -37,7 +37,7 @@ export const systemOk = (files, code) => {
 };
 export function hasNeeds(files, code) {
   if (!systemOk(files, code)) return false;
-  const m = /^[ 	]*#[ 	]*define[ 	]+APP_NEEDS[ 	]+"(\w+)"/m.exec(code), t = (files['src/module/api.S'] || '') + ' ' + (files['src/module/api.ld'] || '') + ' ' + (files['src/module/feature.h'] || '');   // functions, variables, feature table ids (SYS_FEATURE_ZONE)
+  const m = /^[ 	]*#[ 	]*define[ 	]+APP_NEEDS[ 	]+"(\w+)"/m.exec(code), t = (files['src/module/api.S'] || '') + ' ' + (files['src/module/api.ld'] || '') + ' ' + (files['src/module/feature.h'] || '');   // functions, variables, feature table ids (SYS_FEATURE_MEMORY)
   return !m || t.split(/[^A-Za-z0-9_]/).includes(m[1]);
 }
 

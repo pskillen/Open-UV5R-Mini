@@ -114,6 +114,7 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] The external flash's data is as before: calibration (power, squelch), channels, settings, power-on picture
 - [ ] After the RAM fix for FM transmit (the power-on picture and calibration are read through the shared scratch RAM): the picture shows whole at power-on, HIGH/LOW power and the squelch act as before
 - [ ] A build with FM transmit ticked on the web page builds and starts
+- [ ] In that build: FM RADIO still receives, with the RDS station name, after transmitting (one RDS ring and 2 KB of the FM heap moved)
 - [ ] CALC, BREAKOUT, GLASS opened one after the other: each opens within a second (how long?), the right one, and works
 - [ ] The same app again opens at once; after switching off and on too
 - [ ] Thirty times back and forth between two of them: never a wrong screen, a hang or a restart
@@ -135,6 +136,7 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] The DW tag goes away while dual watch is paused and comes back
 - \[x\] Dual watch while an app is open
 - [ ] Fast scan: faster, stops on a signal, doesn't skip weak ones
+- [ ] Issue 23: fast scan in VFO on VHF at the default squelch runs quickly again and still stops on weak signals, NRF and NRFB
 - [ ] Scan with a signal on one channel and on one VFO frequency (squelch 3): it stops there and stays, with and without a receive tone (before 2026-12-02 it ran past)
 - [ ] Another station stops sending: no rush of noise at the end (strong and weak signal, simplex and through a repeater); weak or moving signals are not chopped up
 - [ ] Frequency trim (`0xF216`, needs an SDR or a counter): on a radio with `F216 = 9`, the carrier on a known channel moves about +70 Hz at 145 MHz and +210 Hz at 435 MHz compared with the build before; TEXT and AES TEXT still receive on that channel
@@ -194,6 +196,7 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] VFO to channel mode goes back to the channel you were on, not channel 1
 - [ ] ABOUT and SYSTEM INFO show the release number when installed from a release, the commit otherwise
 - [ ] FM RADIO (an app since 1.0.22): opens with 0 on the main screen and from APPS; plays, seeks, RDS, volume, a call over it, plays on asleep, as before
+- [ ] FM RADIO: read the name and text on two RDS stations in succession. Check that audio and keys stay responsive while RDS is decoding.
 - [ ] KEYS 1.2 (an example, on the page): the KEPT count goes up by one each time it opens — wait at least 5 s after
   the previous save, or the save is refused and the screen's count leads the stored one — and is still there after
   EXIT and a restart (its own two sectors of the external flash); taking it off the shelf removes the count with it
@@ -515,6 +518,57 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - \[ \] `python tools/uv5r_flasher.py --radio nrf`, `--radio nrfb` and `--radio nrfb05` on a radio of each kind: the kind is named before anything is sent, and a file of the other kind is refused
 - \[ \] The same for a `.json` patch: an image that is not MM9PDY's to-stock one is refused for its update mode
 
+## Zones
+
+Needs a zone table in the radio (MM9PDY's MMZ1 format, written over the programming cable).
+
+- [ ] MENU, SCAN, ZONE: lists ALL and each zone with a channel; A and B keep their own
+- [ ] UP, DOWN and the channel scan stay in the zone; a channel typed by number still works
+- [ ] The small line shows the number and the zone name
+- [ ] The zones of both sides are still selected after a restart
+- [ ] CHIRP upload and download afterwards: channels and the zone table are as before
+- [ ] A table written by Codeplug Studio's MM9PDY target (section 11), by cable: MENU, SCAN, ZONE lists its zones with their names
+- [ ] "Scan in this zone" set in Studio has no effect on the radio: the scan in a zone takes its SCAN ADD members, else every channel in it (scan sets and zone order are not read)
+- [ ] A table written over the old one: the radio offers the new zones; a side that was in a zone keeps its zone number, so check that it is the zone you expect
+- [ ] After a table is cut off while Studio writes it: MENU, SCAN says NO ZONES and both sides are in ALL CHANNELS
+
+## CPS (Tools, channels)
+
+- [ ] One connection: connect by cable at the top, then Read radio; with nothing connected the page says to connect there, and a file still opens and edits
+- [ ] Connected by Bluetooth: the page says the CPS needs the cable, and Read and Write are off
+- [ ] While Read or Write runs the remote's polling and Listen are off; after it, also after an error or a cancel, they come back
+- [ ] The table: one line a channel (#, name, receive, transmit or offset, tones, power, width, scan, zones); the header stays while only the table scrolls
+- [ ] Click, Shift click and Ctrl click select; double click on name, receive or transmit edits that cell; Enter or a double click elsewhere opens the editor beside the table
+- [ ] The All filter with all 999 places: the table scrolls without a pause and the page does not grow
+- [ ] A cable read: the channel list is the radio's, and Write says the radio already has it, so nothing is written
+- [ ] One name changed and written: the page asks first and counts one channel changed; the radio shows the name after a restart
+- [ ] A channel deleted and one added, written, then read again: the summary and the second read agree
+- [ ] The backup downloaded before the write opens again with File, Open a backup
+- [ ] CHIRP's own download afterwards: the channels are as the page has them, and its upload still works
+- [ ] Settings, DTMF and VFO: one change each, written, and the radio keeps them after a restart
+- [ ] A phone at 375 px: a row shows #, name, receive and a small shift and tone mark; the editor is a sheet over the page; the page does not scroll sideways
+
+## CPS (Bluetooth)
+
+- [x] A write from the web CPS succeeded (Sean, 2026-12-08)
+- [x] Test build installed from a phone over Bluetooth; Read radio then works from the main screen, with no app open (Sean, 2026-12-08)
+- [ ] Connected by Bluetooth, Read radio: the channels come, and the remote works again afterwards
+- [ ] One channel renamed and written over Bluetooth: each block reads back, and the radio shows the name
+- [ ] The same with the older system and BT CHIRP open on the radio
+
+## CPS (TX lock warning)
+
+- [ ] Needs the new system. Read the radio, save a channel that transmits outside what the TX lock allows: the editor says the radio will not transmit there, and why. With TX lock UNLOCKED there is no warning
+
+## CPS (Tools, zones)
+
+- [ ] Read a radio that has zones (MM9PDY's table): the Zones tab lists them with their channel counts, and Write says the radio already has it
+- [ ] A zone renamed and a channel ticked into it, written: the page counts a zone changed, and the radio's MENU, SCAN, ZONE shows the new name
+- [ ] A zone deleted, written: the radio no longer offers it and its channels are still there
+- [ ] A radio whose firmware has none: Write says the firmware has no zones and to update the system
+- [ ] Sorting the channel list and writing: each channel keeps its zones
+- [ ] A phone at 360 px: the zone list and its channel ticks fit, and the page does not scroll sideways
+
 ## Layout 4 (bigger firmware)
 
 - [ ] Full cable update from 1.0.22: the radio starts, settings and channels are as before.
@@ -540,57 +594,7 @@ No change for people. The linker and the compiler treat these files differently,
 ## 11. Programming mode accepts the zones sector (`0xC000`-`0xCFFF`)
 
 Do this with the Studio build that has the MM9PDY target, by cable. Studio refuses the MM9PDY target over Open's Bluetooth link,
-because Open's write frames differ there; Studio's own Open target is planned. (The system now reads the table, section 12; without the ZONES app nothing picks a zone.)
+because Open's write frames differ there; Studio's own Open target is planned. (The system reads the table: see "Zones" above.)
 
 - [ ] Codeplug Studio's MM9PDY target writes the zone table to Open: the write completes and Studio's read-back verify passes
 - [ ] CHIRP still reads and writes channels, and a channel upload does not touch the zone sector
-
-## 12. Zones: the system (`src/app/zones.c`, `ENABLE_ZONES`) and the ZONES app (UV-5R-Mini-Apps, `zones/`)
-
-The ZONES app checks the table, lists the zones that have a channel and puts a side in one; the system keeps each side's zone
-and does the stepping. Without the app, or before a table it has accepted, every side is in ALL CHANNELS and the main screen is
-as before. Tick only what a person has tried on a radio.
-
-Before the boxes:
-
-1. The system: a build of the fork's `main` from `08bb29f` on (it has the zone hook, which no release has), one `.ufw` for
-   the kind of radio: `open-uv5r-mini-nrf-zones-<sha>.ufw` for NRF, `open-uv5r-mini-nrfb-zones-<sha>.ufw` or
-   `open-uv5r-mini-nrfb-v0.05-zones-<sha>.ufw` for NRFB (stock V0.04 and V0.05). Never put one kind's file on the other.
-2. The table: write a zone table with Codeplug Studio's "Baofeng UV-5R Mini (MM9PDY modded firmware)" target (section 11), by cable, first,
-   with at least 2 zones that hold channels, one of them with "Scan in this zone" set.
-3. The app: ZONES is in no site, and upstream's page cannot offer it (its sources have no zone feature table). Build a page from
-   the fork branch, over an apps clone that has no `zones` folder (with one, the repository link below is refused as the name
-   of a site app), with `--no-market` (without it the build compiles every app for every release, a long run; with it the
-   page lists ZONES but cannot install it from the site, only from the repository link). The toolchain and builtins come from
-   the main checkout's `build/site`, so nothing is compiled. In a checkout of the fork branch with `build/sdk` copied in
-   (`cp -r <main checkout>/build/sdk build/`):
-
-   ```
-   S=<main checkout>/build/site/toolchain; Z=/tmp/zs
-   mkdir -p $Z/wasm/clang-include $Z/llvm; gunzip -c $S/llvm.wasm.gz > $Z/wasm/llvm.wasm
-   python3 -c "import json,os;[open(os.path.join('$Z/wasm/clang-include',k),'w',newline='').write(v) for k,v in json.load(open('$S/clang-include.json')).items()]"
-   cp $S/LICENSE.TXT $Z/llvm/
-   python web/tools/mksite.py --toolchain-wasm $Z/wasm --llvm-release $Z/llvm --builtins $S/libclang_rt.builtins.a \
-       --apps <a clone of UV-5R-Mini-Apps without a zones folder, e.g. MegaTheLEGEND's main> --no-market -o $Z/site
-   python3 -m http.server 8766 -d $Z/site
-   ```
-
-   Open `http://localhost:8766/remote.html#apps` in Chrome. Under "Apps from other people" paste
-   `https://github.com/pskillen/UV-5R-Mini-Apps/tree/912cbe36f40be09b1903bbbac4547855cfdd4ad5/zones` (the apps commit, not the
-   branch name: `feat/zones-app` has a slash and the page does not parse it). The ZONES card appears with Install. Connect the
-   radio by cable and press Install. Do not press "Update the system". The page was tried up to the ZONES card; the Install
-   click has not been tried on a radio.
-
-- [ ] With a table written by Codeplug Studio and ZONES never opened: UP and DOWN on the main screen, CH-DEL and the channel scan work as before (every channel)
-- [ ] A radio without a table (never written, or Studio wrote none): the same; ZONES says NO ZONES, WRITE ZONES FROM CODEPLUG STUDIO
-- [ ] A build with `ENABLE_ZONES=0` (`make ... ENABLE_ZONES=0`): UP, DOWN and the scan work as before; ZONES says NO ZONE SUPPORT IN THIS SYSTEM
-- [ ] ZONES opened on a table it has not seen: the list is ALL CHANNELS and each zone with at least one filled channel (index, name, number of filled channels); each side's zone is the first one that holds its channel (A on its channel's zone, a side in VFO mode in ALL CHANNELS); the cursor is on the selected side's zone
-- [ ] A zone picked with MENU on the selected side: the main screen shows "ZONE A: <name>" at the bottom for about 8 seconds and "SAVED" does not replace it, the side is on its current channel if that is a member, else on the zone's first filled channel
-- [ ] After that, UP and DOWN visit only that zone's filled channels, in slot order, and the scan visits that zone's scan set (what Studio's "Scan in this zone" chose); the other side is unchanged
-- [ ] In the list: A/B changes the side the list sets (the title shows A or B, the other side's zone is on the row below the list); 1 to 9 and 0 jump to a zone, two digits for 10 to 24 (a lone 1 or 2 waits about 1.5 seconds); EXIT leaves with nothing changed
-- [ ] A zone picked for the other side: ZONES leaves the list (to the menu when opened from the menu, to the main screen when opened with the `=` key), and that side moves into its zone at its next UP or DOWN
-- [ ] The zone is back after switching the radio off and on, and again after a CHIRP or Studio session that did not change the zones
-- [ ] After Studio writes different zones, both sides are in ALL CHANNELS until ZONES is opened once
-- [ ] A table that was cut off while Studio wrote it: ZONES says ZONE TABLE IS BAD, and no side stays in a zone
-- [ ] Deleting a zone's last channel (CH-DEL): the side goes back to ALL CHANNELS
-- [ ] The name, AES TEXT servers and the mode of each side are still there after a zone pick (the pick rewrites the `0xA000` sector)

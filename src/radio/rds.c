@@ -9,37 +9,32 @@
 
 /* ------------------------------------------------------------------------------- the interrupt half */
 
-/* sin(2 pi i / 256) * 16384, the source of the RAM tables below */
-static const int16_t SIN14[256] = {
-	0, 402, 804, 1205, 1606, 2006, 2404, 2801, 3196, 3590, 3981, 4370, 4756, 5139, 5520, 5897,
-	6270, 6639, 7005, 7366, 7723, 8076, 8423, 8765, 9102, 9434, 9760, 10080, 10394, 10702, 11003, 11297,
-	11585, 11866, 12140, 12406, 12665, 12916, 13160, 13395, 13623, 13842, 14053, 14256, 14449, 14635, 14811, 14978,
-	15137, 15286, 15426, 15557, 15679, 15791, 15893, 15986, 16069, 16143, 16207, 16261, 16305, 16340, 16364, 16379,
-	16384, 16379, 16364, 16340, 16305, 16261, 16207, 16143, 16069, 15986, 15893, 15791, 15679, 15557, 15426, 15286,
-	15137, 14978, 14811, 14635, 14449, 14256, 14053, 13842, 13623, 13395, 13160, 12916, 12665, 12406, 12140, 11866,
-	11585, 11297, 11003, 10702, 10394, 10080, 9760, 9434, 9102, 8765, 8423, 8076, 7723, 7366, 7005, 6639,
-	6270, 5897, 5520, 5139, 4756, 4370, 3981, 3590, 3196, 2801, 2404, 2006, 1606, 1205, 804, 402,
-	0, -402, -804, -1205, -1606, -2006, -2404, -2801, -3196, -3590, -3981, -4370, -4756, -5139, -5520, -5897,
-	-6270, -6639, -7005, -7366, -7723, -8076, -8423, -8765, -9102, -9434, -9760, -10080, -10394, -10702, -11003, -11297,
-	-11585, -11866, -12140, -12406, -12665, -12916, -13160, -13395, -13623, -13842, -14053, -14256, -14449, -14635, -14811, -14978,
-	-15137, -15286, -15426, -15557, -15679, -15791, -15893, -15986, -16069, -16143, -16207, -16261, -16305, -16340, -16364, -16379,
-	-16384, -16379, -16364, -16340, -16305, -16261, -16207, -16143, -16069, -15986, -15893, -15791, -15679, -15557, -15426, -15286,
-	-15137, -14978, -14811, -14635, -14449, -14256, -14053, -13842, -13623, -13395, -13160, -12916, -12665, -12406, -12140, -11866,
-	-11585, -11297, -11003, -10702, -10394, -10080, -9760, -9434, -9102, -8765, -8423, -8076, -7723, -7366, -7005, -6639,
-	-6270, -5897, -5520, -5139, -4756, -4370, -3981, -3590, -3196, -2801, -2404, -2006, -1606, -1205, -804, -402,
+enum { WAVE_QUARTER = 64, WAVE_PERIOD = 4 * WAVE_QUARTER };
+
+/* The first quarter of the sine wave, scaled to 256. Include the endpoint to reflect it at reset. */
+static const int16_t SIN8_QUARTER[WAVE_QUARTER + 1] = {
+	0, 6, 12, 18, 25, 31, 37, 43, 49, 56, 62, 68, 74, 80, 86, 92,
+	97, 103, 109, 115, 120, 126, 131, 136, 142, 147, 152, 157, 162, 167, 171, 176,
+	181, 185, 189, 193, 197, 201, 205, 209, 212, 216, 219, 222, 225, 228, 231, 234,
+	236, 238, 241, 243, 244, 246, 248, 249, 251, 252, 253, 254, 254, 255, 255, 255,
+	256,
 };
-/* cos and sin * 256, made at reset: in RAM beside the RAM code that reads them, and small enough that the products
- * need no shift in the loop. In .bss, not .data: RDS_Reset fills all 256 entries of each before any decode that uses
- * them (before a reset no sample is delivered: the pilot step is clamped to s_inc0, 0), so the 1 KB would otherwise
- * sit in the flash as a load image of almost zeros (it did: 1024 bytes, the last free space the debug build needed,
- * 2026-12-05) */
-static int16_t s_cos8[256];
-static int16_t s_sin8[256];
+/* RDS_Reset fills this in RAM, next to the interrupt code that reads it. Repeating the first quarter at the
+ * end lets cosine use the same table at a fixed offset, with no index wrap in the interrupt. */
+static int16_t s_sin8[WAVE_PERIOD + WAVE_QUARTER];
 
 #define RING       512u                  /* 8 values a bit: 54 ms; the main loop reads every 10 ms */
 
 static volatile uint32_t s_wr, s_rd;
-static int32_t s_ri[RING], s_rq[RING];
+/* The sums leave the interrupt scaled down by 12 bits, so each I/Q sample needs two signed 20-bit values.
+ * Keep the two low halves in one word and their two high nibbles in one byte. The ring keeps all 512 samples. */
+#if APP_FMTX_ENABLE
+/* FM transmit adds 1 KB of vendor buffers to .bss. Keep the word array in RAM2 as before. */
+static uint32_t s_iq_lo[RING] __attribute__((section(".ram2.rds")));
+#else
+static uint32_t s_iq_lo[RING];
+#endif
+static uint8_t s_iq_hi[RING];
 
 static uint32_t s_ph, s_inc, s_inc0;     /* pilot phase and step, 2^32 a cycle */
 static uint32_t s_cyc, s_dumped;         /* pilot cycles, and the count at the last value handed on */
@@ -56,6 +51,7 @@ static uint32_t s_fs = 599552u;          /* 1171 FM interrupts a second x 512 (S
  * now runs, cut the clicks about 8 times). */
 RDS_RAMFUNC void RDS_FeBlock(const volatile int32_t *x, uint32_t n)
 {
+	const int16_t *const cos8 = s_sin8 + WAVE_QUARTER;
 	uint32_t ph, inc2, ph3, inc6, cyc, dumped, nph, half, k = 0;
 	int32_t corr, aI, aQ, pI = 0, pQ = 0, e, ai;
 
@@ -81,13 +77,13 @@ RDS_RAMFUNC void RDS_FeBlock(const volatile int32_t *x, uint32_t n)
 		int32_t v = x[i] + x[i + 1u];
 		uint32_t p3 = ph3 >> 24;
 
-		aI += v * s_cos8[p3];
+		aI += v * cos8[p3];
 		aQ += v * s_sin8[p3];
 		if (k-- == 0u) {                 /* the pilot, every 3rd pair: 100 000 a second, where nothing folds onto
 		                                  * 19 kHz (every 4th, 75 000, folded the RDS at 57 kHz onto it) */
 			k = 2u;
 			uint32_t p = (ph + half) >> 24;
-			pI += (v * s_cos8[p]) >> 4;
+			pI += (v * cos8[p]) >> 4;
 			pQ += (v * s_sin8[p]) >> 4;
 		}
 		ph3 += inc6;
@@ -99,8 +95,11 @@ RDS_RAMFUNC void RDS_FeBlock(const volatile int32_t *x, uint32_t n)
 			uint32_t w = s_wr;
 			dumped = cyc;
 			if (w - s_rd < RING) {
-				s_ri[w % RING] = aI >> 12;
-				s_rq[w % RING] = aQ >> 12;
+				uint32_t i_sum = (uint32_t)aI, q_sum = (uint32_t)aQ;
+				uint32_t slot = w % RING;
+
+				s_iq_lo[slot] = (i_sum >> 12 & 0xFFFFu) | (q_sum >> 12 << 16);
+				s_iq_hi[slot] = (uint8_t)((i_sum >> 28) | (q_sum >> 24 & 0xF0u));
 				s_wr = w + 1u;
 			}
 			aI = aQ = 0;
@@ -454,11 +453,15 @@ void RDS_Reset(uint32_t fs_mpx)
 			inc |= 1u;
 		}
 	}
-	s_inc0 = inc;
-	for (int i = 0; i < 256; i++) {
-		s_cos8[i] = (int16_t)(SIN14[(i + 64) & 255] / 64);
-		s_sin8[i] = (int16_t)(SIN14[i] / 64);
+	for (unsigned i = 0; i < WAVE_QUARTER; i++) {
+		int16_t rising = SIN8_QUARTER[i], falling = SIN8_QUARTER[WAVE_QUARTER - i];
+
+		s_sin8[i] = s_sin8[WAVE_PERIOD + i] = rising;
+		s_sin8[WAVE_QUARTER + i] = falling;
+		s_sin8[2 * WAVE_QUARTER + i] = -rising;
+		s_sin8[3 * WAVE_QUARTER + i] = -falling;
 	}
+	s_inc0 = inc;
 	s_fe_reset = true;
 	s_rd = s_wr;
 	for (int i = 0; i < 26; i++)
@@ -488,6 +491,12 @@ void RDS_Reset(uint32_t fs_mpx)
 	s_changed = true;
 }
 
+/* Widen a pair's 20-bit signed value without relying on a signed right shift. */
+static int32_t sign_extend20(uint32_t v)
+{
+	return (int32_t)(v ^ 0x80000u) - 0x80000;
+}
+
 bool RDS_Poll(void)
 {
 	uint32_t w = s_wr;
@@ -495,7 +504,12 @@ bool RDS_Poll(void)
 	if (w - s_rd > RING)
 		s_rd = w - RING;
 	while (s_rd != w) {
-		sample(s_ri[s_rd % RING], s_rq[s_rd % RING]);
+		uint32_t slot = s_rd % RING;
+		uint32_t lo = s_iq_lo[slot], hi = s_iq_hi[slot];
+		int32_t i = sign_extend20((lo & 0xFFFFu) | ((hi & 15u) << 16));
+		int32_t q = sign_extend20((lo >> 16) | ((hi >> 4) << 16));
+
+		sample(i, q);
 		s_rd++;
 	}
 	if (s_info.pilot != s_lock) {

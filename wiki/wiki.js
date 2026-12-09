@@ -35,3 +35,28 @@ if (q) {
 
 // the version menu: each choice is the same page in another version
 document.getElementById('ver')?.addEventListener('change', e => { location.href = e.target.value; });
+
+// a switch between alternatives (the flash map of each kind of radio); the choice is kept for the other versions
+for (const box of document.querySelectorAll('.tabs')) {
+  const parts = [...box.children];
+  const bar = document.createElement('div');
+  bar.className = 'tab-bar';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Kind of radio');
+  const show = name => {
+    for (const p of parts) p.hidden = p.dataset.tab !== name;
+    for (const b of bar.children) b.setAttribute('aria-pressed', String(b.textContent === name));
+  };
+  for (const p of parts) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = p.dataset.tab;
+    b.addEventListener('click', () => { show(b.textContent); try { localStorage.setItem('wikiTab', b.textContent); } catch {} });
+    bar.append(b);
+  }
+  box.prepend(bar);
+  box.classList.add('on');
+  let kept = null;
+  try { kept = localStorage.getItem('wikiTab'); } catch {}
+  show(parts.some(p => p.dataset.tab === kept) ? kept : parts[0].dataset.tab);
+}

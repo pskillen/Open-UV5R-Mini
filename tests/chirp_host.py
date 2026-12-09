@@ -39,7 +39,7 @@ def build(link):
                     os.path.join(ROOT, 'tests', 'chirp_host.c'), os.path.join(src, 'app', 'program.c'),
                     os.path.join(src, 'app', 'serial.c'),
                     os.path.join(src, 'app', 'serialguard.c'),
-                    os.path.join(src, 'store', 'settings.c'), os.path.join(src, 'radio', 'tones.c'), '-o', dll],
+                    os.path.join(src, 'store', 'settings.c'), os.path.join(src, 'radio', 'tones.c'), os.path.join(src, 'radio', 'txlock.c'), '-o', dll],
                    check=True)
     return ctypes.CDLL(dll)
 
@@ -219,6 +219,20 @@ def run(drv, link):
 
     def chunks(data, base):
         return [(base + o, data[o:o + 0x80]) for o in range(0, len(data), 0x80)]
+
+    # the zone table (store/zones.h), 64 bytes a frame; 0xC000 empties the sector
+    before = bytes(flash)
+    head, names = bytes(range(64)), bytes(range(100, 164))
+    n0 = len(sessions)
+    acks, got = zones_session([(0xC800, names), (0xC000, head), (0xC200, names)],        # the stray one goes with the erase
+                              [(0xC000, 64), (0xC200, 64), (0xC800, 64), (0x9040, 4)])
+    lock = got[3]                                                         # the TX lock, ours: HAM, ITU or US
+    check('TX lock read: T, mode 1, region 1, 0', lock == b'T\x01\x01\x00', repr(lock))
+    check('zones: written and read back', acks == [b'\x06'] * 3 and got[:3] == [head, names, b'\xFF' * 64])
+    acks, _ = zones_session([(0xB000, head)])                             # the stock logs: refused
+    check('zones: 0xB000 refused', acks[0] != b'\x06', repr(acks))
+    check('zones: only their sector changed', bytes(flash)[:0xC000] == before[:0xC000]
+          and bytes(flash)[0xD000:] == before[0xD000:])
 
     ctypes.memset(ctypes.addressof(flash) + 0xC000, 0xA5, 0x1000)       # a stale table
     stale = bytes(flash)

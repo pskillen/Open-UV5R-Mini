@@ -43,6 +43,11 @@ jobs:
           python3 tools/mkassets.py --check
           python3 tools/mkapi.py --check
 
+      - name: Flash write limits
+        run: |
+          python3 tests/flasher_guard.py
+          python3 tests/extflash_fence_host.py
+
       - name: Build NRF and NRFB
         run: |
           make -j4 TOOLCHAIN=$HOME/llvm/bin BUILD=build/fw

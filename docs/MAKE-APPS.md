@@ -107,12 +107,11 @@ There are three tiers. A **tier 1** call is a stable system function: it is in t
 across a major. A **tier 2** call is a feature table reached through `SYS_Feature` (input, serial, storage, pins, the clock, RF,
 lights):
 an app checks the pointer and can draw without it, but installation still needs a system whose entry exists (the optional import is not built yet), and members are only added at the end. A
-**tier 3** call is frozen: still exported for apps already built with it, but not supported for new code. The tables
-below are tier 1; "Features an app can do without" is tier 2; "Frozen calls" is tier 3. Every call a new app may use is
-in one of the tables in this section, each with an example: the supported system functions and the helpers in
+**tier 3** call is frozen: it can be used, but how it behaves is not promised across a major. The tables
+below are tier 1; "Features an app can do without" is tier 2; "Frozen calls" is tier 3. The calls in the tables of this section each have an example: the supported system functions and the helpers in
 `app/userapp.h` first, then the feature-table members. The examples are fragments: the variables are your app's, except
-where a block declares them. The frozen calls are still exported for apps already built with them, but they are not given
-examples: new code must not use them.
+where a block declares them. The frozen calls have no examples; their headers say what they take, and
+[app_api.h](app_api.h) lists them all.
 
 
 Everything in the list at the top of [`src/module/modules.def`](../src/module/modules.def); what each one takes is in its header
@@ -182,7 +181,7 @@ Frequencies are in 10 Hz: `14552000` is 145.520 MHz. The level in dBm is `raw / 
 | `RADIO_ProbeRssi(f, 10000)` | borrowed: tunes to `f`, waits 10,000 µs, reads the level | `int raw = RADIO_ProbeRssi(14550000, 10000);` |
 | `RADIO_ProbeListen(f)` | borrowed: plays `f`; 0 is silence | `RADIO_ProbeListen(14550000);` |
 | `RADIO_ProbeLevel()` | the level where `RADIO_ProbeListen` tuned | `int raw = RADIO_ProbeLevel();` |
-| `BK4819_SetFrequency(f)` | for an app that sets the chip itself: writes the frequency to REG_38 and REG_39 with the calibration's trim (byte 0x216), which writing the registers directly misses | `BK4819_SetFrequency(14550000);` |
+| `BK4819_SetFrequency(f)` | for an app that sets the chip itself: writes the frequency to REG_38 and REG_39, the same two writes the system makes (the band and the rest of the tuning are the app's own) | `BK4819_SetFrequency(14550000);` |
 
 ### Transmitting
 
@@ -301,10 +300,9 @@ today's firmware.
 | `tests/input_host.py`, `tests/feature_host.py` (in `make check`) | a claimed contact that still reaches the radio, a claim that outlives its app, a table whose size or revision lies, an edge with the wrong time or order, and the example app not compiling |
 | `tools/modstamp.py` (the build) | an app claiming more of the table than it calls. It used to be stamped with the whole `API_COUNT`, so an app that calls one function needed the newest system; now its header says the last entry it uses: the last function it calls, plus one, or the release a variable it uses appeared in. A name it cannot place stamps the whole `API_COUNT` |
 
-Frozen and unsupported: `SYSTEM_SetTicksPerSec`, `SYSTEM_WatchdogClear`, `EXTFLASH_Program`, `WIRE_*`, `ll_hci_*` and
-`le_hci_send_acl_packet`. They are in the table for the apps that were built with them and are not to be used by new
-ones; they are not removed (that would move everything after them). The system's own services are the ones documented
-above.
+Frozen, and able to hang the radio or damage what is stored if used wrongly: `SYSTEM_SetTicksPerSec`, `SYSTEM_WatchdogClear`, `EXTFLASH_Program`, `WIRE_*`, `ll_hci_*` and
+`le_hci_send_acl_packet`. Where a service above does the job, use it. `RADIO_StartTx` skips the checks a guarded
+transmission makes. No entry is ever removed (that would move everything after it).
 
 ### Features an app can do without
 
@@ -323,7 +321,6 @@ can check for it and do without at run time — but what that takes to *install*
 | 7 | `LightFeature_t` (`app/light.h`) | the flashlight, the LCD backlight and the red/green LEDs, driven directly |
 | 8 | `LaunchFeature_t` (`app/launch.h`) | open another app and hand it a message |
 | 9 | `MemoryFeature_t` (`app/memory.h`) | save and remove memory channels |
-| 10 | `ZoneFeature_t` (`app/zones.h`) | the zones table sector, the channels, each side's zone: read, load, side, channel, get, set (a system built with `ENABLE_ZONES=0` answers NULL) |
 
 Every table starts with its own `size` and `rev` (both `uint16_t`), and members are only ever added at the end: an app
 compares `f->size` with the end of the members it uses (the `offsetof` of the last one plus its size, as
@@ -464,31 +461,6 @@ app. EXIT in that app goes back to the radio, not to the sender. A message is re
 
 Both are false for a frequency that cannot be saved, on a system built without saving, and while the radio transmits
 or is being programmed. Each call erases a flash sector: save when the user asks, not in a loop.
-
-### Zones
-
-`SYS_FEATURE_ZONE` (`ZoneFeature_t`, `app/zones.h`, revision 1, size 28, six members in this order). The system keeps
-each side's zone and makes UP, DOWN, the next channel of `APP_Step` and the channel scan stay inside it; the app checks
-the table and picks. The table format is in [ZONES-FORMAT.md](ZONES-FORMAT.md). A zone number is 0 for ALL CHANNELS and
-1 to 24 for the table's zone 0 to 23. Without a table, or while the app has not accepted the one on the flash, every side is
-in ALL CHANNELS.
-
-- `read(off, buf, len)` reads the zones sector (`0xC000`, 4096 bytes). False, and nothing read, if `off + len > 4096`.
-- `load(n, ch)` is `CHANNEL_Load`: slot `n` as the main screen has it, false when it is empty.
-- `side()` is `APP_Side`, `'A'` or `'B'`. `channel(side)` (0 for A, 1 for B) is the memory channel that side is on, 0-based,
-  or -1 in VFO mode.
-- `get(side, &stamp)` is the side's zone now. `stamp` (must not be NULL) is the stamp of the saved record: the table's CRC
-  field in the low 16 bits and the scan block's CRC field in the high 16, as they were when the zone was saved, or 0 if
-  there is no record. A saved zone applies only while that stamp is the table's now, so after Studio writes other zones
-  both sides are in ALL CHANNELS until the app has checked the table and called `set`.
-- `set(side, zone, scan, stamp)` puts a side in a zone (0 to 24) and saves both sides. `scan` is `ZONE_SCAN_NONE` (0xFFFF,
-  the table has no scan sets: SCAN ADD decides), `ZONE_SCAN_ALL` (0xFFFE, kind 0: every member scans) or the bit offset of
-  the zone's first bit in the scan block's data (kind 1, the sum of the member counts of the earlier kind 1 zones). `stamp`
-  is the one the app computed from the table it checked: call `set` only for a table that passed the checks. False for a
-  side over 1, a zone over 24 or a `scan` of 4432 up to 0xFFFD (nothing changes), or when the save failed (the zone
-  holds until power-off). It does not move the channel: the app returns `APPS_CHANNEL` for that. Each call erases a flash sector: set when the user picks.
-
-A zone with no live member drops to ALL CHANNELS on the next step or scan, until the next `set` or a restart.
 
 ### What happens when an app goes
 
@@ -668,8 +640,9 @@ The jump table is append-only. To add one:
 
 ## Frozen calls
 
-These are exported so an installed app that already calls one keeps working, but they are **not supported** for new apps:
-no promise is made about their arguments, behaviour or staying in a future major. The 179 names below are frozen. The other 32 exports (named above, outside this list) are the supported surface. A function is frozen, not removed: `API_MAJOR` is still 1.
+These can be used by any app. What they do not have is a promise: their arguments or behaviour may change in a
+later major version of the interface. The 179 names below are frozen; the other 32 exports, named above, are kept
+as they are. No function is removed, and API_MAJOR is still 1.
 
 - `APPS_PutInt`, `APP_AprsConf`, `APP_Channel`, `APP_ChannelMode`, `APP_ChannelName`, `APP_CopySave`
 - `APP_Heard`, `APP_HeardClear`, `APP_HoldSaves`, `APP_OwnSide`, `APP_SetAprsConf`, `APP_SetChannelMode`

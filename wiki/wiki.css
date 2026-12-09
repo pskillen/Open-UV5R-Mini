@@ -174,3 +174,16 @@ figcaption { margin-top: .3rem; font-size: .78rem; line-height: 1.4; color: var(
 /* the version menu, beside the name */
 .bar #ver { margin-right: auto; margin-left: 12px; background: transparent; color: inherit; border: 1px solid #333; border-radius: 4px; padding: 2px 6px; font: inherit; font-size: 0.85rem; }
 .bar #ver option { background: #101411; }
+
+.tabs .tab-name { font-weight: 600; }
+.tabs.on .tab-name { display: none; }
+.tab-bar { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1rem 0 .6rem; }
+.tab-bar button { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px;
+  padding: .35rem .8rem; cursor: pointer; opacity: .55; }
+.tab-bar button[aria-pressed="true"] { opacity: 1; background: rgba(127, 200, 150, .18); }
+
+/* the app interface: long declarations wrap, and the columns stay put from table to table */
+table.api { width: 100%; }
+table.api td { vertical-align: top; }
+table.api td:first-child { width: 46%; }
+table.api td:first-child code { white-space: normal; overflow-wrap: anywhere; }

@@ -20,59 +20,171 @@
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .keypad .wide { grid-column: span 2; }
   .keypad small { display: block; font-size: .62rem; font-weight: 500; line-height: 1.1; letter-spacing: .06em; opacity: .7; }
-  /* a phone: the screen and the keys together in one view */
-  @media (max-width: 44rem) {
-    #p-remote .intro { margin: 0; } #p-remote .intro span { display: none; }
-    .lcd-box { width: min(100%, 37vh, 17rem); margin: 0 auto; padding: 5px; }
-    .keypad { gap: .45rem; margin-top: .6rem; }
-    .keypad button { min-height: 3rem; font-size: 1.05rem; }
-    #rlog { max-height: 12rem; }
-  }
-  @media (max-width: 60rem) and (max-height: 30rem) and (orientation: landscape) {   /* held sideways: beside each other */
-    .remote { grid-template-columns: minmax(0, 1fr); }
-    .remote > div:first-child { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: start; }
-    .lcd-box { width: min(46vw, 78vh); margin: 0; }
-    .keypad { margin-top: 0; } .keypad button { min-height: 2.6rem; }
-  }
-  /* installed on a phone: the remote control is the app. No header, remote first in the bar, big screen and keys */
-  @media (max-width: 44rem) {
-    .as-app .top { border: 0; }
-    .as-app .top-row { padding: env(safe-area-inset-top, 0px) 0 0; }
-    .as-app .top-row > div, .as-app .site-nav a:not([id]) { display: none; }
-    .as-app .site-nav #n-remote { order: -1; }
-    .as-app .site-nav a { font-size: 1rem; }
-    .as-app #link-row { margin: .6rem 0 0; }
-    .as-app #link-row button { min-height: 3.2rem; }
-    .as-app.linked-app #link-row, .as-app.linked-app #rmsg { display: none; }
-  }
-  @media (max-width: 44rem) and (orientation: portrait) {
-    .as-app #p-remote .intro { display: flex; gap: 1rem; }
-    .as-app .lcd-box { width: min(100%, 43vh, 24rem); }
-    .as-app .keypad button { min-height: max(2.9rem, 6vh); font-size: 1.15rem; }
-  }
-  #b-off2 { display: none; }
-  @media (max-width: 44rem) { .as-app.linked-app #b-off2 { display: block; width: 100%; } }
-  .install { display: flex; gap: .6rem 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: .9rem 0 0;
-    padding: .6rem .8rem; border: 1px solid var(--accent); border-radius: 4px; background: var(--surface); }
-  .install[hidden] { display: none; } .install p { margin: 0; flex: 1 1 16rem; } .install div { display: flex; gap: .5rem; }
   #state { font-family: var(--f-mono); font-size: .85rem; word-break: break-word; }
   #rlog { max-height: 18rem; }
   .cmd-row { display: flex; gap: .5rem; margin-top: .6rem; }
   .cmd-row input { flex: 1; min-width: 0; font-family: var(--f-mono); }
+  .install { display: flex; gap: .6rem 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: .9rem 0 0;
+    padding: .6rem .8rem; border: 1px solid var(--accent); border-radius: 4px; background: var(--surface); }
+  .install[hidden] { display: none; } .install p { margin: 0; flex: 1 1 16rem; } .install div { display: flex; gap: .5rem; }
+  /* held sideways on a narrow window: the screen beside the keys */
+  @media (max-width: 60rem) and (max-height: 30rem) and (orientation: landscape) {
+    .remote { grid-template-columns: minmax(0, 1fr); }
+    .remote-main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .lcd-box { width: min(46vw, 78vh); margin: 0; }
+    .keypad { margin-top: 0; } .keypad button { min-height: 2.6rem; }
+  }
+
+  /* the side column on a computer, a sheet on a phone */
+  .adv > summary { display: none; }
+  .adv .ack { margin: .1rem 0 .4rem; }
+  .adv .sub-h:first-of-type { margin-top: .8rem; }
+  #b-off2 { display: none; }
+
+  /* the top bar's state and one button, and the bar at the bottom: a phone only */
+  .conn-bar, .bnav, .more-sheet { display: none; }
+  .conn { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font: 600 .95rem/1.2 var(--f-label); letter-spacing: .04em; color: var(--muted); }
+  .conn.on { color: var(--ok); }
+
+  @media (max-width: 44rem) {
+    .remote-page { min-height: 100dvh;
+      --top-h: calc(3.3rem + env(safe-area-inset-top, 0px)); --bar: calc(3.6rem + env(safe-area-inset-bottom, 0px)); }
+    /* the remote control fills the window: the screen and the keys fit without scrolling */
+    .remote-page.view-remote { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
+    .remote-page.view-remote main.wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    /* the compact top bar: the state and one button */
+    .remote-page .top { position: sticky; top: 0; z-index: 21; background: var(--surface); border-bottom: 1px solid var(--rule); }
+    .remote-page .top-row { display: flex; align-items: center; gap: .6rem; flex-wrap: nowrap;
+      min-height: var(--top-h); padding: env(safe-area-inset-top, 0px) max(16px, env(safe-area-inset-right, 0px)) 0; }
+    .remote-page .top-row > div:first-child, .remote-page .site-nav, .remote-page .tabs { display: none; }
+    .remote-page .conn-bar { display: flex; align-items: center; gap: .6rem; flex: 1 1 auto; min-width: 0; }
+    .remote-page #b-one { flex: none; min-width: 7rem; min-height: 3rem; }
+    /* the bar at the bottom: four things, one menu */
+    .remote-page .bnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid;
+      grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--bar);
+      padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--surface); border-top: 1px solid var(--rule); }
+    .remote-page .bnav a, .remote-page .bnav button { display: grid; place-items: center; min-height: 48px; margin: 0;
+      padding: 0; border: 0; border-radius: 0; background: none; text-decoration: none; color: var(--muted);
+      font: 600 .78rem/1 var(--f-label); letter-spacing: .04em; text-transform: uppercase; box-shadow: inset 0 3px 0 transparent; }
+    .remote-page .bnav a[aria-current="page"], .remote-page .bnav button[aria-expanded="true"],
+    .remote-page .bnav button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+    .remote-page .more-sheet { position: fixed; left: 0; right: 0; bottom: var(--bar); z-index: 29; display: grid;
+      gap: .1rem; padding: .5rem max(16px, env(safe-area-inset-left, 0px)) .8rem; background: var(--surface);
+      border-top: 1px solid var(--rule); box-shadow: 0 -8px 20px rgb(0 0 0 / .18); }
+    .remote-page .more-sheet a { display: flex; align-items: center; min-height: 3rem; padding: 0 .4rem;
+      color: var(--ink); font-weight: 600; text-decoration: none; border-radius: 4px; }
+    .remote-page .more-sheet a:active { background: var(--paper); }
+
+    /* the connection row: the choice drops down from the top bar, Listen stays in the page while linked */
+    .remote-page #link-row { display: none; gap: .5rem; margin: .5rem 0; flex-wrap: nowrap; }
+    .remote-page.choosing #link-row { display: flex; position: fixed; top: var(--top-h); left: 0; right: 0; z-index: 22;
+      margin: 0; padding: .5rem max(16px, env(safe-area-inset-left, 0px)); background: var(--surface);
+      border-bottom: 1px solid var(--rule); box-shadow: 0 6px 16px rgb(0 0 0 / .18); }
+    .remote-page.linked #link-row { display: flex; }
+    .remote-page #link-row button { flex: 1 1 auto; min-height: 3rem; }
+    .remote-page.linked #b-cable, .remote-page.linked #b-ble, .remote-page.linked #b-off { display: none; }
+
+    /* the remote control: the screen as large as fits, the keys filling the rest */
+    .remote-page.view-remote #p-remote { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+    .remote-page #p-remote .help { margin: .2rem 0; flex: none; }
+    .remote-page #p-remote .help > summary { padding-block: .3rem; }
+    .remote-page #upmsg { flex: none; font-size: .82rem; }
+    .remote-page .remote { display: flex; flex-direction: column; gap: .5rem; flex: 1 1 auto; min-height: 0; }
+    .remote-page .remote-main { display: flex; flex-direction: column; gap: .5rem; flex: 1 1 auto; min-height: 0; }
+    .remote-page .lcd-box { flex: 0 0 auto; margin: 0 auto; padding: 5px; aspect-ratio: 1;
+      width: min(100%, calc(100dvh - var(--top-h) - var(--bar) - 26rem)); }
+    .remote-page.linked .lcd-box { width: min(100%, calc(100dvh - var(--top-h) - var(--bar) - 29.5rem)); }
+    .remote-page .keypad { gap: 8px; margin: 0; flex: 1 0 auto; grid-auto-rows: minmax(48px, 1fr); }
+    .remote-page .keypad button { min-height: 48px; padding: 0; font-size: 1.02rem; }
+    .remote-page .keypad small { font-size: .6rem; }
+    .remote-page .adv { flex: none; }
+    .remote-page .adv > summary { display: flex; align-items: center; min-height: 1.5rem; padding: 0;
+      font-size: .8rem; color: var(--muted); }
+    .remote-page .adv[open] { position: fixed; left: 0; right: 0; bottom: var(--bar); z-index: 20;
+      max-height: 76dvh; overflow: auto; padding: .3rem max(16px, env(safe-area-inset-left, 0px)) 1rem;
+      background: var(--surface); border-top: 1px solid var(--rule); border-radius: 10px 10px 0 0;
+      box-shadow: 0 -8px 24px rgb(0 0 0 / .25); }
+    .remote-page .adv[open] > summary { position: sticky; top: 0; background: var(--surface); }
+    .remote-page #rlog { max-height: 10rem; }
+
+    /* the channel editor sheet sits between the top bar and the bottom bar, its Close always in view */
+    .remote-page .cps-editor { top: auto; bottom: var(--bar); max-height: calc(100dvh - var(--top-h) - var(--bar) - .5rem); }
+    .remote-page .cps-edit-head { position: sticky; top: 0; z-index: 1; margin: -.7rem -.7rem .4rem; padding: .7rem;
+      background: var(--surface); border-bottom: 1px solid var(--rule); }
+    .remote-page .cps-edit-head button { min-height: 2.6rem; }
+    .remote-page .cps-toolbar { flex-wrap: wrap; row-gap: .5rem; }
+    .remote-page .cps-toolbar button { padding-inline: .7rem; }
+
+    /* the keys and the screen across the whole width */
+    .remote-page .remote { align-items: stretch; }
+    .remote-page main.wrap { max-width: none; width: 100%; margin: 0; box-sizing: border-box; }
+    .remote-page .remote-main { align-items: stretch; }
+    .remote-page .lcd-box { align-self: center; }
+
+    /* a tap outside the open sheet closes it */
+    .sheet-back { position: fixed; inset: 0; z-index: 28; background: rgb(0 0 0 / .35); }
+    .sheet-back[hidden] { display: none; }
+    .focus-btn { display: none; }
+    .remote-page .focus-btn { display: inline-flex; align-items: center; min-height: 2.4rem; padding: 0 .8rem; margin: 0;
+      font-size: .85rem; }
+    .remote-page .remote-tools { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex: none; }
+    .remote-page .remote-tools .help { flex: 1 1 auto; margin: .2rem 0; }
+    #focus-exit { display: none; }
+
+    /* full screen: only the radio's screen and keys */
+    .remote-page.focus .top, .remote-page.focus .bnav, .remote-page.focus .more-sheet, .remote-page.focus .sheet-back,
+    .remote-page.focus .remote-tools, .remote-page.focus .adv, .remote-page.focus #upmsg, .remote-page.focus #link-row,
+    .remote-page.focus #rmsg, .remote-page.focus .install { display: none; }
+    .remote-page.focus main.wrap { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .remote-page.focus .lcd-box { width: min(100%, calc(100dvh - 22.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
+    .remote-page.focus #focus-exit { display: grid; place-items: center; position: fixed; top: max(8px, env(safe-area-inset-top, 0px));
+      right: max(8px, env(safe-area-inset-right, 0px)); z-index: 40; width: 3rem; height: 3rem; padding: 0; border-radius: 50%;
+      font-size: 1.4rem; line-height: 1; opacity: .75; background: var(--surface); }
+    @media (orientation: landscape) {
+      .remote-page.focus .remote-main { flex-direction: row; align-items: center; justify-content: center; gap: 1.2rem; }
+      .remote-page.focus .lcd-box { flex: 0 0 auto; width: min(46vw, calc(100dvh - 2rem)); }
+      .remote-page.focus .keypad { flex: 1 1 auto; max-width: 30rem; max-height: calc(100dvh - 1rem); }
+    }
+
+    /* the apps: search and filter first, air between the cards */
+    .remote-page #p-apps .filters { margin-top: .6rem; }
+    .remote-page #p-apps .filters input { flex: 1 1 100%; order: -1; }
+    .remote-page .app-grid { gap: 1rem; }
+    .remote-page .app-card { padding: .9rem; gap: .9rem; }
+    .remote-page .app-acts { gap: .6rem; }
+    .remote-page .fold { margin: .8rem 0; padding-top: .4rem; border-top: 1px solid var(--rule); }
+    .remote-page #sr-form { flex-direction: column; }
+    .remote-page #sr-form button { min-height: 3rem; }
+
+    /* the tools: Read and Write side by side, one line of link text */
+    .remote-page .cps-tabs { padding-right: 1rem; scroll-padding-inline: 1rem; }
+    .remote-page .cps-tabs button { padding-block: .8rem; }
+    .remote-page .cps-bar { gap: .5rem; }
+    .remote-page .cps-bar button { flex: 1 1 0; min-height: 3.2rem; font-size: 1rem; }
+    .remote-page .cps-bar .ack { flex: 1 1 100%; margin: .2rem 0 0; }
+    .remote-page #cps-link { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .remote-page #cps-noserial { font-size: .82rem; }
+    .remote-page #s-off, .remote-page .hint { display: none; }
+  }
 </style>
 </head>
-<body>
+<body class="remote-page">
 <header class="top">
   <div class="wrap top-row">
     <div>
       <p class="brand">Open UV-5R Mini</p>
       <h1 id="page-h">Apps</h1>
     </div>
+    <div class="conn-bar">
+      <span id="conn" class="conn" aria-live="polite">Not connected</span>
+      <button id="b-one" type="button" class="primary">Connect</button>
+    </div>
     <nav class="site-nav" aria-label="Pages">
       <a href="index.html">About</a>
       <a href="flash.html"><span class="long">Build and flash</span><span class="short">Flash</span></a>
-      <a href="remote.html#apps" id="n-apps">Apps</a>
       <a href="remote.html#remote" id="n-remote"><span class="long">Remote control</span><span class="short">Remote</span></a>
+      <a href="remote.html#apps" id="n-apps">Apps</a>
       <a href="remote.html#tools" id="n-tools">Tools</a>
       <a href="remote.html#make" id="n-make" class="wide-only">Make</a>
       <a href="wiki/index.html">Wiki</a>
@@ -92,27 +204,33 @@
     <button type="button" role="tab" id="t-make" aria-controls="p-make" aria-selected="false">Make<span class="long"> an app</span></button>
   </nav>
   <div class="actions link-row" id="link-row">
-    <button id="b-cable" type="button" class="primary">Connect by cable</button>
-    <button id="b-ble" type="button">Connect by Bluetooth</button>
+    <button id="b-cable" type="button" class="primary">Use cable</button>
+    <button id="b-ble" type="button">Use Bluetooth</button>
     <button id="b-off" type="button" disabled>Disconnect</button>
-    <button id="b-listen" type="button" disabled title="What the radio hears (AUDIO LINK, needs the receive-audio wire for analog)">Listen</button>
+    <button id="b-listen" type="button" disabled hidden title="What the radio hears (AUDIO LINK, needs the receive-audio wire for analog)">Listen</button>
   </div>
   <p id="rmsg" class="msg"></p>
-  <details class="small" id="how"><summary>How to connect</summary>
-    <p>You need Chrome or Edge (on a phone: Chrome on Android, over Bluetooth), and a radio running an Open-UV5R-Mini build with <code>ENABLE_REMOTE</code> on (the
-      default). By cable: plug in the K1 cable while the radio is on normally, not in the update mode.</p>
-    <p>By Bluetooth, the first time: on the radio set MENU → BLUETOOTH → BLUETOOTH to ON. Within two minutes press Connect by
-      Bluetooth here and pick the radio. The phone asks for a code; it is on the radio's screen. That is all the setup there is.
-      From then on the radio has Bluetooth on from power-on, answers only phones that were paired this way, and doesn't give away
-      which radio it is.</p>
-    <p>The page comes back by itself after a refresh, or when the radio was off or out of reach (Bluetooth after a refresh: only where the browser remembers the radio). Phones stop pages that have been in the background
-      for a while; it connects again when you open it.</p></details>
 
   <section id="p-apps" role="tabpanel" aria-labelledby="t-apps">
-    <p id="a-off">Everything you can put on the radio. Connect one to see what it has, add apps, update them or delete
-      them. Some apps are part of the firmware and sit in its main flash; the others go into the 2 MB external flash, where
-      there is room for all of them. A radio that has never had our firmware needs a <a href="flash.html">full flash</a> first; you pick its
-      first apps there.</p>
+    <details class="small help"><summary>Help</summary>
+      <p>Everything you can put on the radio. A radio that never had our firmware needs a <a href="flash.html">full flash</a>
+        first; its first apps are picked there.</p>
+      <p>The system is everything that is not an app: the radio itself, the screens, the menu and the FM radio. It updates
+        here too, and only the part that changed is sent when this browser built the version the radio runs. It keeps your
+        feature switches in that case; otherwise the system is built with the default ones.</p>
+      <p>The radio asks first: nothing is written until you press MENU on it. Updates here cannot touch the part that
+        starts the update mode. None of this has been tried on a radio yet.</p>
+    </details>
+    <div class="filters">
+      <input id="a-search" type="search" placeholder="Search apps" aria-label="Search apps">
+      <div class="seg scroll" role="group" aria-label="Show">
+        <button type="button" id="f-all">All</button><button type="button" id="f-in">Installed</button><button
+          type="button" id="f-up">Updates</button><button type="button" id="f-out">Not installed</button>
+      </div>
+      <button id="a-all" type="button" hidden>Update all</button>
+      <button id="a-every" type="button" hidden>Install others</button>
+    </div>
+    <p id="a-off" class="small">Connect a radio to see its apps.</p>
     <div id="a-on" hidden>
       <div class="slot-bar"><span id="a-fill"></span></div>
       <p id="a-space" class="small"></p>
@@ -122,147 +240,182 @@
     </div>
     <p id="amsg" class="msg" aria-live="polite"></p>
     <progress id="abar" hidden></progress>
-    <div class="filters">
-      <div class="seg scroll" role="group" aria-label="Show">
-        <button type="button" id="f-all">All</button><button type="button" id="f-in">Installed</button><button
-          type="button" id="f-up">Updates</button><button type="button" id="f-out">Not installed</button>
-      </div>
-      <input id="a-search" type="search" placeholder="Search apps" aria-label="Search apps">
-      <button id="a-all" type="button" hidden>Update all apps</button>
-      <button id="a-every" type="button" hidden>Install all the others</button>
-    </div>
     <div id="a-newsbox" class="note" hidden>What the update brings:<ul id="a-news"></ul></div>
     <label id="a-verrow" class="small" hidden>Apps from version <select id="a-version"></select></label>
     <div id="a-cards"></div>
-    <h3 class="sub-h">Apps from other people</h3>
-    <p>Paste the link of a GitHub repository with apps in it. Or <a href="#make">make your own</a> and put it on GitHub for others.</p>
-    <form class="cmd-row" id="sr-form">
-      <input id="sr-link" type="text" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://github.com/someone/apps" aria-label="Link of a GitHub repository">
-      <button id="sr-add" type="submit">Add</button>
-    </form>
+
+    <details class="fold" id="src-box">
+      <summary><span class="sub-h">Apps from other people</span></summary>
+      <p class="small">Paste the link of a GitHub repository with apps in it, or <a href="#make">make your own</a>.</p>
+      <form class="cmd-row" id="sr-form">
+        <input id="sr-link" type="text" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://github.com/someone/apps" aria-label="Link of a GitHub repository">
+        <button id="sr-add" type="submit">Add</button>
+      </form>
+      <div class="actions">
+        <button id="sr-sync" type="button" hidden>Sync</button>
+        <button id="sr-up" type="button" class="primary" hidden></button>
+      </div>
+      <progress id="sr-bar" hidden></progress>
+      <p id="sr-msg" class="msg" aria-live="polite"></p>
+      <div id="sr-note" hidden>
+        <p class="app-warn">An app from someone else can hang the radio, change its memory or transmit. Install only
+          code you trust.</p>
+        <label class="ack"><input type="checkbox" id="sr-ok"> I understand</label>
+      </div>
+      <div id="sr-list"></div>
+    </details>
+
+    <h3 class="sub-h">System</h3>
     <div class="actions">
-      <button id="sr-sync" type="button" hidden>Sync</button>
-      <button id="sr-up" type="button" class="primary" hidden></button>
+      <label class="pick">Version <select id="a-sysver"></select></label>
+      <button id="a-sys" type="button" disabled>Update system</button>
     </div>
-    <progress id="sr-bar" hidden></progress>
-    <p id="sr-msg" class="msg" aria-live="polite"></p>
-    <div id="sr-note" hidden>
-      <p class="app-warn">We have not looked at these apps. An app runs with the whole radio in its hands: a bad one can hang
-        the radio, change its memory or transmit. Only install from people you trust, or read the code first.</p>
-      <label class="ack"><input type="checkbox" id="sr-ok"> I understand</label>
-    </div>
-    <div id="sr-list"></div>
+    <p id="a-sysline" class="small"></p>
+    <p class="small"><label>Or a firmware.bin: <input id="a-file" type="file" accept=".bin"></label></p>
+    <p class="small">The radio asks first: nothing is written until you press MENU. Charge the battery before a system
+      update.</p>
+    <details><summary>Details</summary><pre id="alog" class="log"></pre></details>
+
     <div id="a-cart" class="cart" hidden>
       <span id="a-cart-text"></span>
       <button id="a-clear" type="button">Clear</button>
       <button id="a-apply" type="button" class="primary">Apply</button>
     </div>
-
-    <h3 class="sub-h">System</h3>
-    <p>The system is everything that isn't an app: the radio itself, the screens, the menu and the FM radio. It updates
-      from here too, and only the part that changed is sent when this browser built the version the radio runs. It keeps your
-      feature switches in that case; otherwise the system is built with the default ones.</p>
-    <div class="actions">
-      <label class="pick">Version <select id="a-sysver"></select></label>
-      <button id="a-sys" type="button" disabled>Update the system</button>
-    </div>
-    <p id="a-sysline" class="small"></p>
-    <p class="small"><label>Or a firmware.bin: the one this radio runs (then only what changed is sent) or one you built yourself: <input id="a-file" type="file" accept=".bin"></label></p>
-    <p class="small">The radio always asks first: nothing is written until you press MENU on it. Updates from here can't
-      write to the part that starts the update mode (PTT-A and = at power-on), so a system that won't run can still be
-      replaced over the cable. None of this has been tried on a radio yet. Charge the battery before a system
-      update.</p>
-    <details><summary>Details</summary><pre id="alog" class="log"></pre></details>
   </section>
 
   <section id="p-remote" role="tabpanel" aria-labelledby="t-remote" hidden>
-  <p id="upmsg" class="msg"></p>
-  <p class="intro"><span>Watch the radio's screen and press its keys from here.</span>
-    <label class="ack"><input type="checkbox" id="live" checked> Live screen</label>
-    <label class="ack" id="awake-row" hidden><input type="checkbox" id="awake"> Keep this screen on</label></p>
-  <div class="remote">
-    <div>
-      <div class="lcd-box"><canvas id="lcd" width="256" height="256" aria-label="The radio's screen"></canvas></div>
-      <div class="keypad" id="keypad"></div>
-      <p class="small">Tap or click for a press, hold for a long press.</p>
+    <p id="upmsg" class="msg"></p>
+    <div class="remote-tools"><details class="small help" id="how"><summary>Help</summary>
+      <p>Chrome or Edge, and a radio running a build with <code>ENABLE_REMOTE</code> on (the default). By cable: plug in the
+        K1 cable while the radio is on normally, not in the update mode.</p>
+      <p>By Bluetooth, the first time: on the radio set MENU, BLUETOOTH, BLUETOOTH to ON. Within two minutes press Connect
+        here and pick the radio. The code it asks for is on the radio's screen. From then on the radio has Bluetooth on from
+        power-on and answers only phones that were paired this way.</p>
+      <p>Tap a key for a press, hold it for a long press. The page comes back by itself after a refresh, or when the radio
+        was off or out of reach.</p>
+    </details>
+    <button type="button" id="focus-btn" class="focus-btn">Full screen</button></div>
+    <div class="remote">
+      <div class="remote-main">
+        <div class="lcd-box"><canvas id="lcd" width="256" height="256" aria-label="The radio's screen"></canvas></div>
+        <div class="keypad" id="keypad"></div>
+      </div>
+      <details class="adv" id="adv">
+        <summary>Advanced</summary>
+        <div class="adv-body">
+          <label class="ack"><input type="checkbox" id="live" checked> Live screen</label>
+          <label class="ack" id="awake-row" hidden><input type="checkbox" id="awake"> Keep this screen on</label>
+          <button id="b-off2" type="button">Disconnect</button>
+          <h3 class="sub-h">State</h3>
+          <p id="state">–</p>
+          <h3 class="sub-h">Log</h3>
+          <pre id="rlog" class="log"></pre>
+          <form class="cmd-row" id="cmd-form">
+            <input id="cmd" type="text" spellcheck="false" autocomplete="off" placeholder="Command" aria-label="Command">
+            <button type="submit">Send</button>
+          </form>
+          <p class="small">Commands: ping, state, screen, key, app, bkdump. Memory reads and writes only in debug builds.</p>
+        </div>
+      </details>
     </div>
-    <div>
-      <button id="b-off2" type="button">Disconnect</button>
-      <h3 class="sub-h">State</h3>
-      <p id="state">–</p>
-      <h3 class="sub-h">Log</h3>
-      <pre id="rlog" class="log"></pre>
-      <form class="cmd-row" id="cmd-form">
-        <input id="cmd" type="text" spellcheck="false" autocomplete="off" placeholder="command, e.g. bkdump or app help">
-        <button type="submit">Send</button>
-      </form>
-      <p class="small">Commands: ping, state, screen, key K [ms], bk R, bkdump, app …, events 0|1. Memory reads and
-        writes are only in debug builds.</p>
-    </div>
-  </div>
   </section>
 
   <section id="p-tools" role="tabpanel" aria-labelledby="t-tools" hidden>
-    <p id="s-off">Change the radio's settings and its power-on picture from here. Connect a radio first. The list comes
-      from the radio, so you only see what its firmware and its apps have.</p>
-    <p id="s-old" class="note" hidden>This radio's firmware is too old to list its settings. Update the system on the
-      <a href="#apps">Apps</a> page. The power-on picture can be changed by cable on the
-      <a href="flash.html">flash page</a>.</p>
-    <p id="s-nosave" class="note" hidden>This build was made without saving, so changes last until the radio is switched
-      off.</p>
-    <div class="set-top"><p id="smsg" class="msg" aria-live="polite"></p>
-      <button id="s-again" type="button" disabled>Read again</button></div>
-    <div id="s-rows"></div>
-    <div id="boot" hidden>
-      <h3 class="sub-h">Power-on picture</h3>
-      <p class="small">Shown for a moment when the radio is switched on. Any picture works, it is cut to the 128 × 128
-        screen. Read the radio's own one and download it first if you want it back later.</p>
-      <div class="pic-row">
-        <canvas id="bt-pic" width="128" height="128" class="pic" aria-label="Picture preview"></canvas>
-        <div>
-          <div class="file-row">
-            <label for="bt-file">Picture<span class="fname">Any image, or a .bin saved here</span></label>
-            <input type="file" id="bt-file" accept="image/*,.bin">
+    <details class="small help" id="cps-help"><summary>Help</summary>
+      <p>Read takes the radio's channels, zones, settings, DTMF and VFOs. Write sends back only the blocks that differ and
+        reads each one back. Calibration is never written.</p>
+      <p>By Bluetooth, a read or a write is slower. If the radio does not answer, update its system, or open BT CPS on it.</p>
+      <p>Files open, edit and save without a radio. None of this page has been tried on a radio yet.</p>
+    </details>
+    <nav class="cps-tabs" role="tablist" aria-label="Tools">
+      <button type="button" role="tab" id="ct-channels" aria-controls="cps-channels" aria-selected="true">Channels</button>
+      <button type="button" role="tab" id="ct-zones" aria-controls="cps-zones" aria-selected="false" tabindex="-1">Zones</button>
+      <button type="button" role="tab" id="ct-settings" aria-controls="cps-settings" aria-selected="false" tabindex="-1">Settings</button>
+      <button type="button" role="tab" id="ct-dtmf" aria-controls="cps-dtmf" aria-selected="false" tabindex="-1">DTMF</button>
+      <button type="button" role="tab" id="ct-vfo" aria-controls="cps-vfo" aria-selected="false" tabindex="-1">VFO</button>
+      <button type="button" role="tab" id="ct-radio" aria-controls="cps-radio" aria-selected="false" tabindex="-1">Radio</button>
+      <button type="button" role="tab" id="ct-file" aria-controls="cps-file" aria-selected="false" tabindex="-1">File</button>
+    </nav>
+    <div class="cps-bar">
+      <button id="cps-read" type="button" class="primary">Read</button>
+      <button id="cps-write" type="button" disabled>Write</button>
+      <label class="ack" id="cps-backup-row"><input type="checkbox" id="cps-backup" checked> Back up first</label>
+    </div>
+    <progress id="cps-prog" max="1" value="0" hidden></progress>
+    <p id="cps-msg" class="msg" aria-live="polite"></p>
+    <p id="cps-link" class="msg">Connect at the top.</p>
+    <p id="cps-noserial" class="note" hidden>This browser has no Web Serial, so it cannot reach a radio here. Chrome or
+      Edge on a computer can. Files still open, edit and save.</p>
+    <div id="cps-channels" class="cps-pane" role="tabpanel" aria-labelledby="ct-channels"></div>
+    <div id="cps-zones" class="cps-pane" role="tabpanel" aria-labelledby="ct-zones" hidden></div>
+    <div id="cps-settings" class="cps-pane" role="tabpanel" aria-labelledby="ct-settings" hidden></div>
+    <div id="cps-dtmf" class="cps-pane" role="tabpanel" aria-labelledby="ct-dtmf" hidden></div>
+    <div id="cps-vfo" class="cps-pane" role="tabpanel" aria-labelledby="ct-vfo" hidden></div>
+    <div id="cps-file" class="cps-pane" role="tabpanel" aria-labelledby="ct-file" hidden></div>
+    <div id="cps-radio" class="cps-pane" role="tabpanel" aria-labelledby="ct-radio" hidden>
+      <p id="s-off">The radio's own settings, its power-on picture and the Find Hub key. Connect a radio first.</p>
+      <p id="s-old" class="note" hidden>This radio's firmware is too old to list its settings. Update the system on the
+        <a href="#apps">Apps</a> tab. The power-on picture can be changed by cable on the
+        <a href="flash.html">flash page</a>.</p>
+      <p id="s-nosave" class="note" hidden>This build was made without saving, so changes last until the radio is switched
+        off.</p>
+      <div class="set-top"><p id="smsg" class="msg" aria-live="polite"></p>
+        <button id="s-again" type="button" disabled>Read again</button></div>
+      <div id="s-rows"></div>
+      <div id="boot" hidden>
+        <h3 class="sub-h">Power-on picture</h3>
+        <p class="small">Shown briefly when the radio is switched on, cut to 128 × 128. Read the radio's own picture and
+          download it first if you want it back later.</p>
+        <div class="pic-row">
+          <canvas id="bt-pic" width="128" height="128" class="pic" aria-label="Picture preview"></canvas>
+          <div>
+            <div class="file-row">
+              <label for="bt-file">Picture<span class="fname">Any image, or a .bin saved here</span></label>
+              <input type="file" id="bt-file" accept="image/*,.bin">
+            </div>
+            <label class="ack"><input type="checkbox" id="bt-fit" autocomplete="off"> Fit the whole picture (black bars)</label>
+            <div class="actions">
+              <button id="bt-up" type="button" class="primary" disabled>Upload</button>
+              <button id="bt-read" type="button" disabled>Read</button>
+              <button id="bt-off" type="button" disabled>Clear</button>
+              <button id="bt-dl" type="button" disabled>Download .bin</button>
+            </div>
+            <progress id="bt-bar" max="1" value="0" hidden></progress>
+            <p id="bmsg" class="msg" aria-live="polite"></p>
           </div>
-          <label class="ack"><input type="checkbox" id="bt-fit" autocomplete="off"> Fit the whole picture (black bars)</label>
-          <div class="actions">
-            <button id="bt-up" type="button" class="primary" disabled>Upload picture</button>
-            <button id="bt-read" type="button" disabled>Read from radio</button>
-            <button id="bt-off" type="button" disabled>No picture</button>
-            <button id="bt-dl" type="button" disabled>Download .bin</button>
-          </div>
-          <progress id="bt-bar" max="1" value="0" hidden></progress>
-          <p id="bmsg" class="msg" aria-live="polite"></p>
         </div>
       </div>
+      <div id="fh" hidden>
+        <h3 class="sub-h">Find Hub key</h3>
+        <p class="small">Open FIND HUB on the radio, paste the key and send it.
+          <a href="https://github.com/Megathelegend/Open-UV5R-Mini/blob/main/docs/FINDHUB.md">How to get a key</a>.</p>
+        <form class="cmd-row" id="fh-form">
+          <input id="fh-key" type="text" spellcheck="false" autocomplete="off" aria-label="Advertisement key" placeholder="40 digits, 0-9 and A-F">
+          <button type="submit">Send key</button>
+        </form>
+        <p id="fmsg" class="msg" aria-live="polite"></p>
+      </div>
+      <p class="small">Changes here are kept like ones made on the radio.</p>
     </div>
-    <div id="fh" hidden>
-      <h3 class="sub-h">Find Hub key</h3>
-      <p class="small">Open FIND HUB on the radio (MENU, BLUETOOTH), paste the 40-digit advertisement key and send it.
-        <a href="https://github.com/Megathelegend/Open-UV5R-Mini/blob/main/docs/FINDHUB.md">How to get a key</a>. It goes
-        straight to the radio and is not kept on this page.</p>
-      <form class="cmd-row" id="fh-form">
-        <input id="fh-key" type="text" spellcheck="false" autocomplete="off" aria-label="Advertisement key" placeholder="40 digits, 0-9 and A-F">
-        <button type="submit">Send key</button>
-      </form>
-      <p id="fmsg" class="msg" aria-live="polite"></p>
-    </div>
-    <p class="small">Changes are kept like ones made on the radio. Channels are still <a
-      href="https://chirpmyradio.com">CHIRP</a>'s job. None of this page has been tried on a radio yet.</p>
   </section>
 
   <section id="p-make" role="tabpanel" aria-labelledby="t-make" hidden>
-    <p>Write an app in C or C++, build it in this browser and put it into your radio. Start from an example, or read
-      <a href="https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/MAKE-APPS.md">the guide</a>.</p>
+    <details class="small help"><summary>Help</summary>
+      <p>Write an app in C or C++, build it in this browser and put it into your radio. Start from an example, or read
+        <a href="https://github.com/MegaTheLEGEND/Open-UV5R-Mini/blob/main/docs/MAKE-APPS.md">the guide</a>.</p>
+      <p>The radio asks first and restarts after. Apps run only while they are open; if one hangs the radio, switch it off
+        and on. Delete one on the <a href="#apps">Apps</a> tab, or hold EXIT on it in the radio's menu. Your apps are kept
+        in this browser only, so save the ones you like as files. None of this has been tried on a radio yet.</p>
+    </details>
     <div class="actions">
       <select id="mk-open" aria-label="Open an app"></select>
       <button id="mk-load" type="button">Open files</button><input type="file" id="mk-file" accept=".c,.cpp,.h,.hpp,.txt,.json" multiple hidden>
-      <button id="mk-save" type="button">Save as a file</button>
-      <button id="mk-forget" type="button" hidden>Forget this one</button>
+      <button id="mk-save" type="button">Save</button>
+      <button id="mk-forget" type="button" hidden>Forget</button>
     </div>
     <div class="mk-tabs">
       <div id="mk-files" role="group" aria-label="The app's files"></div>
-      <button id="mk-add" type="button">Add a file</button>
+      <button id="mk-add" type="button">Add</button>
       <button id="mk-name" type="button">Rename</button>
       <button id="mk-drop" type="button" hidden>Remove</button>
     </div>
@@ -271,21 +424,33 @@
       <textarea id="mk-code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="The code of the file. Escape, then Tab, leaves the editor."></textarea>
     </div>
     <ul id="mk-errors" class="errors"></ul>
-    <p class="app-warn">Nobody checks an app but you. It runs with the whole radio in its hands: a bad one can hang the radio,
-      change its memory or transmit. Only install code you understand.</p>
+    <p class="app-warn">Nobody checks an app but you. A bad one can hang the radio, change its memory or transmit.</p>
     <label class="ack"><input type="checkbox" id="mk-ok"> I know what this app does</label>
     <div class="actions">
       <button id="mk-build" type="button">Build</button>
-      <button id="mk-put" type="button" class="primary" disabled>Build and install</button>
+      <button id="mk-put" type="button" class="primary" disabled>Install</button>
     </div>
     <progress id="mk-bar" hidden></progress>
     <p id="mk-msg" class="msg" aria-live="polite"></p>
     <details><summary>Details</summary><pre id="mk-log" class="log"></pre></details>
-    <p class="small">The radio asks first and restarts after. If an app hangs the radio, switch it off and on: apps only run
-      while they are open. Delete one on the <a href="#apps">Apps</a> page, or hold EXIT on it in the radio's menu. Your apps
-      are kept in this browser only, so save the ones you like as files. None of this has been tried on a radio yet.</p>
   </section>
 </main>
+
+<nav class="bnav" aria-label="Sections">
+  <a href="#remote" id="nb-remote">Remote</a>
+  <a href="#apps" id="nb-apps">Apps</a>
+  <a href="#tools" id="nb-tools">Tools</a>
+  <button type="button" id="nb-more" aria-expanded="false" aria-controls="more-sheet">More</button>
+</nav>
+<div class="more-sheet" id="more-sheet" hidden>
+  <a href="#make">Make an app</a>
+  <a href="wiki/index.html">Wiki</a>
+  <a href="flash.html">Build and flash</a>
+  <a href="index.html">About</a>
+  <a href="https://github.com/MegaTheLEGEND/Open-UV5R-Mini">GitHub</a>
+</div>
+<div class="sheet-back" id="sheet-back" hidden></div>
+<button type="button" id="focus-exit" aria-label="Leave full screen">&times;</button>
 <script type="module" src="remote.js"></script>
 </body>
 </html>

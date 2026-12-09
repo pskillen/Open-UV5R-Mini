@@ -47,7 +47,7 @@ this radio (reason given). ROADMAP rows in brackets.
 | --- | --- | --- | --- |
 | 2.1 | Full Watch: VFO A, VFO B and two priority channels (`RxMode`) | partial | dual watch A/B, works on a radio [3.8]; priority channels todo |
 | 2.2 | Respond on the channel that opened, or always TX on the main VFO | todo | |
-| 2.3 | 24 named scan lists + ALL + MIX, chosen while scanning (`00`-`25`) | partial | one scan flag per channel (stock); lists need room in our channel bytes. Zones (ROADMAP 5.6) are the other route: each of up to 24 zones has its own scan set in the table Codeplug Studio writes, and the channel scan follows the side's zone (`src/app/zones.c`; the ZONES app in UV-5R-Mini-Apps picks a zone; PC- and emulator-checked only) |
+| 2.3 | 24 named scan lists + ALL + MIX, chosen while scanning (`00`-`25`) | partial | one scan flag per channel (stock); lists need room in our channel bytes. Zones (ROADMAP 5.6) are the other route: MENU, SCAN, ZONE picks a zone and the channel scan stays in it, from the table Codeplug Studio or the CPS writes (scan sets are not read; PC-checked only) |
 | 2.4 | Long-press MENU while scanning excludes the channel; up to 64 frequency exclusions | have | scan stopped on a signal: `0` skips it (any channel, 16 frequencies), `1` takes all back; until power-off. PC-checked only |
 | 2.5 | Fast scan, about 150 frequencies per second | have | `ENABLE_FAST_SCAN`: about 4 ms a step until a level is heard; PC-checked only |
 | 2.6 | Scan display: progress, RSSI, CTCSS/DCS heard | partial | SCAN icon and frequency; the rest todo |

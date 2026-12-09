@@ -1,0 +1,45 @@
+# Fails a pull request that changes the core, the updater or what limits flash writes, until the owner adds the label
+# core-change-approved. A new push takes the label off again. pull_request_target: the workflow and the list are the
+# base branch's, and nothing of the pull request is checked out or run.
+name: Guard
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  protected-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Core and flash write limits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          LABEL: core-change-approved
+        run: |
+          set -eu
+          if [ "$ACTION" = synchronize ]; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/$LABEL" > /dev/null 2>&1 || true
+          fi
+          gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
+          if python3 .github/guard.py < files.txt > hits.txt; then
+            echo "No protected file changed."
+            exit 0
+          fi
+          echo "Protected files changed:"
+          cat hits.txt
+          if gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name' | grep -qx "$LABEL"; then
+            echo "Approved with the label $LABEL."
+            exit 0
+          fi
+          echo "::error::This changes the core or what limits flash writes. Read the diff, then add the label $LABEL."
+          exit 1
