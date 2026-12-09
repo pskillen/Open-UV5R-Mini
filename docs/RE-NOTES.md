@@ -41,6 +41,12 @@ chip. Used by APRS mode M1 (`src/driver/bk4819.c`); **not tried on this radio**.
 The "packet done" interrupt often never comes when the carrier ends early, so the FIFO is drained after 400 ms without
 bytes.
 
+FSK receive under an open squelch: a real packet comes with a carrier, so the squelch is open for all of it. TEXT 1.4 read the FIFO only
+while the squelch was shut and every packet failed on the bench (SYNC n, BAD n, OK 0; bench-observed, gap B1). The chip's FIFO depth is
+not confirmed: the emulator models 8 words (a word that finds it full is lost and the CRC fails), which fits the bench result but is an
+assumption. TEXT 1.5 reads in every state but transmit, and sets the side's receive tone to CTCSS 254.1 Hz while it is open, so the
+squelch stays shut for a signal without that tone and the speaker stays off (not bench-tested).
+
 ### BK4819 pins (JieLi GPIO numbers, via `sub_01E0019C(pin)` → port registers)
 
 | Signal | GPIO number | Port pin (if JieLi numbering PA=0, PB=16, PC=32) |

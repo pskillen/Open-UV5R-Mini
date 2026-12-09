@@ -8,7 +8,7 @@ Don't confuse it with the emulated radio in `tools/uv5r_flasher.py`, which knows
 
 | Script | What it does |
 | --- | --- |
-| `emu/boot_chain.py` | our image: core, patch, system, main loop, with keys, Bluetooth stand-ins, internal and external flash. `--patch`, `--held`, `--ext FILE`. The `tests/*_emu.mjs` tests use it |
+| `emu/boot_chain.py` | our image: core, patch, system, main loop, with keys, Bluetooth stand-ins, internal and external flash. `--patch`, `--held`, `--ext FILE`. The `tests/*_emu.mjs` tests use it. The `FSK hex [bad]` input line puts a packet at the BK4819's modem: it begins once the app has the modem listening, then a 16-bit word comes every `16 / baud` (baud from `REG_72`) into a receive FIFO of 8 words (the chip's real depth is not confirmed; `EMU_FIFO_WORDS` changes it). A word that finds the FIFO full is lost, the chip's CRC fails, and an empty FIFO reads 0. `RX 1` is a strong signal, `RX 0` none: a packet under `RX 1` shows an app that reads only while the squelch is shut |
 | `emu/bt_ours.py` | our Bluetooth start (`--adv --serial`): must reach step 6. There is no radio, so no packets |
 | `emu/uv5r_emu.py` | the stock app (or `--app FILE`) from its entry. Prints registers touched, flash pages read, and the LCD to `build/emu-screen.png` |
 | `emu/fastcore.py` | the faster core: about 2 million instructions/s. `EMU_CHECK=1` compares each with the model |

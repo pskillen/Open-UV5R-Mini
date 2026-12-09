@@ -336,6 +336,13 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] TEXT, between two of ours: a message arrives and shows as delivered; a long one (two parts); SYNC, OK and BAD count
 - [ ] TEXT 5RM with a radio that has jakegarrett13-afk's mod, both ways
 - [ ] TEXT K5 with a UV-K5 that has UV_K5_playground, both ways
+- [ ] TEXT 1.5, two radios with no receive tone set on the channel (the bench case that failed with SYNC n, BAD n, OK 0): a 5RM message each way and a K5 message each way arrive; OK counts, BAD does not; the speaker of the receiving radio stays silent during the packet
+- [ ] TEXT 1.5, a channel with a real receive tone (for example 88.5), the main screen showing it: open TEXT. The tone is 254.1 only while TEXT is open. Do each of these, then leave TEXT with EXIT and look at the main screen: the channel's own tone is back, never 254.1
+  - [ ] `*` switches the format: TEXT leaves and enters again inside the app, so it stays open. EXIT afterwards shows 88.5
+  - [ ] PTT in TEXT is voice on the same frequency and the app stays open. EXIT afterwards shows 88.5
+  - [ ] a call from another radio that opens TEXT (or one while TEXT is open): TEXT may open again by itself. EXIT as often as it takes to reach the main screen, then look: 88.5
+  - [ ] power off with TEXT open, then power on: the main screen shows 88.5 and it stays after another power cycle (never 254.1)
+- [ ] TEXT 1.5, squelch 0 (and the monitor key): the speaker of the receiving radio is open then, and a 5RM and a K5 packet are still received (OK counts)
 - [ ] TEXT 1.4, K5 mode: a frame with a bad CRC is not shown (for example one cut short by a weak signal), a good one is
 - [ ] TEXT 1.4 and AES TEXT 2.5, dummy loads: text sent from an NRF radio to an NRFB radio and back, both ways arrive; the microphone stays silent while sending (talk into it and listen on the other radio)
 - [ ] TEXT: ready messages, reading, no answer (8 tries, then `!`), EXIT stops it, PTT talks in it, the receiver is as before after EXIT

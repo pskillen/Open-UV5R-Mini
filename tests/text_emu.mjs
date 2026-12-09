@@ -65,7 +65,7 @@ class Emu extends LineLink {
   constructor(ext) {
     super();
     this.air = []; this.text = []; this.at = 0;
-    this.p = spawn('python', ['emu/boot_chain.py', '--isa', '../pi32v2-isa', '--serve', '--calib', '--ext', ext], { stdio: ['pipe', 'pipe', 'inherit'] });
+    this.p = spawn('python', ['emu/boot_chain.py', '--isa', '../pi32v2-isa', '--serve', '--calib', ...(process.env.PI32V2_TOOLS ? ['--tools', process.env.PI32V2_TOOLS] : []), '--ext', ext], { stdio: ['pipe', 'pipe', 'inherit'] });
     createInterface({ input: this.p.stdout }).on('line', l => {
       if (l.startsWith('#fsk ')) { const [, f, pa, hex, r72, ms] = l.split(' '); this.air.push({ f: +f, pa: +pa, hex, r72: +r72, ms: +ms }); return; }
       if (l.startsWith('#text ')) this.text.push(l.slice(6));
@@ -151,6 +151,18 @@ r.hear(seal5(77, 9, 0, 1, 'HELLO from a friend'));
 await r.until(() => r.air.length > n, 4000, 'again: answered again');
 check(r.text.length === shown, 'not shown again');
 
+// --- under a signal: a packet comes with a carrier, the squelch opens and the radio is in RX_OPEN for all of it. The modem's FIFO holds
+// 8 words and the packet is 16: an app that reads only while the squelch is shut (TEXT 1.4) loses words and the packet fails (gap B1)
+r.p.stdin.write('RX 1\n\n');
+await r.wait(600);
+n = r.air.length;
+r.hear(seal5(77, 11, 0, 1, 'Under a signal'));
+await r.until(() => r.text.includes('UNDER A SIGNAL'), 4000, '5RM: received while the squelch is open');
+await r.wait(500);
+check(r.air.length === n, '5RM: no answer over a signal');
+r.p.stdin.write('RX 0\n\n');
+await r.until(() => r.air.length > n, 6000, '5RM: answered once the signal is gone');
+
 // --- two parts, the second first; a broken one; another's reply
 n = r.air.length;
 r.hear(seal5(78, 1, 1, 2, 'fghij'));
@@ -182,6 +194,13 @@ await r.until(() => r.air.length > n, 5000, 'K5: sent');
 check(r.air[n].hex === Buffer.concat([Buffer.from('73'), Buffer.alloc(70)]).toString('hex'), 'K5: 72 bytes');
 r.hear(Buffer.concat([Buffer.from('Hi there'), Buffer.alloc(64)]).toString('hex'));
 await r.until(() => r.text.includes('HI THERE'), 4000, 'K5: received');
+// under a signal (the 72 bytes are 36 words, the FIFO holds 8)
+r.p.stdin.write('RX 1\n\n');
+await r.wait(600);
+r.hear(Buffer.concat([Buffer.from('K5 under a signal'), Buffer.alloc(55)]).toString('hex'));     // its own text: the 5RM case's is in r.text already
+await r.until(() => r.text.includes('K5 UNDER A SIGNAL'), 4000, 'K5: received while the squelch is open');
+r.p.stdin.write('RX 0\n\n');
+await r.wait(1500);
 n = r.text.length;
 r.hear(Buffer.alloc(72, 0x81).toString('hex'));
 await r.wait(1500);
@@ -195,6 +214,83 @@ r.hear(k5);
 await r.until(() => r.text.includes('BAD CRC'), 4000, 'K5: the same packet with a good CRC is shown');
 await r.key('*');
 await r.home();
+
+// --- the receive tone TEXT forces (CTCSS 254.1 Hz, so that the squelch stays shut and the speaker off). The channel's own comes back when
+// the app is left, however it is left, and the forced one is never saved: the saved settings are read from the external flash
+const tones = async () => {             // the receive tones of the VFO records in the saved settings: 8 digits of the frequency, then the tone
+  await r.keep(SAVED);
+  const f = readFileSync(SAVED), t = new Set();
+  for (let i = 0; i + 10 < f.length; i++) if (f.subarray(i, i + 8).every(b => b <= 9)) t.add(f.readUInt16LE(i + 8));
+  return t;
+};
+const SAVED = 'build/tmp/text_saved.bin';
+const tone = async () => (await r.row('RX TONE')).value;
+const opened = async why => { await r.key('LAMP'); return check((await r.state()).includes('app TEXT'), why); };
+const bl = await r.row('BACKLIGHT');
+await r.set('RX TONE', '88.5');
+await r.wait(4000);
+check((await tones()).has(885), 'a receive tone of 88.5 on the side, saved: the saved tones are readable');
+await opened('the tone: TEXT open');
+check(await tone() === '254.1', 'TEXT open: the receive tone is 254.1: ' + await tone());
+r.p.stdin.write('RX 1\n\n');            // under a signal the speaker stays off: the forced tone keeps the squelch shut
+await r.wait(600);
+n = r.air.length;
+r.hear(seal5(77, 20, 0, 1, 'Muted'));
+const af0 = (await r.cmd('bk 47'))[0];
+check((parseInt(af0.split('=')[1], 16) >> 8 & 15) === 0, 'TEXT open under a signal: the speaker stays off: ' + af0);
+await r.until(() => r.text.includes('MUTED'), 4000, 'TEXT open under a signal: received');
+r.p.stdin.write('RX 0\n\n');
+await r.until(() => r.air.length > n, 6000, 'TEXT open: answered once the signal is gone');
+await r.wait(1500);
+await putSetting(r, bl.id, 2);          // a change that wants saving, while TEXT is open
+await r.wait(4000);
+let tn = await tones();
+check(tn.has(885) && !tn.has(2541), 'TEXT open, a save due: 254.1 is not saved');
+await r.home();
+check(await tone() === '88.5', 'EXIT: the side\'s tone is back: ' + await tone());
+await r.wait(4000);
+tn = await tones();
+check(tn.has(885) && !tn.has(2541), 'after EXIT: the saved tone is the side\'s');
+await opened('the tone: TEXT open again');
+await r.key('*');                       // the other format: leaves and enters again
+check(await tone() === '254.1', 'after *: 254.1 again, in the other format: ' + await tone());
+await r.key('*');
+r.p.stdin.write('PTT a\n');             // PTT in TEXT is voice on the same frequency: the app stays, and so does the tone
+await r.wait(1500);
+r.p.stdin.write('PTT -\n');
+await r.wait(1500);
+check((await r.state()).includes('app TEXT') && await tone() === '254.1', 'PTT: TEXT stays, and the tone is 254.1: ' + await tone());
+await r.home();
+check(await tone() === '88.5', 'EXIT after PTT: the side\'s tone is back: ' + await tone());
+await r.wait(4000);
+tn = await tones();
+check(tn.has(885) && !tn.has(2541), 'after PTT and EXIT: nothing but the side\'s tone saved');
+
+// --- the squelch opened by something else than the signal's tone: squelch 0 (the monitor key does the same). The state is RX_OPEN, the speaker
+// is on, and the packets are read all the same, as the gates in TEXT 1.5 allow. TEXT 1.4's gates (RX only) read nothing here.
+const sql = await r.row('SQUELCH');
+await r.set('SQUELCH', '0');
+await opened('squelch 0: TEXT open');
+await r.wait(500);
+r.p.stdin.write('RX 1\n\n');
+await r.wait(600);
+n = r.air.length;
+r.hear(seal5(77, 21, 0, 1, 'Open by squelch 0'));
+await r.until(() => r.text.includes('OPEN BY SQUELCH 0'), 4000, 'squelch 0, 5RM: received');
+check((parseInt((await r.cmd('bk 47'))[0].split('=')[1], 16) >> 8 & 15) !== 0, 'squelch 0: the speaker is open');
+r.p.stdin.write('RX 0\n\n');
+await r.until(() => r.air.length > n, 6000, 'squelch 0, 5RM: answered');
+await r.wait(1500);
+await r.key('*');
+r.p.stdin.write('RX 1\n\n');
+await r.wait(600);
+r.hear(Buffer.concat([Buffer.from('K5 squelch 0'), Buffer.alloc(60)]).toString('hex'));
+await r.until(() => r.text.includes('K5 SQUELCH 0'), 4000, 'squelch 0, K5: received');
+r.p.stdin.write('RX 0\n\n');
+await r.key('*');
+await r.home();
+await r.set('SQUELCH', sql.value);
+check(await tone() === '88.5', 'after the squelch 0 cases: the side\'s tone: ' + await tone());
 
 r.end();
 check(r.air[0].pa >> 8 === 100, `power: TEXT the side's: ${r.air[0].pa >> 8}`);
