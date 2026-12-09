@@ -502,6 +502,7 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - \[ \] ABOUT on a V0.04 radio shows `NRFB V0.04 HW V1.7`, and on an NRF radio `NRF V0.27 HW V1.7`
 - \[ \] NRFB V0.05: one of our builds goes over another on the same radio (Open to Open, cable or page): it starts and ABOUT still says V0.05
 - \[ \] The page refuses the other NRFB base's stock file: pick V0.05 and load `stock-nrfb-v0.04.ufw` (and the reverse); nothing is built
+- [ ] An Open radio refuses a file for the other base (V0.04 file on a V0.05 radio or the reverse) with nothing erased: host test only (`tests/update_host.py`); never try a crossed file on a radio
 
 ## 8. Menu pages (the flicker when a page changes)
 

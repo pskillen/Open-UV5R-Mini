@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include "update/update.h"
 #include "app/scratch.h"
+#include "module/map.h"
 
 #define FRAME_MAX      (7u + 8u + 0x200u)   /* our reads are at most 0x200 bytes */
 #define READ_CHUNK     0x200u
@@ -242,6 +243,17 @@ uint32_t UPDATE_StoreLoader(const uint8_t *loader, uint32_t len)
 	return hdr;
 }
 
+/* app.bin's directory entry in an app area: the second 32-byte block, +0x20 from the start of the area, encrypted with
+ * the key for that block (0xB50F ^ (0x20 >> 2), tools/mkufw.py). It is decrypted in place. Returns the entry's length
+ * field, or 0 when the entry's CRC or name is wrong. */
+static uint32_t app_len(uint8_t *e)
+{
+	UPDATE_Decrypt(e, 32, 0xB50Fu ^ 8u);
+	if (rd16(e) != UPDATE_Crc16(e + 2, 30, 0) || !name_is(&e[16], "app.bin"))
+		return 0;
+	return rd32(&e[8]);
+}
+
 static int fail(int code)
 {
 	send(UPDATE_CMD_RESULT, (const uint8_t[]){ (uint8_t)code }, 1);
@@ -253,7 +265,7 @@ volatile uint32_t gUpdateStep, gUpdateOff, gUpdateRetries, gUpdatePercent;
 static int download(void)
 {
 	uint8_t hdr[0x40], rec[0x50], ent[0x20];
-	uint32_t nrec, ota_off = 0, ota_len = 0, lo, ll, addr;
+	uint32_t nrec, ota_off = 0, ota_len = 0, fl_off = 0, fl_len = 0, lo, ll, addr, have;
 	uint8_t record[UPDATE_RECORD_SIZE];
 
 	/* container header: one ENC block, CRC of bytes 2..63, chip name */
@@ -268,7 +280,7 @@ static int download(void)
 	if (nrec == 0 || nrec > 8)
 		return fail(UPDATE_ERR_FILE);
 
-	/* the records (each its own ENC block): find ota.bin */
+	/* the records (each its own ENC block): find ota.bin and flash.bin */
 	gUpdateStep = 2;
 	for (uint32_t i = 0; i < nrec; i++) {
 		if (host_read(0x40 + 0x50 * i, rec, sizeof(rec)))
@@ -277,9 +289,28 @@ static int download(void)
 		if (name_is(&rec[0x40], "ota.bin")) {
 			ota_off = rd32(&rec[8]);
 			ota_len = rd32(&rec[12]);
+		} else if (name_is(&rec[0x40], "flash.bin")) {
+			fl_off = rd32(&rec[8]);
+			fl_len = rd32(&rec[12]);
 		}
 	}
-	if (!ota_len)
+	/* flash.bin has to reach past the app directory block read below */
+	if (!ota_len || fl_len < 0x3040u)
+		return fail(UPDATE_ERR_FILE);
+
+	/* An image packed for another stock base has an app.bin of another length. The loader that comes with it takes
+	 * the file and erases the app before it notices the mismatch (stock V0.04 and V0.05 images on each other's
+	 * radio, F324), so refuse it here, before the loader is read and before anything is written. Every image made
+	 * for a base keeps that base's app.bin length (docs/UPDATE-MODE.md). The image's entry must check. When the
+	 * installed entry does not check, or cannot be read, the check is skipped and the update goes on as before: a
+	 * radio that runs this code has a valid directory, and refusing would leave it with no cable route. flash.bin
+	 * sits at flash 0x1000 and the app area at MAP_FLASH, so the app directory block is at +0x3020 in flash.bin. */
+	if (host_read(fl_off + (MAP_FLASH - 0x1000u) + 0x20u, ent, sizeof(ent)))
+		return UPDATE_ERR_HOST;
+	ll = app_len(ent);
+	if (!ll)
+		return fail(UPDATE_ERR_FILE);
+	if (!g_port->flash_read(MAP_FLASH + 0x20u, ent, sizeof(ent)) && (have = app_len(ent)) != 0 && have != ll)
 		return fail(UPDATE_ERR_FILE);
 
 	/* ota.bin directory entry: the loader */

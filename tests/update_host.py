@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the C update mode (src/update/update.c) on the PC against the real flasher host (tools/uv5r_flasher.py).
 
-    python tests/update_host.py [--firmware build/open-uv5r-mini-nrf-v0.27.patch.json]
+    python tests/update_host.py [--firmware build/open-uv5r-mini.ufw]
     python tests/update_host.py --radio nrfb      # an NRFB (V0.04) build: build/open-uv5r-mini-nrfb.ufw (make ufw-nrfb)
 
 The C code is built into a DLL with the host gcc and driven through UPDATE_Port callbacks. The other end of the
@@ -10,7 +10,13 @@ stage continues in the flasher's emulated loader, so the whole update runs end t
   * the C code fetched the pinned loader byte for byte and passed it to store_loader
   * the hand-over record is the stock layout (type, result, magic, pins, baud, loader address, CRC)
   * the update finished with result 0 and the emulated flash equals the image
-plus a bad-file case (no loader in ota.bin): the C code must refuse with result 0x83 and hand nothing over.
+plus the refusals, each with result 0x83, nothing handed over and the flash unchanged:
+  * a file without a loader in ota.bin
+  * an image for another stock base: its app.bin directory entry holds another length than the installed one
+    (a synthetic one, the good image with the length moved by 0x30 and the entry's CRC redone, and real ones: the
+    stock V0.04 file, the other kind's Open image)
+  * an image whose own app.bin entry does not check
+and one case where the update goes on: the installed directory erased (the check is skipped).
 """
 import argparse
 import ctypes
@@ -25,6 +31,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import uv5r_flasher as F  # noqa: E402
+import mkufw  # noqa: E402
 
 READ = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.POINTER(ctypes.c_uint8), ctypes.c_int, ctypes.c_uint32)
 WRITE = ctypes.CFUNCTYPE(None, ctypes.POINTER(ctypes.c_uint8), ctypes.c_int)
@@ -149,6 +156,81 @@ def run_case(lib, stock, image, expect_ok):
     return ok, msg, state, radio, logs
 
 
+APP_ENTRY = 0x3020          # app.bin's directory entry (the app area's second block) in flash.bin: area +0x20
+
+
+def app_entry(image):
+    """File offset of the app.bin directory entry of the image's flash.bin."""
+    _, f = F.ufw_files(image)
+    return f['flash.bin'][0] + APP_ENTRY
+
+
+def edit_entry(image, edit):
+    """The image with app.bin's directory entry changed by edit(entry bytearray); the entry's CRC is redone unless
+    edit() returns False."""
+    o = app_entry(image)
+    e = bytearray(mkufw.app_area_crypt(image[o:o + 32], 0x20))
+    if edit(e) is not False:
+        struct.pack_into('<H', e, 0, F.crc16(bytes(e[2:32])))
+    b = bytearray(image)
+    b[o:o + 32] = mkufw.app_area_crypt(bytes(e), 0x20)
+    return bytes(b)
+
+
+def other_length(image, delta=0x30):
+    def edit(e):
+        e[8:12] = struct.pack('<I', struct.unpack_from('<I', e, 8)[0] + delta)
+    return edit_entry(image, edit)
+
+
+def bad_entry(image):
+    def edit(e):
+        e[8] ^= 1                         # a bit of the length, the CRC left as it was
+        return False
+    return edit_entry(image, edit)
+
+
+def base_check_cases(lib, stock, image, a, no_loader, check):
+    """The app.bin length check of download() (src/update/update.c): cases kept apart from main()'s numbered ones."""
+
+    def refused(what, img):
+        ok_, msg_, st_, _, _ = run_case(lib, stock, img, False)
+        check(what, not ok_ and st_['result'] == 0x83 and st_['record'] is None
+              and bytes(st_['nor']) == st_['nor_before'], '%s, result %s, flash %s' % (
+                  msg_, st_['result'] if st_['result'] is None else hex(st_['result']),
+                  'unchanged' if bytes(st_['nor']) == st_['nor_before'] else 'CHANGED'))
+
+    # a. an image for another stock base: another app.bin length than the installed one. The loader would take it
+    # and erase the app (F324), so the update mode refuses it before it reads the loader.
+    refused('app.bin length +0x30, entry CRC redone', other_length(image))
+    refused('app.bin length -0x30, entry CRC redone', other_length(image, -0x30))
+    for what, p in (('stock V0.04 file (has a loader)', 'firmware/stock-nrfb-v0.04.ufw'),
+                    ('Open image of the NRFB V0.04 kind', 'build/open-uv5r-mini-nrfb.ufw'),
+                    ('Open image of the NRFB V0.05 kind', 'build/open-uv5r-mini-nrfb-v0.05.ufw'),
+                    ('Open image of the NRF kind', 'build/open-uv5r-mini.ufw')):
+        p = os.path.join(ROOT, p)
+        if os.path.exists(p) and os.path.abspath(p) not in (os.path.abspath(a.stock), os.path.abspath(a.firmware)):
+            refused('real crossing: ' + what, open(p, 'rb').read())
+
+    # b. the image's own app.bin entry does not check
+    refused('image app.bin entry with a flipped bit', bad_entry(image))
+
+    # c. the installed directory erased: the length check is skipped and the update goes on as before 1.0.23
+    global internal_flash
+    real = internal_flash
+
+    def erased(stock_):
+        nor_ = real(stock_)
+        nor_[0x4000:0x5000] = bytes([255]) * 0x1000      # the installed app directory
+        return nor_
+    internal_flash = erased
+    try:
+        ok5, msg5, st5, _, _ = run_case(lib, stock, image, True)
+    finally:
+        internal_flash = real
+    check('installed directory erased: update finishes', ok5 and st5['record'] is not None, msg5)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--radio', choices=('nrf', 'nrfb', 'nrfb05'), default='nrf')
@@ -173,7 +255,7 @@ def main():
         no_loader = open(p, 'rb').read() if os.path.exists(p) else None
     else:
         a.stock = a.stock or os.path.join(ROOT, 'firmware', 'stock-nrf-v0.27.ufw')
-        a.firmware = a.firmware or os.path.join(ROOT, 'build', 'open-uv5r-mini-nrf-v0.27.patch.json')
+        a.firmware = a.firmware or os.path.join(ROOT, 'build', 'open-uv5r-mini.ufw')
     lib = build_dll(a.radio != 'nrf')
     lib.UPDATE_Run.argtypes = [ctypes.POINTER(Port)]
     stock = open(a.stock, 'rb').read()
@@ -213,6 +295,8 @@ def main():
     same = radio.flash[F.AREA_START:F.FLASH_SOC + fn] == image[fo + F.AREA_START - F.FLASH_SOC:fo + fn]
     bok, app, _ = radio.boot_check()
     check('emulated flash equals the image, boots', same and bok, str(F.boot_info(app)) if app else '')
+
+    base_check_cases(lib, stock, image, a, no_loader, check)
 
     # 2. an image whose ota.bin holds no loader (the stock .ufw as shipped): refused, nothing handed over
     ok2, msg2, st2, _, _ = run_case(lib, stock, no_loader if a.radio == 'nrfb' else stock, False)

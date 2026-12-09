@@ -18,7 +18,7 @@ patches.
 **Works on one radio at 9600 baud** (NRF, 2026-11-22 and later): stock put on from ours and ours from stock, several times each way, with
 `tools/uv5r_flasher.py` and the web flasher. On NRFB it has only been tested on the PC. `python tests/update_host.py` runs `update.c` against
 `flash_radio()` from `tools/uv5r_flasher.py`, the code that flashes real radios: the ping, rate, header, records and loader, the hand-over record
-(byte for byte stock's), the finished update, and a file without a loader refused (0x83). `python tests/uart_host.py` checks the receive path.
+(byte for byte stock's), the finished update, a file without a loader refused (0x83), and an image for another stock base refused (0x83, see "The file checks" below). `python tests/uart_host.py` checks the receive path.
 
 Still open:
 
@@ -28,6 +28,32 @@ Still open:
 2. **Retries.** The time-out flag collects about a third of the replies, a 1 s backstop the rest.
 3. **A loader that resets mid-update**: stock's app resumes it at power-on (the record at `0xFDF00`), ours doesn't; update mode again recovers it.
 4. **The official Baofeng updater** against our update mode: not tried.
+
+## The file checks
+
+`download()` in `src/update/update.c` checks the file in this order and answers `0x83` at the first one that fails. Nothing is written
+before the last one passes.
+
+| Step | Check |
+| --- | --- |
+| 1 | The container header: CRC and the chip name `AC695N` |
+| 2 | The records: `ota.bin` and `flash.bin` are there, and `flash.bin` reaches the app directory block |
+| 2 | **The base check**: the image's `app.bin` directory entry (flash.bin `+0x3020`, key `0xB50F ^ 8`) must verify (CRC and name), and its length must equal the installed one, read from flash at `MAP_FLASH + 0x20` |
+| 3 | `ota.bin`'s entry is `uart_user.bin`, with a CRC and a length that fit |
+| 4, 5 | The loader is read and its CRC checked |
+| 6 | The loader is stored and the hand-over record written |
+
+Why the base check. Every image made for one stock base (Open's, MM9PDY's, the to-stock files) keeps that base's `app.bin` length: NRF V0.27
+`0x77AC8`, NRFB V0.04 `0x77D1C`, NRFB V0.05 `0x77D4C`. The loader that comes with an image for the other NRFB base takes the file and erases the
+app before it notices that the packing does not match (F324). So a V0.04 image on a V0.05 radio, or the reverse, is refused here, before the
+loader is read. NRF and NRFB images are refused the same way, before the loader's own refusal (`0x8F`).
+
+- There is no table of lengths: the rule is "the same as installed", so a new base needs no core change. An image that changes `app.bin`'s length on
+  purpose is refused until a core that knows is installed.
+- When the installed entry does not verify, or the read fails, the check is skipped and the update goes on as in 1.0.22. A radio that runs
+  this code has a valid directory, and refusing would leave it with no cable route.
+- It reads two 32-byte blocks and keeps no static RAM (about 190 bytes of core flash).
+- Tested on the PC only (`tests/update_host.py`, all three radios). A crossed file has not been tried on a radio and must not be.
 
 ## The loader store in stock
 
