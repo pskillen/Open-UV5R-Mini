@@ -65,7 +65,7 @@ class Emu extends LineLink {
   constructor(ext) {
     super();
     this.air = []; this.text = []; this.at = 0;
-    this.p = spawn('python', ['emu/boot_chain.py', '--isa', '../pi32v2-isa', '--serve', '--calib', '--ext', ext], { stdio: ['pipe', 'pipe', 'inherit'] });
+    this.p = spawn('python', ['emu/boot_chain.py', '--isa', '../pi32v2-isa', '--serve', '--calib', ...(process.env.PI32V2_TOOLS ? ['--tools', process.env.PI32V2_TOOLS] : []), '--ext', ext], { stdio: ['pipe', 'pipe', 'inherit'] });
     createInterface({ input: this.p.stdout }).on('line', l => {
       if (l.startsWith('#fsk ')) { const [, f, pa, hex, r72, ms] = l.split(' '); this.air.push({ f: +f, pa: +pa, hex, r72: +r72, ms: +ms }); return; }
       if (l.startsWith('#text ')) this.text.push(l.slice(6));
@@ -151,6 +151,18 @@ r.hear(seal5(77, 9, 0, 1, 'HELLO from a friend'));
 await r.until(() => r.air.length > n, 4000, 'again: answered again');
 check(r.text.length === shown, 'not shown again');
 
+// --- under a signal: a packet comes with a carrier, the squelch opens and the radio is in RX_OPEN for all of it. The modem's FIFO holds
+// 8 words and the packet is 16: an app that reads only while the squelch is shut (TEXT 1.4) loses words and the packet fails (gap B1)
+r.p.stdin.write('RX 1\n\n');
+await r.wait(600);
+n = r.air.length;
+r.hear(seal5(77, 11, 0, 1, 'Under a signal'));
+await r.until(() => r.text.includes('UNDER A SIGNAL'), 4000, '5RM: received while the squelch is open');
+await r.wait(500);
+check(r.air.length === n, '5RM: no answer over a signal');
+r.p.stdin.write('RX 0\n\n');
+await r.until(() => r.air.length > n, 6000, '5RM: answered once the signal is gone');
+
 // --- two parts, the second first; a broken one; another's reply
 n = r.air.length;
 r.hear(seal5(78, 1, 1, 2, 'fghij'));
@@ -182,6 +194,13 @@ await r.until(() => r.air.length > n, 5000, 'K5: sent');
 check(r.air[n].hex === Buffer.concat([Buffer.from('73'), Buffer.alloc(70)]).toString('hex'), 'K5: 72 bytes');
 r.hear(Buffer.concat([Buffer.from('Hi there'), Buffer.alloc(64)]).toString('hex'));
 await r.until(() => r.text.includes('HI THERE'), 4000, 'K5: received');
+// under a signal (the 72 bytes are 36 words, the FIFO holds 8)
+r.p.stdin.write('RX 1\n\n');
+await r.wait(600);
+r.hear(Buffer.concat([Buffer.from('Under a signal'), Buffer.alloc(58)]).toString('hex'));
+await r.until(() => r.text.includes('UNDER A SIGNAL'), 4000, 'K5: received while the squelch is open');
+r.p.stdin.write('RX 0\n\n');
+await r.wait(1500);
 n = r.text.length;
 r.hear(Buffer.alloc(72, 0x81).toString('hex'));
 await r.wait(1500);
