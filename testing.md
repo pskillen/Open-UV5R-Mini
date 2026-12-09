@@ -495,6 +495,7 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] NRFB (test build `nrfb-init`, on Clear, V0.05): the BK4819 start-up values are stock V0.04's. In SDR Workbench against the build before: a weak station on 145 and 435 MHz is received as well or better, and transmit deviation on the SDR is as before or nearer stock; CW and AM FIX (airband) still work
 - [ ] NRFB: back to stock V0.04 from the page
 - [ ] Receive (1.0.22): a station that gets much weaker mid-transmission but keeps the squelch open is still heard
+- [ ] RF chip `0x4829` (Black or Clear; the key test shows `REG_00`): after this build, APRS receive from another radio hears packets; voice receive on a weak station is no worse than before; TEXT with the messaging fix later. On Green (`0x4819`) nothing changes
 - [ ] NRFB V0.05: flash from the page with stock V0.05 picked: it starts, CALIB OK, receive and transmit
 - [ ] NRFB V0.05: update mode again (PTT-A + `=`), a second flash works, and back to stock V0.05 from the page
 - \[x\] NRFB V0.05: MENU, ABOUT shows `NRFB V0.05 HW V1.7` (Clear, a V0.05 radio, 2026-12-07, build `423b53f`)

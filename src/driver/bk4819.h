@@ -6,6 +6,9 @@
 #include <stdint.h>
 #include "driver/bk4819-regs.h"
 
+/* REG_00 reads the chip ID: the 0x4829 version (FD6818B) wants REG_73 = 0x4682 for FSK (BK4819_Init). */
+#define BK4819_CHIP_4829 0x4829u
+
 /* Modes of REG_30 as switched by the stock firmware (sub_01E3FC64). */
 typedef enum {
 	BK4819_MODE_OFF = 0,

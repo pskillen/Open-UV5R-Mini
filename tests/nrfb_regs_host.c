@@ -27,6 +27,7 @@ static int edges, rd_bit;
 static uint8_t cmd;
 static uint16_t shift;
 static bool sdata_in;
+static uint16_t chip_id = 0x4819;        /* what REG_00 reads: the chip's version; writes to it are the soft reset only */
 
 static void clock_rise(void)
 {
@@ -37,7 +38,7 @@ static void clock_rise(void)
 		cmd = (uint8_t)(cmd << 1 | pin[PIN_BK4819_SDATA]);
 	} else if (cmd & 0x80u) {
 		if (edges == 9) rd_bit = 15;
-		sdata_in = (regs[cmd & 0x7Fu] >> rd_bit) & 1u;
+		sdata_in = (((cmd & 0x7Fu) ? regs[cmd & 0x7Fu] : chip_id) >> rd_bit) & 1u;
 		rd_bit--;
 	} else {
 		shift = (uint16_t)(shift << 1 | pin[PIN_BK4819_SDATA]);
@@ -304,6 +305,39 @@ static void check_rxtx(void)
 	CHECK(regs[0x52] == (b ? 0x014A : 0x028F), "transmit start after a DCS code, CTCSS: REG_52 = %04X", regs[0x52]);
 }
 
+/* The two versions of the RF chip (REG_00 reads 0x4819 or 0x4829): REG_73 ends at 0x4682 on the 0x4829 whatever the kind
+ * of radio, and on any other chip it is what the kind wrote before (never written on NRF, 0x6681 from NRFB's list) */
+static void check_chip(void)
+{
+	static const struct { uint16_t id; bool afc; } CHIP[] = { { 0x4819, false }, { 0x4829, true }, { 0x0000, false } };
+#ifdef KIND_NRFB
+	const uint16_t other = 0x6681;
+#else
+	const uint16_t other = 0;
+#endif
+
+	for (unsigned i = 0; i < sizeof CHIP / sizeof CHIP[0]; i++) {
+		const uint16_t want = CHIP[i].afc ? 0x4682 : other;
+
+		chip_id = CHIP[i].id;
+		memset(regs, 0, sizeof regs);
+		scenario(true);
+		CHECK(regs[0x73] == want, "chip %04X: REG_73 = %04X, wanted %04X", CHIP[i].id, regs[0x73], want);
+		/* the rest of the start-up does not depend on the chip */
+		CHECK(regs[0x40] == (uint16_t)(0x9000u | gVariantRf.reg40) && regs[0x37] == gVariant.reg37,
+		      "chip %04X: REG_40 %04X REG_37 %04X", CHIP[i].id, regs[0x40], regs[0x37]);
+		/* the later set-up calls leave it */
+		BK4819_SetAF(BK4819_AF_FM);
+		BK4819_SetFilterBandwidth(true);
+		BK4819_SetFrequency(14500000u);
+		BK4819_TxOn();
+		BK4819_RxBand(14500000u);
+		BK4819_Filters();
+		CHECK(regs[0x73] == want, "chip %04X: REG_73 after set-up = %04X", CHIP[i].id, regs[0x73]);
+	}
+	chip_id = 0x4819;
+}
+
 int main(void)
 {
 	scenario(true);
@@ -324,6 +358,7 @@ int main(void)
 #endif
 	check_filters();
 	check_rxtx();
+	check_chip();
 	/* the whole script: NRF writes what it wrote before NRFB was set up like stock */
 	memset(regs, 0, sizeof regs);
 	nwrites = 0;
