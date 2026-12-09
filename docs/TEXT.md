@@ -25,17 +25,19 @@ two words and a number such as WILD MOTH 37. Bluetooth and BITCHAT use the same 
 | EXIT | stop sending, back, leave |
 | 4 | TEXT: call the others' radios first, or not (below) |
 
-## Receiving
-
-A packet comes with a carrier that opens the squelch. The BK4819's receive FIFO holds 8 words and a packet is 16 words (5RM) or
-36 (K5), so the app must read the FIFO whatever the squelch does. TEXT 1.4 read it only while the squelch was shut, and on the
-bench every packet failed (SYNC n, BAD n, OK 0). TEXT 1.5 reads in every state but transmit, and holds the side's receive tone at
-CTCSS 254.1 Hz while it is open, so that the speaker stays off. `tests/text_emu.mjs` sends a 5RM and a K5 packet with the squelch
-open (`RX 1`) against a modem model with an 8-word FIFO: TEXT 1.4 fails it, TEXT 1.5 passes. Not tried on a radio.
-
 In the list `<` is received, `>` is sending or sent, `=` was delivered, `!` was not. The bottom line counts sync words found
 and good and bad packets. The seven newest messages are kept while the app is open; there is no RAM to keep them longer. PTT in
 TEXT is voice on the same frequency.
+
+## Receiving
+
+A packet comes with a carrier that opens the squelch. The emulator models the BK4819's receive FIFO as 8 words; the chip's real depth is
+not confirmed. A packet is 16 words (5RM) or 36 (K5), so the app must read the FIFO whatever the squelch does. TEXT 1.4 read it only while the squelch was shut, and on the
+bench every packet failed (SYNC n, BAD n, OK 0). TEXT 1.5 reads in every state but transmit, and holds the side's receive tone at
+CTCSS 254.1 Hz while it is open, so that the speaker stays off. `tests/text_emu.mjs` sends a 5RM and a K5 packet with the squelch
+open (`RX 1`) against that model, and again with the squelch opened by squelch 0, where the speaker is on and the packets are still read:
+TEXT 1.4 fails these, TEXT 1.5 passes. It also checks that the tone is 254.1 Hz while the app is open, is the channel's own again after EXIT,
+and is never saved. With squelch 0 or the monitor key the speaker is not silent. Not tried on a radio.
 
 ## 5RM messages
 
