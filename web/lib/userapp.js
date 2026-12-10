@@ -27,7 +27,7 @@ export function versionOf(code) {
 // USER_APP("NAME", ...): its name, or ''
 export const nameOf = code => /\bUSER_APP(?:_RX|_FULL)?\s*\(\s*"([^"\n]{0,24})"/.exec(code.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ''))?.[1] || '';
 
-// #define APP_NEEDS "NAME": a system function an older system may not have. false: these sources don't have it
+// #define APP_NEEDS "NAME": a system function, or a feature-table id, an older system may not have. false: these sources don't have it
 // #define APP_SYSTEM "1.0.18" (manifest.json "system"): the oldest system it builds for
 const verNum = v => (v || '0').split('.').reduce((n, x) => n * 256 + (+x || 0), 0);
 export const systemOk = (files, code) => {
@@ -37,7 +37,7 @@ export const systemOk = (files, code) => {
 };
 export function hasNeeds(files, code) {
   if (!systemOk(files, code)) return false;
-  const m = /^[ 	]*#[ 	]*define[ 	]+APP_NEEDS[ 	]+"(\w+)"/m.exec(code), t = (files['src/module/api.S'] || '') + ' ' + (files['src/module/api.ld'] || '');   // functions, variables
+  const m = /^[ 	]*#[ 	]*define[ 	]+APP_NEEDS[ 	]+"(\w+)"/m.exec(code), t = (files['src/module/api.S'] || '') + ' ' + (files['src/module/api.ld'] || '') + ' ' + (files['src/module/feature.h'] || '');   // functions, variables, and a feature table's id
   return !m || t.split(/[^A-Za-z0-9_]/).includes(m[1]);
 }
 
