@@ -11,6 +11,7 @@
 #include "app/light.h"
 #include "app/memory.h"
 #include "app/rf.h"
+#include "app/zone.h"
 #include "app/serial.h"
 
 static int fails;
@@ -57,6 +58,10 @@ int LAUNCH_Read(void *b, uint8_t m, char *f) { (void)b; (void)m; (void)f; return
 bool APP_MemorySave(uint16_t n, const Channel_t *c) { (void)n; (void)c; return false; }
 bool APP_MemoryRemove(uint16_t n) { (void)n; return false; }
 
+/* app/app.c's: the zone table is in every build. The rules are in app.c, which this harness does not build. */
+unsigned APP_Zone(unsigned side) { (void)side; return 0; }
+bool APP_ZoneSet(unsigned zone) { (void)zone; return false; }
+
 /* app/light.c's: the lights are in every build (the core resets them); this test only asks that the table is there */
 void LIGHT_Flashlight(bool on) { (void)on; }
 void LIGHT_Backlight(bool on) { (void)on; }
@@ -81,6 +86,7 @@ int main(void)
 	ok(SYS_Feature(0, 0) == 0 && SYS_Feature(99, 0) == 0, "no other id resolves either");
 	ok(SYS_Feature(SYS_FEATURE_SERIAL, SERIAL_FEATURE_REV) != 0, "the cable's session is in every build (it is not the input feature)");
 	ok(SYS_Feature(SYS_FEATURE_LIGHT, LIGHT_FEATURE_REV) != 0, "so are the lights, so the core can always clear them");
+	ok(SYS_Feature(SYS_FEATURE_ZONE, ZONE_FEATURE_REV) != 0, "so is the zone table");
 
 	printf(fails ? "FAIL: %d\n" : "all ok\n", fails);
 	return fails ? 1 : 0;

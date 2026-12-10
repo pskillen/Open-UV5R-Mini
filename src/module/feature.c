@@ -10,6 +10,7 @@
 #include "app/memory.h"
 #include "app/rf.h"
 #include "app/serial.h"
+#include "app/zone.h"
 
 /* The rev of a table: the two bytes after its size (module/feature.h). Read as bytes, so no table is reached through
  * a type it is not. */
@@ -110,6 +111,14 @@ static const MemoryFeature_t MEMORY_FEATURE = {
 	.remove = APP_MemoryRemove,
 };
 
+/* Which zone each side is in, and setting the selected side's (app/app.c). */
+static const ZoneFeature_t ZONE_FEATURE = {
+	.size = sizeof(ZoneFeature_t),
+	.rev = ZONE_FEATURE_REV,
+	.get = APP_Zone,
+	.set = APP_ZoneSet,
+};
+
 static const struct {
 	uint16_t    id;
 	const void *table;
@@ -125,6 +134,7 @@ static const struct {
 	{ SYS_FEATURE_LIGHT, &LIGHT_FEATURE },
 	{ SYS_FEATURE_LAUNCH, &LAUNCH_FEATURE },
 	{ SYS_FEATURE_MEMORY, &MEMORY_FEATURE },
+	{ SYS_FEATURE_ZONE, &ZONE_FEATURE },
 #if !INPUT_ENABLE
 	{ 0u, 0 },                            /* nothing more: SYS_Feature answers NULL for an id that is not here */
 #endif

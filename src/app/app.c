@@ -28,6 +28,7 @@
 #include "app/keys.h"
 #include "app/launch.h"
 #include "app/memory.h"
+#include "app/zone.h"
 #if KEYTEST_ENABLE
 #include "app/keytest.h"
 #endif
@@ -1681,6 +1682,15 @@ static int first_free_channel(void)
 
 static unsigned watch_mode(void) { return gStock.raw[SET_DUAL_WATCH] ? 2u : s_one ? 0u : 1u; }
 
+/* MENU, SCAN, ZONE after it has chosen z (0 is all channels): the selected side, and its channel when that
+ * channel is not in the zone. */
+static void zone_apply(unsigned z)
+{
+	s_zone[s_active] = (uint8_t)z;
+	if (z && !ZONES_Has(z - 1u, (unsigned)s_ch))
+		channel_show(ZONES_Next(z - 1u, s_ch, +1));
+}
+
 static void menu_change(int i, int dir)
 {
 	if (i >= M_SET0 && i < M_SETEND) {
@@ -1700,9 +1710,7 @@ static void menu_change(int i, int dir)
 		do
 			z = (z + s_zones + 1u + (dir < 0 ? -1 : 1)) % (s_zones + 1u);
 		while (z && ZONES_Next(z - 1u, -1, +1) < 0);
-		s_zone[s_active] = (uint8_t)z;
-		if (z && !ZONES_Has(z - 1u, (unsigned)s_ch))
-			channel_show(ZONES_Next(z - 1u, s_ch, +1));
+		zone_apply(z);
 		break;
 	}
 	case M_NAME: case M_CHNAME:          /* the last character, through what a name may have (ui/textentry.c) */
@@ -2083,6 +2091,27 @@ static bool memory_put(uint16_t n, const Channel_t *ch)
 
 bool APP_MemorySave(uint16_t n, const Channel_t *ch) { return ch && memory_put(n, ch); }
 bool APP_MemoryRemove(uint16_t n) { return memory_put(n, 0); }
+
+/* app/zone.h. set is the selected side only: switch sides on the main screen to change the other. */
+#if SETTINGS_ENABLE_SAVE
+static void save_soon(void);
+#endif
+
+unsigned APP_Zone(unsigned side)
+{
+	return side < 2u ? zone_of(side) : 0u;
+}
+
+bool APP_ZoneSet(unsigned zone)
+{
+	if (!s_zones || !s_mr || zone > s_zones || (zone && ZONES_Next(zone - 1u, -1, +1) < 0))
+		return false;
+	zone_apply(zone);
+#if SETTINGS_ENABLE_SAVE
+	save_soon();
+#endif
+	return true;
+}
 
 static void entry_finish(void)
 {
