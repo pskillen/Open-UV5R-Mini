@@ -151,18 +151,6 @@ r.hear(seal5(77, 9, 0, 1, 'HELLO from a friend'));
 await r.until(() => r.air.length > n, 4000, 'again: answered again');
 check(r.text.length === shown, 'not shown again');
 
-// --- under a signal: a packet comes with a carrier, the squelch opens and the radio is in RX_OPEN for all of it. The modem's FIFO holds
-// 8 words and the packet is 16: an app that reads only while the squelch is shut (TEXT 1.4) loses words and the packet fails (gap B1)
-r.p.stdin.write('RX 1\n\n');
-await r.wait(600);
-n = r.air.length;
-r.hear(seal5(77, 11, 0, 1, 'Under a signal'));
-await r.until(() => r.text.includes('UNDER A SIGNAL'), 4000, '5RM: received while the squelch is open');
-await r.wait(500);
-check(r.air.length === n, '5RM: no answer over a signal');
-r.p.stdin.write('RX 0\n\n');
-await r.until(() => r.air.length > n, 6000, '5RM: answered once the signal is gone');
-
 // --- two parts, the second first; a broken one; another's reply
 n = r.air.length;
 r.hear(seal5(78, 1, 1, 2, 'fghij'));
@@ -194,24 +182,10 @@ await r.until(() => r.air.length > n, 5000, 'K5: sent');
 check(r.air[n].hex === Buffer.concat([Buffer.from('73'), Buffer.alloc(70)]).toString('hex'), 'K5: 72 bytes');
 r.hear(Buffer.concat([Buffer.from('Hi there'), Buffer.alloc(64)]).toString('hex'));
 await r.until(() => r.text.includes('HI THERE'), 4000, 'K5: received');
-// under a signal (the 72 bytes are 36 words, the FIFO holds 8)
-r.p.stdin.write('RX 1\n\n');
-await r.wait(600);
-r.hear(Buffer.concat([Buffer.from('K5 under a signal'), Buffer.alloc(55)]).toString('hex'));     // its own text: the 5RM case's is in r.text already
-await r.until(() => r.text.includes('K5 UNDER A SIGNAL'), 4000, 'K5: received while the squelch is open');
-r.p.stdin.write('RX 0\n\n');
-await r.wait(1500);
 n = r.text.length;
 r.hear(Buffer.alloc(72, 0x81).toString('hex'));
 await r.wait(1500);
 check(r.text.length === n, 'K5: rubbish is not shown');
-// the chip checks the CRC (REG_5C bit 6) and says so in REG_0B bit 4 on RX done: a printable packet whose CRC failed is dropped
-const k5 = Buffer.concat([Buffer.from('Bad crc'), Buffer.alloc(65)]).toString('hex');
-r.hear(k5, true);
-await r.wait(2500);
-check(r.text.length === n && !r.text.includes('BAD CRC'), 'K5: a printable packet whose CRC failed is not shown');
-r.hear(k5);
-await r.until(() => r.text.includes('BAD CRC'), 4000, 'K5: the same packet with a good CRC is shown');
 await r.key('*');
 await r.home();
 
@@ -235,6 +209,39 @@ let list = kept(KEPT);
 const want = ['HI THERE', '73', me + ':OK', 'ABCDEABCDEABCDEABCDEABCDEFGHIJ', 'HELLO FROM A FRIEND', me + ':4711'];
 check(list && list.map(m => m.text).join('|') === want.join('|'), 'kept when left: ' + JSON.stringify(list));
 check(list && list.map(m => m.state).join() === '0,2,4,0,0,3', 'with what became of each: ' + list?.map(m => m.state));
+
+// The list above was saved on the leave. These packets come after that snapshot.
+await r.key('LAMP');
+// --- under a signal: a packet comes with a carrier, the squelch opens and the radio is in RX_OPEN for all of it. The modem's FIFO holds
+// 8 words and the packet is 16: an app that reads only while the squelch is shut (TEXT 1.4) loses words and the packet fails (gap B1)
+r.p.stdin.write('RX 1\n\n');
+await r.wait(600);
+n = r.air.length;
+r.hear(seal5(77, 11, 0, 1, 'Under a signal'));
+await r.until(() => r.text.includes('UNDER A SIGNAL'), 4000, '5RM: received while the squelch is open');
+await r.wait(500);
+check(r.air.length === n, '5RM: no answer over a signal');
+r.p.stdin.write('RX 0\n\n');
+await r.until(() => r.air.length > n, 6000, '5RM: answered once the signal is gone');
+await r.key('*');
+await r.key('3');
+// under a signal (the 72 bytes are 36 words, the FIFO holds 8)
+r.p.stdin.write('RX 1\n\n');
+await r.wait(600);
+r.hear(Buffer.concat([Buffer.from('K5 under a signal'), Buffer.alloc(55)]).toString('hex'));     // its own text: the 5RM case's is in r.text already
+await r.until(() => r.text.includes('K5 UNDER A SIGNAL'), 4000, 'K5: received while the squelch is open');
+r.p.stdin.write('RX 0\n\n');
+await r.wait(1500);
+// the chip checks the CRC (REG_5C bit 6) and says so in REG_0B bit 4 on RX done: a printable packet whose CRC failed is dropped
+n = r.text.length;
+const k5 = Buffer.concat([Buffer.from('Bad crc'), Buffer.alloc(65)]).toString('hex');
+r.hear(k5, true);
+await r.wait(2500);
+check(r.text.length === n && !r.text.includes('BAD CRC'), 'K5: a printable packet whose CRC failed is not shown');
+r.hear(k5);
+await r.until(() => r.text.includes('BAD CRC'), 4000, 'K5: the same packet with a good CRC is shown');
+await r.key('*');
+await r.home();
 
 // --- the receive tone TEXT forces (CTCSS 254.1 Hz, so that the squelch stays shut and the speaker off). The channel's own comes back when
 // the app is left, however it is left, and the forced one is never saved: the saved settings are read from the external flash
