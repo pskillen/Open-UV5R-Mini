@@ -77,6 +77,7 @@ ABI = [
      [('size', 0), ('rev', 2), ('flashlight', 4), ('backlight', 8), ('led', 12)]),
     ('LaunchFeature_t', 'app/launch.h', 12, [('size', 0), ('rev', 2), ('open', 4), ('read', 8)]),
     ('MemoryFeature_t', 'app/memory.h', 12, [('size', 0), ('rev', 2), ('save', 4), ('remove', 8)]),
+    ('ZoneFeature_t', 'app/zone.h', 12, [('size', 0), ('rev', 2), ('get', 4), ('set', 8)]),
     ('ModRow_t', 'module/loader.h', 16,
      [('def', 0), ('name', 4), ('ver', 8), ('size', 10), ('id', 12), ('flags', 13), ('shelf', 14)]),
     ('TextEntry_t', 'ui/textentry.h', 16,
@@ -94,7 +95,8 @@ TABLES = [('SYS_FEATURE_INPUT', 1, 'InputFeature_t'), ('SYS_FEATURE_SERIAL', 2, 
           ('SYS_FEATURE_RF', 5, 'RfFeature_t'), ('SYS_FEATURE_STORE', 6, 'StorageFeature_t'),
           ('SYS_FEATURE_LIGHT', 7, 'LightFeature_t'),
           ('SYS_FEATURE_LAUNCH', 8, 'LaunchFeature_t'),
-          ('SYS_FEATURE_MEMORY', 9, 'MemoryFeature_t')]
+          ('SYS_FEATURE_MEMORY', 9, 'MemoryFeature_t'),
+          ('SYS_FEATURE_ZONE', 10, 'ZoneFeature_t')]
 ABI_PTR = {'AppDef_t', 'ModRow_t', 'TextEntry_t', 'BtRaw_t'}   # hold pointers: their size is the radio's, not a PC's
 
 
