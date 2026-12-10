@@ -5,7 +5,7 @@ its items, the current value is shown on the right, and the item's number sits i
 Items are numbered on from one section to the next, so a number typed on any page goes straight to that
 item: two digits, or one digit then `MENU`.
 
-> Note: CHANNEL is items 1 to 14, SCAN is 15 to 23 and TRANSMIT is 24 to 34. Everything after them
+> Note: CHANNEL is items 1 to 14, SCAN is 15 to 24 and TRANSMIT is 25 to 36. Everything after them
 > moves as apps are installed, because the APPS and BLUETOOTH sections have one row per app.
 
 A menu left alone closes after the time set in MENU EXIT. Hold the flashlight key on any page to see what
@@ -49,6 +49,10 @@ main screen then shows the stations it hears.
 | SCAN TO | a frequency | The top of the VFO scan range |
 | TONE SCAN | | Finds the CTCSS or DCS tone a signal carries |
 | TSCAN SAVE | RX+TX, RX, TX | Where the tone found goes |
+| ZONE | ALL, or a zone's name | UP, DOWN and the channel scan stay in the zone. Each side has its own |
+
+Zones are groups of channels, set up in the web page's [CPS](computer.md). A channel typed by number still
+works from outside the zone. The line under the channel shows its number and the zone's name.
 
 The scan range is 400 to 470 MHz until you change it. The scan stays inside 18 to 660 MHz.
 
@@ -67,6 +71,7 @@ The scan range is 400 to 470 MHz until you change it. The scan stays inside 18 t
 | VOX LEVEL | 1 to 9 | How loud that has to be |
 | VOX DELAY | 500 to 2000 ms | How long it waits after you stop |
 | DTMF HOLD | 3 to 10 s | How long received DTMF digits stay on the screen |
+| MIC METER | ON, OFF | A level bar for the microphone on the bottom line while you transmit |
 
 Transmit is also guarded by the radio's calibration and by the band lock. When PTT is refused, the
 bottom line says why: `NO TX: NOT HAM BAND`, `RX ONLY CHANNEL`, `NO TX IN AM`, `NO TX: BUSY`,
@@ -88,6 +93,7 @@ start. Then the Bluetooth apps. [Bluetooth](bluetooth.md) has the detail.
 | Item | Values | What it does |
 | --- | --- | --- |
 | VOLUME | 0 to 15 | The receiver's audio level |
+| MIC GAIN | -15 to +15 | How loud your voice is sent. 0 is the radio's calibrated level, and a step is about 0.5 dB |
 | BEEP | ON, OFF | The key beep |
 | BACKLIGHT | ALWAYS, 5S, 10S, 15S, 20S | The first key press only lights the screen |
 | SHOW A AS | NAME, FREQ, NUMBER | What side A shows for a channel |
@@ -96,6 +102,7 @@ start. Then the Bluetooth apps. [Bluetooth](bluetooth.md) has the detail.
 | BAT SAVE | OFF, 1:1, 1:2, 1:4 | After ten seconds idle the receiver listens 100 ms, then rests for n times that |
 | SLEEP | OFF, 1 to 30 min, 1 and 2 hours | Turns the screen and the receiver off when nothing happens |
 | CHG SLEEP | ON, OFF | OFF: the radio does not sleep by itself while it charges |
+| AWAKE LED | ON, OFF | The green LED flashes every 5 s while the radio is awake. Off by default |
 | SLEEP NOW | | Sleeps once the keys are let go. The backlight blinks for ten seconds first |
 | AUTO LOCK | ON, OFF | Locks the keys by itself after a while |
 | LOCK PTT | ON, OFF | The key lock holds PTT too |
@@ -104,6 +111,8 @@ start. Then the Bluetooth apps. [Bluetooth](bluetooth.md) has the detail.
 | RADIO NAME | text | The name other radios and phones see |
 | BUTTON MAP | | The page that sets what six key gestures do |
 | TASK MANAGER | | Memory, flash, what is running and the apps |
+
+A sleeping radio flashes the red LED every 5 s.
 
 A radio woken from sleep shows nothing until a key is pressed; the key that wakes it does nothing else.
 A signal that opens the squelch, PTT and the charger being plugged in also wake it.

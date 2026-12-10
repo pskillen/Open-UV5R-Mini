@@ -32,8 +32,8 @@ export const buildCode = async (code, site = 'build/site') => {
 export const buildExtra = (name, site = 'build/site') => buildCode(appCode(name), site);
 
 // a file with these apps on the shelf (src/module/shelf.h); ids 30, 31... unless an app has one of its own
-// (base: the rest of it)
-export function extImage(mods, file = 'build/tmp/ext.bin', base = null) {
+// (base: the rest of it; data: each with the two sectors of its own bytes after it, as the Apps page puts it there, app/appdata.h)
+export function extImage(mods, file = 'build/tmp/ext.bin', base = null, data = false) {
   const f = base ? Buffer.from(base) : Buffer.alloc(0x200000, 0xFF);
   let s = 1, id = 30;
   f.fill(0, 0x100000, 0x100010);
@@ -44,7 +44,7 @@ export function extImage(mods, file = 'build/tmp/ext.bin', base = null) {
     h.write('XAP1', 0);
     h.writeUInt32LE(d.length, 4);
     h.writeUInt32LE(crc32(d), 8);
-    h[12] = d[32]; h[13] = d[33] | (d[def + 21] ? 32 : 0) | (big ? 128 : 0); h[14] = sectorsOf(d.length);
+    h[12] = d[32]; h[13] = d[33] | (d[def + 21] ? 32 : 0) | (big ? 128 : 0); h[14] = sectorsOf(d.length) + (data ? 2 : 0);
     h.writeUInt16LE(m.ver, 16);
     h.writeUInt16LE(3, 18);
     h.writeUInt16LE(d.readUInt16LE(4), 20);
@@ -53,7 +53,8 @@ export function extImage(mods, file = 'build/tmp/ext.bin', base = null) {
     h.writeUInt32LE(crc32(h.subarray(0, 40)), 40);
     h.copy(f, at);
     d.copy(f, at + 256);
-    s += sectorsOf(d.length);
+    if (data) f.fill(0xFF, at + sectorsOf(d.length) * 0x1000, at + h[14] * 0x1000);
+    s += h[14];
   }
   mkdirSync('build/tmp', { recursive: true });
   writeFileSync(file, f);

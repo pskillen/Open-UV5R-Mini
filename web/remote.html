@@ -12,6 +12,7 @@
 <meta name="theme-color" content="#131715" media="(prefers-color-scheme: dark)">
 <style>
   .remote { display: grid; grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+  #focus-exit, .sheet-back[hidden] { display: none; }
   @media (max-width: 44rem) { .remote { grid-template-columns: minmax(0, 1fr); } }
   .lcd-box { background: #000; border: 1px solid var(--rule); border-radius: 6px; padding: 8px; }
   #lcd { width: 100%; aspect-ratio: 1; image-rendering: pixelated; display: block; }
@@ -130,7 +131,6 @@
       font-size: .85rem; }
     .remote-page .remote-tools { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex: none; }
     .remote-page .remote-tools .help { flex: 1 1 auto; margin: .2rem 0; }
-    #focus-exit { display: none; }
 
     /* full screen: only the radio's screen and keys */
     .remote-page.focus .top, .remote-page.focus .bnav, .remote-page.focus .more-sheet, .remote-page.focus .sheet-back,
@@ -325,7 +325,7 @@
       <p>Read takes the radio's channels, zones, settings, DTMF and VFOs. Write sends back only the blocks that differ and
         reads each one back. Calibration is never written.</p>
       <p>By Bluetooth, a read or a write is slower. If the radio does not answer, update its system, or open BT CPS on it.</p>
-      <p>Files open, edit and save without a radio. None of this page has been tried on a radio yet.</p>
+      <p>Files open, edit and save without a radio. Reading and writing have been tried on one radio.</p>
     </details>
     <nav class="cps-tabs" role="tablist" aria-label="Tools">
       <button type="button" role="tab" id="ct-channels" aria-controls="cps-channels" aria-selected="true">Channels</button>

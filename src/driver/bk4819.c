@@ -533,7 +533,7 @@ void BK4819_TxMute(bool on)
 	BK4819_WriteRegister(BK4819_REG_50, on ? 0xBB20 : 0x3B20);
 }
 
-/* Start the stock transmit path and trigger VCO calibration from idle. */
+/* Start the selected transmit state from idle. */
 static void tx_start(uint16_t state)
 {
 	BK4819_WriteRegister(BK4819_REG_37, gVariant.reg37);
@@ -544,7 +544,10 @@ static void tx_start(uint16_t state)
 
 void BK4819_TxOn(void) { tx_start(BK4819_REG30_TX_ON); }
 
-void BK4819_TxPrepare(void) { tx_start(BK4819_REG30_TX_ON & ~BK4819_REG30_PA_GAIN); }
+void BK4819_TxPrepare(bool pll_only)
+{
+	tx_start(pll_only ? BK4819_REG30_PLL_VCO : BK4819_REG30_TX_ON & ~BK4819_REG30_PA_GAIN);
+}
 
 /* A local tone through the speaker (key beep). The tone generator only runs with the transmit audio path on: with the
  * chip left in receive (REG_30 = 0xBFF1) AF = beep gave hiss, not a tone (radio, 2026-11-24). So, as the UV-K5 open

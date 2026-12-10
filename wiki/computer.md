@@ -23,10 +23,17 @@ Connect the radio over the cable, or over Bluetooth with BT SERIAL, and the page
 radio has and which of them have a newer version. Apps install without flashing: see
 [Updates](updates.md).
 
+## The CPS: channels and zones
+
+The Tools tab has a codeplug programmer for channels, zones, settings, DTMF and the VFOs. Read takes them
+from the radio, by cable or Bluetooth. Write sends back only what differs, shows it first and reads it
+back. The radio's calibration is never written. It reads and writes CHIRP's CSV and a backup file of its
+own.
+
 ## CHIRP
 
 CHIRP's own UV-5R Mini driver works against our firmware, over the cable at 115200 baud from any screen,
-or over Bluetooth with BT CHIRP. Channels, names and tones are the stock layout, so a codeplug made for
+or over Bluetooth with BT CPS. Channels, names and tones are the stock layout, so a codeplug made for
 the stock firmware works.
 
 ## Remote control

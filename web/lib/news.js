@@ -2,6 +2,14 @@
 // the radio, at most 60 characters (the radio shows 21 a row). Newest first. at: UTC, when it was written; it counts as
 // new for a radio whose build is older than that and a version that is newer. The apps' own are in appinfo.js (news).
 export const SYSTEM_NEWS = [
+  { at: '2026-12-10T23:00:00Z', text: 'Key help is a table; UP and DOWN scroll it' },
+  { at: '2026-12-10T20:00:00Z', text: 'WATCH MODE: show one VFO, or both' },
+  { at: '2026-12-10T20:00:00Z', text: 'Apps can send tones and offer button shortcuts' },
+  { at: '2026-12-09T23:22:00Z', text: 'CW: ramps stay on time, NRFB waits for lock' },
+  { at: '2026-12-09T23:22:00Z', text: 'Zones: deleted channels no longer slow it' },
+  { at: '2026-12-09T22:52:00Z', text: 'Asleep flashes red; AWAKE LED setting, green' },
+  { at: '2026-12-09T21:10:00Z', text: 'MIC GAIN setting and a mic meter while sending' },
+  { at: '2026-12-09T21:10:00Z', text: 'No Bluetooth advertising while you transmit' },
   { at: '2026-12-09T03:29:00Z', text: 'Zones: group channels, MENU, SCAN, ZONE' },
   { at: '2026-12-09T03:29:00Z', text: 'Program from the web page, cable or Bluetooth' },
   { at: '2026-12-08T23:20:00Z', text: 'A file for the other stock base is refused' },

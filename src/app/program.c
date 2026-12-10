@@ -586,6 +586,12 @@ static int session(void)
 			uint32_t need;
 			s_in[s_in_n++] = b[i];
 			need = needed();
+			/* A hello sent again inside a session ("PROGRAMCOLORPROU" has a P at 0 and at 12) would read as a picture
+			 * write to address 0x524F. The web page's blocks are 0x80-aligned: drop it. */
+			if (s_in_n == 3u && s_in[0] == 'P' && s_in[1] == 'R' && s_in[2] == 'O') {
+				s_in_n = 0;
+				continue;
+			}
 			if (!need) {
 				s_in_n = 0;              /* not a command: skip it */
 				continue;

@@ -15,13 +15,20 @@ def main():
     out = os.path.join(ROOT, 'build', 'host')
     os.makedirs(out, exist_ok=True)
     env = dict(os.environ, TMPDIR=out, TEMP=out, TMP=out)
-    exe = os.path.join(out, 'cw_chain_host.exe' if os.name == 'nt' else 'cw_chain_host')
+    rc = 0
+    for variant in ('nrf', 'nrfb'):
+        rc |= run(out, env, variant)
+    return rc
+
+
+def run(out, env, variant):
+    exe = os.path.join(out, f'cw_chain_host_{variant}' + ('.exe' if os.name == 'nt' else ''))
     r = subprocess.run(['gcc', '-std=c11', '-O1', '-Wall', '-Wextra', '-Werror', '-DRADIO_ENABLE_TX=1',
                         '-I', os.path.join(ROOT, 'tests', 'stubs'), '-I', os.path.join(ROOT, 'src'),
                         os.path.join(ROOT, 'tests', 'cw_chain_host.c'),
                         os.path.join(ROOT, 'src', 'app', 'rf.c'),
                         os.path.join(ROOT, 'src', 'radio', 'radio.c'), os.path.join(ROOT, 'src', 'radio', 'txlock.c'),
-                        os.path.join(ROOT, 'src', 'variant', 'nrf.c'), os.path.join(ROOT, 'src', 'store', 'calib.c'),
+                        os.path.join(ROOT, 'src', 'variant', f'{variant}.c'), os.path.join(ROOT, 'src', 'store', 'calib.c'),
                         os.path.join(ROOT, 'src', 'store', 'channels.c'), os.path.join(ROOT, 'src', 'radio', 'tones.c'),
                         os.path.join(ROOT, 'src', 'app', 'battery.c'), os.path.join(ROOT, 'src', 'radio', 'scan.c'),
                         os.path.join(ROOT, 'src', 'radio', 'dualwatch.c'), os.path.join(ROOT, 'src', 'radio', 'vox.c'),

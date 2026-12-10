@@ -181,5 +181,9 @@ Folder rules, naming and how assets are stored: **[docs/LAYOUT.md](docs/LAYOUT.m
 
 ## Licence
 
-Not chosen yet: until it is, this repo has no licence of its own. Third-party parts keep theirs
-([docs/THIRD-PARTY.md](docs/THIRD-PARTY.md)).
+[MIT with the Commons Clause](LICENSE.md). If you share it or something made from it, credit this project and link to
+the original repository. You may use, copy, change and share this, also inside a business. You may
+not sell it, or sell a product or service whose value comes mostly from it. This summary is not the licence; the text
+in [LICENSE.md](LICENSE.md) is.
+
+Third-party parts keep their own licences ([docs/THIRD-PARTY.md](docs/THIRD-PARTY.md)).

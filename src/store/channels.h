@@ -38,6 +38,8 @@ typedef struct {
 bool CHANNEL_Decode(const uint8_t rec[CHANNEL_SIZE], Channel_t *ch);
 /* Read and decode slot n (0-based) from the external flash. */
 bool CHANNEL_Load(uint16_t n, Channel_t *ch);
+/* Check whether slot n has a valid RX frequency by reading only its first four bytes. */
+bool CHANNEL_Filled(uint16_t n);
 /* Next / previous occupied slot from n (wrapping), or -1 if none. */
 int  CHANNEL_Next(int n, int dir);
 /* Encode ch into a record; bytes we don't model come from old (if it is a filled record), else 0. */

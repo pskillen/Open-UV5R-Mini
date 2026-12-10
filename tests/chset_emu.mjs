@@ -34,7 +34,7 @@ const r = new Emu();
 await r.state();
 await r.wait(3000);
 for (let i = 0; i < 4 && !(await r.state()).includes('screen MAIN'); i++) await r.key('EXIT');
-await putSetting(r, (await r.row('DUAL WATCH')).id, 0);   // else the state shows the side being listened to
+await putSetting(r, (await r.row('WATCH MODE')).id, 1);   // else the state shows the side being listened to
 const save = async () => {                  // MENU, CHANNEL, SAVE CH (13th), the first free one, saved
   await r.key('MENU');
   await r.key('MENU');

@@ -1476,13 +1476,12 @@ async function readRadio() {
     raw = await port.borrow();
     const fresh = await readFresh(raw);
     await readLock(raw);
-    if (!state.cp || !Cps.channelList(state.cp).length || Cps.sameCodeplug(state.cp, state.base || fresh)) {
-      state.cp = fresh;
-      state.base = Cps.cloneCodeplug(fresh);
-    } else {
-      state.base = Cps.cloneCodeplug(fresh);
-      flash('Read. Your draft is kept and compared before a write.');
-    }
+    // Read means what is on the radio now. Edits that were not written are only kept if the person says so.
+    const draft = state.cp && Cps.channelList(state.cp).length && !Cps.sameCodeplug(state.cp, state.base || fresh);
+    const keep = draft && !confirm('You have changes that are not on the radio. Replace them with what the radio has?\n\n' +
+      'OK replaces them. Cancel keeps them, and they are compared with the radio before a write.');
+    state.base = Cps.cloneCodeplug(fresh);
+    if (!keep) state.cp = fresh;
     state.ready = true;
     state.fromRadio = true;
     resetSession();

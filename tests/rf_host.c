@@ -60,6 +60,8 @@ bool RADIO_CwKeyTx(bool on)
 	return true;
 }
 bool RADIO_CwActive(void) { return s_cw_active; }
+bool RADIO_CwCheckPll(void) { return true; }
+bool RADIO_CwPllFault(void) { return false; }
 void RADIO_Beep(uint16_t hz, uint16_t ms) { (void)hz; (void)ms; s_beep++; }
 void RADIO_BeepCancel(void) { s_cancel++; }
 void RADIO_Monitor(bool on) { if (!on) s_monitor++; }

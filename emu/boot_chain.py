@@ -8,6 +8,8 @@ Keys up (--held: PTT-A + = down, so the update mode must start). The flash funct
 the emulator lacks, are Python here: the same calls, on a raw flash image with the stored bytes encrypted.
 --serve: then the main loop goes on, with stdin's lines as bytes from the cable and what the radio sends on stdout
 (tests/settings_emu.mjs drives the remote link's settings that way); the external flash is a blank one, or FILE.
+--lcd: with --serve, the display is drawn (slower), and the line LCD prints #lcd, the emulated milliseconds and the
+128x128 screen as RGB565 hex, or same when nothing changed since the last LCD. emu/ui_sim.py shows it in a browser with a keypad.
 """
 import argparse
 import os
@@ -36,7 +38,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--isa', default=os.path.join(os.path.dirname(ROOT), 'pi32v2-isa'))
     ap.add_argument('--dir', default=os.path.join(ROOT, 'build', 'fw'))
-    ap.add_argument('--tools', default='E:/toolchains/pi32v2-llvm/bin')
+    ap.add_argument('--tools', default=os.environ.get('PI32V2_TOOLS', 'E:/toolchains/pi32v2-llvm/bin'), help='pi32v2-llvm bin folder (default: PI32V2_TOOLS)')
     ap.add_argument('--patch', action='store_true')
     ap.add_argument('--held', action='store_true')
     ap.add_argument('--equals', action='store_true')
@@ -49,6 +51,7 @@ def main():
     ap.add_argument('--ptt-no-pulls', action='store_true', help='model lost paddle pull-ups at startup and trace CW sidetone')
     ap.add_argument('--texts', action='store_true', help='with --serve: what is printed, and the power-hold latch (PB10), as event lines')
     ap.add_argument('--main-texts', action='store_true', help='with --texts: the main screen is drawn too (slower), so its bottom line shows in the texts')
+    ap.add_argument('--lcd', action='store_true', help='with --serve: the display is drawn, and LCD prints the screen')
     ap.add_argument('--pins', action='store_true', help='with --serve: changes of the lamp/backlight/LED pins and the P33 red LED, as event lines')
     ap.add_argument('--drop', type=lambda x: int(x, 16), help='a module address to leave empty')
     ap.add_argument('--add', action='append', default=[], metavar='ADDR=FILE', help='a module put into the flash at an address')
@@ -221,6 +224,10 @@ def main():
         cable_paused = False
 
         pb10, sw, later = [1], [0], [-1]
+        lcd_last = [None]
+        if a.lcd:                                # MADCTL 0xA8 (row/column exchange) addresses columns 32..159
+            m.lcd.W = m.lcd.H = 162
+            m.lcd.ram = [[0] * 162 for _ in range(162)]
 
         def keys(c):
             if later[0] >= 0 and not pb10[0]:
@@ -290,6 +297,12 @@ def main():
                 line = ''
             if line.startswith('DTMF '):     # DTMF D123D: heard, while there is a signal
                 dtmf[:] = ['0123456789ABCD*#'.index(x) for x in line[5:].strip()]
+                line = ''
+            if line.startswith('LCD'):        # LCD: #lcd, SYSTEM_Ms's count, and 128x128 RGB565 hex, or same
+                lcd = m.lcd
+                px = b''.join(struct.pack('>128H', *lcd.ram[y][32:160]) for y in range(128))
+                print('#lcd %d %s' % (clock[0], 'same' if px == lcd_last[0] else px.hex()), flush=True)
+                lcd_last[0] = px
                 line = ''
             if line.startswith('FSK '):      # FSK hex [bad]: a packet at the BK4819's modem, as a transmitter's FIFO had it; "bad": its CRC failed
                 w = line[4:].split()          # it comes once the modem listens (REG_59 start, REG_3F), at the baud rate of REG_72, a word in 16 bits
@@ -488,7 +501,7 @@ def main():
         if a.calib:
             for n, v in (('CALIB_Present', lambda c: 1), ('CALIB_PaBias', lambda c: 40 if c.R[1] & 255 else 100), ('CALIB_PaGain', lambda c: 0x80)):
                 m.observe[sysm[n]] = lambda c, v=v: ret(v(c))
-        for n in sysm:                           # not drawn: it takes most of the time. The backlight is a pin: keep it real when pins are watched
+        for n in sysm if not a.lcd else ():      # not drawn: it takes most of the time. The backlight is a pin: keep it real when pins are watched
             if (n.startswith('ST7735S_') and not (a.pins and n == 'ST7735S_SetBacklight')) or n in ('UI_PrintString', 'UI_PrintPadded') or (n == 'UI_MainDraw' and not (a.texts and a.main_texts)):
                 m.observe[sysm[n]] = lambda c: ret()
         if a.texts:

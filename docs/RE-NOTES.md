@@ -258,10 +258,19 @@ better CW sending on the NRFB test build. The physical source of the UART bytes 
 
 The key task enters TX at 0x01E5051E: REG_51 = 0, REG_7D tweak, then mode 2.
 
-CW uses the same TX synthesizer startup, with TX audio muted and deviation off. It writes REG_52 = 0x028F and
-REG_30 = 0x0000 then 0xC1F6 to prepare with the PA gate closed. REG_30 = 0xC1FE opens the gate for a mark. Between
-marks the receive overlay restores the RX frequency with its 700 Hz offset and selects beat audio (AF BB2), including
-when the selected VFO is in FM mode.
+CW mutes TX audio, disables deviation, and writes REG_52 = 0x028F. NRF prepares with REG_30 = 0x0000 then 0xC1F6.
+NRFB powers the PLL and VCO with 0x01F0, starts calibration with 0x81F0, then switches to 0xC1F6 with the
+calibration bit held high. The programmed waits are 1 ms before calibration, 4 ms for calibration and 3 ms after
+starting the TX circuitry. Both RF paths stay off during these waits. NRFB checks REG_0C bit 9 for lock before
+selecting TX and while keyed. REG_30 = 0xC1FE opens the PA gate for a mark. Between marks the receive overlay
+restores the RX frequency with its 700 Hz offset and selects beat audio (AF BB2), including for an FM VFO.
+
+On one NRFB at 144.048 MHz with the PA off, the standard calibration locked in 96 of 120 trials. With the
+synthesizer isolated during calibration, all 120 trials reported sustained lock after the TX circuitry started.
+
+A trace on that radio recorded a final PA falling step serviced at 4.517 ms. It was due at 4 ms and exceeded the
+old 0.501 ms overrun limit. The ramp uses the elapsed timer count to select the current bias step, allowing
+about 0.75 ms of lateness. A stopped timer or a longer overrun closes the PA.
 
 ## GPIO setup (board init `sub_01E485EC`)
 

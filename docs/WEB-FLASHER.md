@@ -135,9 +135,9 @@ CHIRP, `uv5r_flasher.py`): close it first.
   was pasted, built on the page like one's own. The browser asks GitHub for the list and the files, nothing else goes there.
 - **The CPS, in Tools** (`remote.html#tools`, `cps.js`, `lib/cps.js`): channels, zones, the setting bytes, DTMF and ANI,
   the VFOs and files. It uses the page's one connection at the top: for a read or a write it borrows the cable's raw bytes
-  (115200, the protocol of `src/app/program.c`) and gives them back after, and until then nothing else sends: the
-  remote's polling, the settings rows, the keys, the apps' buttons and Listen are held off. Bluetooth cannot carry the
-  protocol yet, so the page says to use the cable; files and editing work without a connection. The channel table shows
+  (115200, the protocol of `src/app/program.c`), or the Bluetooth link, and gives them back after, and until then nothing else sends: the
+  remote's polling, the settings rows, the keys, the apps' buttons and Listen are held off. Files and editing work without a
+  connection. The channel table shows
   only the rows in view and scrolls in its own box, with the editor beside it on a wide screen and over the page on a
   phone. It writes
   only the five areas that hold them (channels `0x0000`-`0x7CFF`, VFO `0x8000`, settings `0x9000`, DTMF
@@ -146,7 +146,8 @@ CHIRP, `uv5r_flasher.py`): close it first.
   because a write at its first block empties the sector (`src/app/program.c`); a radio with older firmware refuses it and
   the page says to update the system. Nothing else above `0xA1BF`: calibration is at `0xF000`. CHIRP's generic CSV and
   the page's own backup file (the areas, base64) go both ways. `tests/cps_host.mjs` (in `make check`) runs the data and
-  the protocol against a fake cable. Not tried on a radio yet.
+  the protocol against a fake cable. A write, and a read over
+  Bluetooth, have been tried on a radio.
 - **Tools** (`remote.html#tools`, `tools.js`, `lib/settings.js`): the radio's settings and its power-on picture, by cable or
   Bluetooth. The radio lists its own settings (`!set`, `src/app/remset.h`): the page is built from that list, so it has
   what the build and the installed apps have, and a new menu row shows up with no change here. The texts under the

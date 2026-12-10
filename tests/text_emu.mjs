@@ -62,10 +62,10 @@ function openA(k, hex) {
 }
 
 class Emu extends LineLink {
-  constructor(ext) {
+  constructor(ext, more = []) {
     super();
     this.air = []; this.text = []; this.at = 0;
-    this.p = spawn('python', ['emu/boot_chain.py', '--isa', '../pi32v2-isa', '--serve', '--calib', ...(process.env.PI32V2_TOOLS ? ['--tools', process.env.PI32V2_TOOLS] : []), '--ext', ext], { stdio: ['pipe', 'pipe', 'inherit'] });
+    this.p = spawn('python', ['emu/boot_chain.py', '--isa', '../pi32v2-isa', '--serve', '--calib', ...(process.env.PI32V2_TOOLS ? ['--tools', process.env.PI32V2_TOOLS] : []), '--ext', ext, ...more], { stdio: ['pipe', 'pipe', 'inherit'] });
     createInterface({ input: this.p.stdout }).on('line', l => {
       if (l.startsWith('#fsk ')) { const [, f, pa, hex, r72, ms] = l.split(' '); this.air.push({ f: +f, pa: +pa, hex, r72: +r72, ms: +ms }); return; }
       if (l.startsWith('#text ')) this.text.push(l.slice(6));
@@ -95,18 +95,18 @@ rec.writeUInt16LE(crc(rec.subarray(0, 64)), 64);
 rec.copy(ext, 0x8010);
 mkdirSync('build/tmp', { recursive: true });
 // TEXT is an app of the apps repo since 1.0.18: on the shelf, as the Apps page puts it there
-extImage([await buildExtra('text')], FILE, ext);
+extImage([await buildExtra('text')], FILE, ext, true);   // with its data sectors: the list is kept there
 
 const r = new Emu(FILE);
 await r.cmd('ping');
 await r.cmd('events 1');
-for (const x of await r.rows()) if (x.name === 'DUAL WATCH') await putSetting(r, x.id, 0);
+for (const x of await r.rows()) if (x.name === 'WATCH MODE') await putSetting(r, x.id, 1);
 let me = (await r.row('RADIO NAME')).value;
 check(/^[A-Z]{4} [A-Z]{4} [1-9]\d$/.test(me), 'the radio has a name: ' + me);
 await r.key('MENU');                     // MENU, SYSTEM (the last before ABOUT), RADIO NAME
 await r.key('UP'); await r.key('UP');
 await r.key('MENU');
-for (let i = 0; i < 14; i++) await r.key('DOWN');
+for (let i = 0; i < 16; i++) await r.key('DOWN');   // 16: MIC GAIN is the second row of SYSTEM, under VOLUME, and AWAKE LED is under CHG SLEEP
 await r.key('MENU');
 for (let i = 0; i < 12; i++) await r.key('*');
 await r.key('2');
@@ -215,6 +215,27 @@ await r.until(() => r.text.includes('BAD CRC'), 4000, 'K5: the same packet with 
 await r.key('*');
 await r.home();
 
+// --- the list in the app's 256 bytes of the external flash (app/appdata.c): saved when it is left, loaded at the next start
+// a record: 'ADA1', its number, the app's key ('TXM1'), CRC, length, spare, then the bytes; the newest is the one
+function kept(file) {
+  const f = readFileSync(file);
+  let best = null;
+  for (let at = 0x100000; at < f.length; at += 0x1000)
+    if (f.toString('latin1', at, at + 4) === 'ADA1' && f.toString('latin1', at + 8, at + 12) === 'TXM1' && (!best || f.readUInt32LE(at + 4) - best.seq > 0))
+      best = { seq: f.readUInt32LE(at + 4), b: f.subarray(at + 20, at + 20 + f.readUInt16LE(at + 16)) };
+  if (!best) return null;
+  const out = [];
+  for (let i = 0, at = 1; i < best.b[0]; i++, at += 3 + best.b[at + 2])
+    out.push({ state: best.b[at] & 127, fresh: !!(best.b[at] & 128), text: best.b.toString('latin1', at + 3, at + 3 + best.b[at + 2]) });
+  return out;
+}
+const KEPT = 'build/tmp/text_kept.bin';
+await r.keep(KEPT);
+let list = kept(KEPT);
+const want = ['HI THERE', '73', me + ':OK', 'ABCDEABCDEABCDEABCDEABCDEFGHIJ', 'HELLO FROM A FRIEND', me + ':4711'];
+check(list && list.map(m => m.text).join('|') === want.join('|'), 'kept when left: ' + JSON.stringify(list));
+check(list && list.map(m => m.state).join() === '0,2,4,0,0,3', 'with what became of each: ' + list?.map(m => m.state));
+
 // --- the receive tone TEXT forces (CTCSS 254.1 Hz, so that the squelch stays shut and the speaker off). The channel's own comes back when
 // the app is left, however it is left, and the forced one is never saved: the saved settings are read from the external flash
 const tones = async () => {             // the receive tones of the VFO records in the saved settings: 8 digits of the frequency, then the tone
@@ -295,6 +316,21 @@ check(await tone() === '88.5', 'after the squelch 0 cases: the side\'s tone: ' +
 r.end();
 check(r.air[0].pa >> 8 === 100, `power: TEXT the side's: ${r.air[0].pa >> 8}`);
 
+const t = new Emu(KEPT, ['--texts']);
+await t.cmd('ping');
+await t.set('LAMP PRESS', 'TEXT');
+t.text = [];
+await t.key('LAMP');
+check((await t.state()).includes('app TEXT'), 'a new start: open');
+await t.wait(500);
+check(want.slice(0, 5).every(w => t.text.some(x => x.includes(w.slice(0, 18)))), 'the list is back: ' + t.text.filter(x => / 1 /.test(x)).join(' | '));
+await t.key('0');                        // cleared, and left: nothing kept
+await t.home();
+await t.keep(KEPT);
+list = kept(KEPT);
+check(list && list.length === 0, 'cleared: ' + JSON.stringify(list));
+t.end();
+
 // ------------------------------------------------------------------ AES TEXT
 const app = await buildExtra('aestext');
 console.log(`      AES TEXT: ${app.size} bytes`);
@@ -311,7 +347,7 @@ async function start(file, env = {}) {
   const e = new Emu(file);
   await e.cmd('ping');
   await e.cmd('events 1');
-  for (const x of await e.rows()) if (x.name === 'DUAL WATCH') await putSetting(e, x.id, 0);
+  for (const x of await e.rows()) if (x.name === 'WATCH MODE') await putSetting(e, x.id, 1);
   if ((await e.state()).includes(' MR ')) await e.key('VM');      // the memory is not empty any more: to the VFO
   for (const c of '435000') await e.key(c);
   await e.wait(1700);

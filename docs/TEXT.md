@@ -5,7 +5,7 @@ has been tried on a radio.
 
 | App | Where | What |
 | --- | --- | --- |
-| TEXT | `ENABLE_APP_TEXT` (on) | 5RM messages and the UV-K5 messenger (`*` changes) |
+| TEXT | an app ([`text/`](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps/tree/main/text)) from the Apps page | 5RM messages and the UV-K5 messenger (`*` changes) |
 | AES TEXT | an app ([`aestext.c`](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps/blob/main/aestext/aestext.c)) from the Apps page | **Research mode only. Do not use it without a dummy load.** Encrypted, in servers and channels |
 
 Messages start with the radio's name (MENU, SYSTEM, RADIO NAME) and a colon. A radio that has none makes one up at its first start,
@@ -26,8 +26,14 @@ two words and a number such as WILD MOTH 37. Bluetooth and BITCHAT use the same 
 | 4 | TEXT: call the others' radios first, or not (below) |
 
 In the list `<` is received, `>` is sending or sent, `=` was delivered, `!` was not. The bottom line counts sync words found
-and good and bad packets. The seven newest messages are kept while the app is open; there is no RAM to keep them longer. PTT in
-TEXT is voice on the same frequency.
+and good and bad packets. PTT in TEXT is voice on the same frequency.
+
+TEXT keeps its list in the app's 256 bytes of the external flash (app/appdata.c), so it is there when the app is opened
+again, also after the radio was off. That is as many of the seven newest as fit: all seven if they are short, at least four
+of 50 characters. The list is saved when the app is left: EXIT, the power switch, sleep or a call. If the battery is taken
+out or the radio crashes while TEXT is open, what came since it was opened is lost. The system allows one save every 5 s, so
+leaving again within 5 s of the last time keeps nothing new. A message still being sent is kept as not delivered (`!`). 0 clears the list in the flash as well. Deleting the app deletes the list. It needs system 1.0.22
+or newer. AES TEXT keeps its messages only while it is open.
 
 ## Receiving
 

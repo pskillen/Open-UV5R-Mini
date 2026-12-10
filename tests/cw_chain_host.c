@@ -10,6 +10,7 @@
 #include "radio/radio.h"
 #include "app/rf.h"
 #include "module/loader.h"
+#include "module/map.h"
 #include "app/battery.h"
 #include "store/calib.h"
 #include "store/channels.h"
@@ -22,6 +23,7 @@
 #include "board.h"
 #include "driver/bk4819.h"
 #include "driver/io.h"
+#include "variant.h"
 
 bool test_pins[128];
 static uint16_t rssi = 100, reg33, reg30, reg36;
@@ -29,6 +31,9 @@ static int amp, led_rx, led_tx;
 static BK4819_AF_t af;
 
 static uint16_t regs[128] = { [0x3D] = 0x2AAB, [0x73] = 0x4691, [0x7E] = 0x302E, [0x13] = 0x03BE };
+static uint32_t raw_clock, pll_power_at, pll_cal_at, pll_enable_at;
+static unsigned pa_gate_writes;
+static bool prep_overlap, lose_lock_on_enable;
 static int gain_writes;
 static unsigned reg_writes, beeps, cw_polls, beep_hook_calls;
 void APP_ContactPoll(void) { cw_polls++; }   /* radio.c's weak call, during the CW waits */
@@ -54,7 +59,34 @@ bool BK4819_SquelchOpen(void)
 		chip_sq = !chip_sq;
 	return chip_sq;
 }
-void BK4819_WriteRegister(uint8_t r, uint16_t v) { if (r == 0x78) reg78 = v; gain_writes += r == 0x13; reg_writes++; regs[r & 127] = v; }
+void BK4819_WriteRegister(uint8_t r, uint16_t v)
+{
+	if (r == BK4819_REG_30) {
+		uint16_t pll_cal = BK4819_REG30_PLL_VCO | BK4819_REG30_VCO_CAL;
+		bool enabling_tx = v == (BK4819_REG30_TX_ON & ~BK4819_REG30_PA_GAIN) && regs[r] == pll_cal;
+
+		if (v & BK4819_REG30_PA_GAIN)
+			pa_gate_writes++;
+		if (v == BK4819_REG30_PLL_VCO)
+			pll_power_at = raw_clock;
+		if (v == pll_cal)
+			pll_cal_at = raw_clock;
+		if (enabling_tx) {
+			pll_enable_at = raw_clock;
+			if (lose_lock_on_enable)
+				regs[BK4819_REG_0C] = 0;
+		}
+		if (v == BK4819_REG30_PLL_VCO || v == pll_cal || enabling_tx) {
+			prep_overlap |= (reg36 != 0x7F || !test_pins[PIN_RX_FRONT] ||
+			                 !(reg33 & BK4819_GPIO_RX_UHF) || (reg33 & (BK4819_GPIO_TX_VHF | BK4819_GPIO_TX_UHF)));
+		}
+	}
+	if (r == 0x78)
+		reg78 = v;
+	gain_writes += r == 0x13;
+	reg_writes++;
+	regs[r & 127] = v;
+}
 void EXTFLASH_Read(uint32_t addr, uint8_t *buf, uint32_t len) { (void)addr; while (len--) *buf++ = 0xFF; }
 int EXTFLASH_Erase4K(uint32_t addr) { (void)addr; return -1; }
 int EXTFLASH_Program(uint32_t addr, const uint8_t *buf, uint32_t len) { (void)addr; (void)buf; (void)len; return -1; }
@@ -82,7 +114,10 @@ void SYSTEM_DelayUs(uint32_t us) { (void)us; }
 void SYSTEM_WaitUs(uint32_t us) { (void)us; }
 uint16_t BK4819_ReadRegister(uint8_t r) { return r == 0x63 ? 0 : regs[r & 127]; }
 void BK4819_TxOn(void) { reg30 = 0xC1FE; }
-void BK4819_TxPrepare(void) { BK4819_WriteRegister(BK4819_REG_30, BK4819_REG30_TX_ON & ~BK4819_REG30_PA_GAIN); }
+void BK4819_TxPrepare(bool pll_only)
+{
+	BK4819_WriteRegister(BK4819_REG_30, pll_only ? BK4819_REG30_PLL_VCO : BK4819_REG30_TX_ON & ~BK4819_REG30_PA_GAIN);
+}
 void BK4819_TxMute(bool on) { (void)on; }
 static uint8_t mic_gain = 0xFF;
 void BK4819_SetMicGain(uint8_t g) { mic_gain = g; }
@@ -101,7 +136,7 @@ void BK4819_TxTonePair(uint16_t a, uint16_t b)
 void BK4819_TxTonesOff(void) { tx_tones_on = 0; tx_w1 = tx_w2 = 0; }
 void BK4819_TxMonitor(bool on) { tx_mon = on; reg30 = on ? 0xC3FA : 0xC1FE; }
 void SYSTEM_DelayMs(uint32_t ms) { delay_ms += ms; }
-static uint32_t raw_clock, raw_step = 50u;
+static uint32_t raw_step = 50u;
 static bool     clock_frozen;
 static uint32_t tps = 375000u;
 uint32_t SYSTEM_Raw(void) { return clock_frozen ? raw_clock : (raw_clock += raw_step); }   /* RADIO_SendAfsk and CW wait on it */
@@ -158,6 +193,7 @@ int main(void)
 {
 	uint8_t h;
 	uint16_t bias;
+	bool isolated = gVariantKind == SYS_KIND_NRFB;
 
 	RADIO_Init();
 	make_cal();
@@ -172,6 +208,7 @@ int main(void)
 	rssi = 60;
 	ticks(20);
 	bias = (uint16_t)(CALIB_PaBias(14552000u, POWER_LOW) << 8 | CALIB_PaGain(POWER_LOW));
+	regs[BK4819_REG_0C] = isolated ? 1u << 9 : 0;
 
 	RF_Open(&app_a);
 	CHECK(RF_Overlay(RF_OVERLAY_USB) && tuned_freq == 14404070u && amp,
@@ -182,6 +219,11 @@ int main(void)
 	CHECK(h != 0 && !strcmp(RF_Why(), "OK"), "chain: the RF layer grants CW on the calibrated channel");
 	CHECK(RF_Prepare(h) && RADIO_State() == RADIO_TX && !(regs[0x30] & BK4819_REG30_PA_GAIN),
 	      "chain: prepared through both layers, the PA still off");
+	if (isolated) {
+		CHECK(!prep_overlap && pll_cal_at - pll_power_at >= tps / 1000u &&
+		      pll_enable_at - pll_cal_at >= 4u * tps / 1000u && raw_clock - pll_enable_at >= 3u * tps / 1000u,
+		      "chain: NRFB calibrates and settles before selecting TX, both paths and the PA off");
+	}
 	CHECK(tuned_freq == 14552000u && gVfo.freq == 14404000u, "chain: TX tunes the split without changing RX");
 	beep_hook_calls = 0;
 	gRadioBeepHook = cw_beep;
@@ -214,6 +256,36 @@ int main(void)
 	clock_frozen = false;
 	CHECK(RF_Prepare(h), "chain: a new prepare can retry on the same handle");
 	RF_Release(h);
+
+	if (isolated) {
+		unsigned gates = pa_gate_writes;
+		CHECK(RF_Overlay(RF_OVERLAY_USB), "chain: reopen the overlay for a PLL fault");
+		h = RF_Request(14552000u, 0, RF_MODE_CW, 5000u);
+		regs[BK4819_REG_0C] = 0;
+		CHECK(h && !RF_Prepare(h) && !strcmp(RF_Why(), "CW PLL UNLOCKED") && pa_gate_writes == gates &&
+		      tuned_freq == 14404070u && RADIO_State() == RADIO_RX_OPEN && reg36 == 0x7F,
+		      "chain: an unlocked calibration reports why and restores CW receive");
+		regs[BK4819_REG_0C] = 1u << 9;
+		lose_lock_on_enable = true;
+		CHECK(!RF_Prepare(h) && !strcmp(RF_Why(), "CW PLL UNLOCKED") && pa_gate_writes == gates &&
+		      !(reg33 & (BK4819_GPIO_TX_VHF | BK4819_GPIO_TX_UHF)),
+		      "chain: lock is checked again after enabling the PA-off TX state");
+		lose_lock_on_enable = false;
+		regs[BK4819_REG_0C] = 1u << 9;
+		CHECK(RF_Prepare(h), "chain: lock recovered before a key request");
+		regs[BK4819_REG_0C] = 0;
+		CHECK(!RF_Key(h, true) && !strcmp(RF_Why(), "CW PLL UNLOCKED") && pa_gate_writes == gates &&
+		      gVfo.tx_freq == 14549000u,
+		      "chain: loss after preparation prevents the first PA gate write");
+		regs[BK4819_REG_0C] = 1u << 9;
+		h = RF_Request(14552000u, 0, RF_MODE_CW, 5000u);
+		CHECK(h && RF_Prepare(h) && RF_Key(h, true), "chain: a later locked mark can start");
+		regs[BK4819_REG_0C] = 0;
+		RF_Tick();
+		CHECK(!strcmp(RF_Why(), "CW PLL UNLOCKED") && !RADIO_CwActive() &&
+		      !(regs[0x30] & BK4819_REG30_PA_GAIN) && reg36 == 0x7F && gVfo.tx_freq == 14549000u,
+		      "chain: loss while keyed ends the mark with PA off and restores RX");
+	}
 
 	/* The core's own refusal text reaches the app: an erased calibration endpoint, the p3 build's message. */
 	{
