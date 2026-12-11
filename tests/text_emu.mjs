@@ -215,6 +215,7 @@ await r.key('LAMP');
 
 // --- a radio's idle noise: REG_67 reads 130 (-95 dBm) with no signal, as a radio's does (the emulator's -130 dBm is quieter than any).
 // A reply that waits for -100 dBm never goes out (B4); the app has to learn the floor.
+// Only 'answered' and 'the answer' tell TEXT 1.6 from 1.7; the later lines guard the ack path.
 r.p.stdin.write('RSSI 130\n');
 await r.wait(8000);                       // the floor is learned over a few looks
 n = r.air.length;

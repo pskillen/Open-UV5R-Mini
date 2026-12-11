@@ -55,7 +55,7 @@ def main():
     ap.add_argument('--pins', action='store_true', help='with --serve: changes of the lamp/backlight/LED pins and the P33 red LED, as event lines')
     ap.add_argument('--drop', type=lambda x: int(x, 16), help='a module address to leave empty')
     ap.add_argument('--add', action='append', default=[], metavar='ADDR=FILE', help='a module put into the flash at an address')
-    ap.add_argument('--idle-rssi', type=int, default=60, help='REG_67 (RSSI, half a dB a step, 0 is -160 dBm) with no signal: 60 is -130 dBm, a radio idles near 110-140')
+    ap.add_argument('--idle-rssi', type=int, default=60, help='REG_67 (RSSI, half a dB a step, 0 is -160 dBm) with no signal: 60 is -130 dBm, a radio idles at -107 to -90 dBm (raw 106-140)')
     ap.add_argument('--limit', type=int, default=120_000_000)
     a = ap.parse_args()
     nm = os.path.join(a.tools, 'llvm-nm')
