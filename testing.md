@@ -349,6 +349,7 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] TEXT 1.5, squelch 0 (and the monitor key): the speaker of the receiving radio is open then, and a 5RM and a K5 packet are still received (OK counts)
 - [ ] TEXT 1.6, K5 mode: a frame with a bad CRC is not shown (for example one cut short by a weak signal), a good one is
 - [ ] TEXT 1.6 and AES TEXT 2.5, dummy loads: text sent from an NRF radio to an NRFB radio and back, both ways arrive; the microphone stays silent while sending (talk into it and listen on the other radio)
+- [ ] TEXT 1.7, 5RM mode, two radios (dummy loads or a short distance, never AES TEXT): a message sent from one is acknowledged by the other, and the sent message turns `=` (delivered) on the sender. This failed before 1.7 because a real radio's idle noise (about -107 to -90 dBm) never fell under the -100 dBm the reply waited for. Try it on a quiet channel and on one with a noisy idle
 - [ ] TEXT: ready messages, reading, no answer (8 tries, then `!`), EXIT stops it, PTT talks in it, the receiver is as before after EXIT
 - [ ] Radio name: after the update the radio has one (MENU, SYSTEM, RADIO NAME), another on a second radio; the same after switching off and on
 - [ ] Radio name: changed on the radio and on the web page's Tools tab; kept after switching off; channels, settings and DTMF codes are as before

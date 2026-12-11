@@ -55,6 +55,7 @@ def main():
     ap.add_argument('--pins', action='store_true', help='with --serve: changes of the lamp/backlight/LED pins and the P33 red LED, as event lines')
     ap.add_argument('--drop', type=lambda x: int(x, 16), help='a module address to leave empty')
     ap.add_argument('--add', action='append', default=[], metavar='ADDR=FILE', help='a module put into the flash at an address')
+    ap.add_argument('--idle-rssi', type=int, default=60, help='REG_67 (RSSI, half a dB a step, 0 is -160 dBm) with no signal: 60 is -130 dBm, a radio idles at -107 to -90 dBm (raw 106-140)')
     ap.add_argument('--limit', type=int, default=120_000_000)
     a = ap.parse_args()
     nm = os.path.join(a.tools, 'llvm-nm')
@@ -285,6 +286,9 @@ def main():
             if line.startswith('RX '):       # RX 1: a strong signal at the BK4819, RX 0: none, RX f: on f (10 Hz) only
                 signal[0] = int(line[3:])
                 line = ''
+            if line.startswith('RSSI '):     # RSSI n: REG_67 with no signal from now on (see --idle-rssi)
+                idle_rssi[0] = int(line[5:])
+                line = ''
             if line.startswith('BATT '):     # BATT 694: the battery's ADC result, 10.875 mV a step. BATT 540 3000 600: 540 for 3000 looks, then 600
                 batt = [int(x) for x in line[5:].split()] + [0, 0]
                 def adc(base, b=batt):
@@ -452,6 +456,8 @@ def main():
                 pk['due'] += 1
             pk['done'] = pk['due'] == len(pk['w'])
 
+        idle_rssi = [a.idle_rssi]
+
         def bk_read(c):
             fsk_catch()
             if c.R[0] == 0x0C and (fsk_there() or bk.get(0x59, 0) & 0x800):
@@ -461,7 +467,7 @@ def main():
             if c.R[0] in (0x0C, 0x67):
                 f = bk.get(0x38, 0) | bk.get(0x39, 0) << 16
                 heard = bk.get(0x30, 0) and signal[0] in (1, f)
-                return ret({0x0C: 2, 0x67: 180}[c.R[0]] if heard else {0x0C: 0, 0x67: 60}[c.R[0]])
+                return ret({0x0C: 2, 0x67: 180}[c.R[0]] if heard else {0x0C: 0, 0x67: idle_rssi[0]}[c.R[0]])
             if c.R[0] == 0x5F and pk and pk['t0'] is not None:
                 v = pk['fifo'].pop(0) if pk['fifo'] else 0      # an empty FIFO reads 0
                 return ret(v)

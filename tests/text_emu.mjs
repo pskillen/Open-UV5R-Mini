@@ -212,6 +212,30 @@ check(list && list.map(m => m.state).join() === '0,2,4,0,0,3', 'with what became
 
 // The list above was saved on the leave. These packets come after that snapshot.
 await r.key('LAMP');
+
+// --- a radio's idle noise: REG_67 reads 130 (-95 dBm) with no signal, as a radio's does (the emulator's -130 dBm is quieter than any).
+// A reply that waits for -100 dBm never goes out (B4); the app has to learn the floor.
+// Only 'answered' and 'the answer' tell TEXT 1.6 from 1.7; the later lines guard the ack path.
+r.p.stdin.write('RSSI 130\n');
+await r.wait(8000);                       // the floor is learned over a few looks
+n = r.air.length;
+r.hear(seal5(77, 21, 0, 1, 'NOISY AIR'));
+await r.until(() => r.air.length > n, 6000, 'idle at -95 dBm: answered');
+a = open5(r.air.at(-1).hex);
+check(a && a.total === 0 && a.to === 77 && a.re === 21, 'idle at -95 dBm: the answer: ' + JSON.stringify(a));
+await r.key('2');
+await r.key('MENU');                     // OK, sent
+n = r.air.length;
+await r.until(() => r.air.length > n, 8000, 'idle at -95 dBm: sent');
+const sm = open5(r.air.at(-1).hex);
+check(sm && sm.text === me + ':OK', 'idle at -95 dBm: the message: ' + JSON.stringify(sm));
+r.hear(seal5(77, sm.id, 0, 0, [sm.from, sm.id]));
+await r.until(() => r.text.filter(x => x.includes('DELIVERED')).length > 1, 6000, 'idle at -95 dBm: delivered');
+n = r.air.length;
+await r.wait(3500);
+check(r.air.length === n, 'idle at -95 dBm: not sent again after the ack');
+r.p.stdin.write('RSSI 60\n');
+
 // --- under a signal: a packet comes with a carrier, the squelch opens and the radio is in RX_OPEN for all of it. The modem's FIFO holds
 // 8 words and the packet is 16: an app that reads only while the squelch is shut (TEXT 1.4) loses words and the packet fails (gap B1)
 r.p.stdin.write('RX 1\n\n');
