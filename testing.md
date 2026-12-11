@@ -347,8 +347,8 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
   - [ ] a call from another radio that opens TEXT (or one while TEXT is open): TEXT may open again by itself. EXIT as often as it takes to reach the main screen, then look: 88.5
   - [ ] power off with TEXT open, then power on: the main screen shows 88.5 and it stays after another power cycle (never 254.1)
 - [ ] TEXT 1.5, squelch 0 (and the monitor key): the speaker of the receiving radio is open then, and a 5RM and a K5 packet are still received (OK counts)
-- [ ] TEXT 1.4, K5 mode: a frame with a bad CRC is not shown (for example one cut short by a weak signal), a good one is
-- [ ] TEXT 1.4 and AES TEXT 2.5, dummy loads: text sent from an NRF radio to an NRFB radio and back, both ways arrive; the microphone stays silent while sending (talk into it and listen on the other radio)
+- [ ] TEXT 1.6, K5 mode: a frame with a bad CRC is not shown (for example one cut short by a weak signal), a good one is
+- [ ] TEXT 1.6 and AES TEXT 2.5, dummy loads: text sent from an NRF radio to an NRFB radio and back, both ways arrive; the microphone stays silent while sending (talk into it and listen on the other radio)
 - [ ] TEXT: ready messages, reading, no answer (8 tries, then `!`), EXIT stops it, PTT talks in it, the receiver is as before after EXIT
 - [ ] Radio name: after the update the radio has one (MENU, SYSTEM, RADIO NAME), another on a second radio; the same after switching off and on
 - [ ] Radio name: changed on the radio and on the web page's Tools tab; kept after switching off; channels, settings and DTMF codes are as before
