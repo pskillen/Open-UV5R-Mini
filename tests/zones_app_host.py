@@ -3,8 +3,12 @@
 
 Every golden vector in tests/vectors/ (the table, and the scan-set and order blocks the system does not read) and
 the header mutations from the upstream comparison: byte 7, a byte in 10-61, the name flags, and the rejects.
-The app's usable count and ZONES_Check's count must be the same on every case. The three mutations his reader
-accepts (byte 7, byte 20, name flags) must be accepted by both; the rest of that list must be refused by both.
+The app's whole answer and ZONES_Check must agree on every case: the status (no table, a bad table, a good
+one, or a good table with no zones), the count, and, when the table is good, every name and every member
+bitmap. The three mutations his reader accepts (byte 7, byte 20, name flags) must be accepted by both; the
+rest of that list must be refused by both. A count of 25 with valid names, a name byte of 0x1F, 0x7F or
+0x80, an all-FF sector and a count of 0 are checked on their own, so a reader that only compares counts
+cannot pass.
 
 Skips when the apps checkout is not there (UV5R_APPS, or ../UV-5R-Mini-Apps next to this repo).
 
@@ -24,7 +28,7 @@ import zones_host as zh  # noqa: E402
 APPS = os.environ.get('UV5R_APPS') or os.path.join(os.path.dirname(ROOT), 'UV-5R-Mini-Apps')
 APP = os.path.join(APPS, 'zones')
 VEC = os.path.join(ROOT, 'tests', 'vectors')
-T_OK = 3
+T_NO, T_NONE, T_BAD, T_OK = 0, 1, 2, 3
 
 fails = 0
 
@@ -82,6 +86,9 @@ def system_lib():
     read = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32)
     lib.zones_host_read.argtypes = [read]
     lib.ZONES_Check.restype = ctypes.c_uint
+    lib.ZONES_Name.argtypes = [ctypes.c_uint, ctypes.c_char_p]
+    lib.ZONES_Has.argtypes = [ctypes.c_uint, ctypes.c_uint]
+    lib.ZONES_Has.restype = ctypes.c_bool
 
     def read_flash(a, buf, n):
         ctypes.memmove(buf, bytes(zh.FLASH[a:a + n]), n)
@@ -91,22 +98,61 @@ def system_lib():
     return lib
 
 
-def app_count(exe, sec):
+def app_read(exe, sec):
     s = Session(exe)
     s.q('sector ' + bytes(sec).hex())
     p = s.q('check').split()
-    s.close()
     state, n = int(p[1]), int(p[2])
-    return (n if state == T_OK else 0), state
+    zones = []
+    for _ in range(n):
+        name, bits = s.p.stdout.readline().split()[1:]
+        zones.append((bytes.fromhex(name).decode('latin1'), bytes.fromhex(bits)))
+    s.close()
+    return state, zones
+
+
+def expect_state(sec, sys_n):
+    """ZONES_Check returns 0 for no table, a bad table and a count of 0. The header says which."""
+    if sys_n:
+        return T_OK
+    h = bytes(sec[:64]).ljust(64, b'\xff')
+    if h == b'\xff' * 64:
+        return T_NONE
+    slots = h[8] | (h[9] << 8)
+    if h[:4] == b'MMZ1' and h[4] == 1 and h[5] == 0 and not h[6] and slots == 999 \
+            and zh.crc16(h[:62]) == (h[62] | (h[63] << 8)):
+        return T_NO
+    return T_BAD
+
+
+def sys_members(lib, z):
+    m = bytearray(125)
+    for n in range(999):
+        if lib.ZONES_Has(z, n):
+            m[n >> 3] |= 1 << (n & 7)
+    return bytes(m)
 
 
 def agree(exe, lib, what, sec, want=None):
-    zh.FLASH[0xC000:0xD000] = bytes(sec).ljust(0x1000, b'\xff')[:0x1000]
+    blob = bytes(sec)
+    if len(blob) < 0x1000:
+        blob = blob.ljust(0x1000, b'\xff')
+    zh.FLASH[0xC000:0xC000 + len(blob)] = blob
+    if len(blob) < 0x2000:
+        zh.FLASH[0xC000 + len(blob):0xE000] = b'\xff' * (0x2000 - len(blob))
     sys_n = lib.ZONES_Check()
-    app_n, state = app_count(exe, zh.FLASH[0xC000:0xD000])
-    ok(app_n == sys_n and (want is None or sys_n == want),
-       '%s: app %d (state %d), system %d%s' % (what, app_n, state, sys_n,
-                                                '' if want is None else ', want %d' % want))
+    state, zones = app_read(exe, blob)
+    app_n = len(zones) if state == T_OK else 0
+    want_state = expect_state(blob, sys_n)
+    ok(app_n == sys_n and state == want_state and (want is None or sys_n == want),
+       '%s: app %d (state %d, want state %d), system %d%s' % (
+           what, app_n, state, want_state, sys_n, '' if want is None else ', want %d' % want))
+    if state == T_OK and state == want_state:
+        for i in range(sys_n):
+            b = ctypes.create_string_buffer(13)
+            lib.ZONES_Name(i, b)
+            ok(i < len(zones) and zones[i][0] == b.value.decode('latin1') and zones[i][1] == sys_members(lib, i),
+               '%s: zone %d name and members' % (what, i))
 
 
 def recrc():
@@ -163,6 +209,15 @@ def main():
             zh.FLASH[addr] = zh.FLASH[addr] | val if addr == 0xC47C else val
             recrc()
         agree(exe, lib, 'mut: ' + what, zh.FLASH[0xC000:0xD000], want)
+
+    for val, what in ((0x1F, 'name byte 0x1F'), (0x7F, 'name byte 0x7F'), (0x80, 'name byte 0x80')):
+        fresh()
+        zh.FLASH[0xC200] = val
+        recrc()
+        agree(exe, lib, 'mut: ' + what, zh.FLASH[0xC000:0xD000], 0)
+    zh.FLASH[0xD000:0xE000] = b'\xff' * 0x1000
+    zh.table([('Z%02d' % i, [i]) for i in range(25)])
+    agree(exe, lib, 'mut: 25 zones, otherwise valid', bytes(zh.FLASH[0xC000:0xD080]), 0)
 
     agree(exe, lib, 'blank sector', b'\xff' * 0x1000, 0)
     zh.table([])

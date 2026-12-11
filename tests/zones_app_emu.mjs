@@ -8,6 +8,8 @@
 //   screen 2 lists the members and MENU puts the side on one
 //   on a VFO the pick is refused
 //   with no table the app says so
+//   a table that fails a check says ZONE TABLE IS BAD
+//   a pick on side B moves side B and leaves side A as it was
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -177,6 +179,43 @@ check(await until(r, /^NO ZONES$/) && shows(r, /^WRITE ZONES WITH THE$/) && show
   'no table: NO ZONES, WRITE ZONES WITH THE, CPS OR CODEPLUG');
 await r.key('EXIT');
 check((await r.state()).includes('screen MAIN'), 'EXIT leaves the message');
+r.end();
+
+// ----------------------------------------------------------------------------------- a bad table
+const broken = seed(true);
+broken[0xC03E] ^= 1;
+r = await boot(broken);
+await r.set('= PRESS', 'ZONES');
+await open(r);
+check(await until(r, /^ZONE TABLE IS BAD$/) && shows(r, /^WRITE IT AGAIN$/),
+  'a bad table: ZONE TABLE IS BAD, WRITE IT AGAIN: ' + [...new Set(r.texts)].filter(t => /ZONE|WRITE|BAD/.test(t)).join(' | '));
+await r.key('EXIT');
+check((await r.state()).includes('screen MAIN'), 'EXIT leaves the bad table');
+r.end();
+
+// ----------------------------------------------------------------------------------- a pick on side B, side A unchanged
+r = await boot(seed(true));
+await r.set('= PRESS', 'ZONES');
+await r.key('AB');
+await r.key('VM');
+check(await r.mr() === 0, 'side B is in channel mode');
+await open(r);
+check(await until(r, /^SIDE B ZONE$/), 'the title is SIDE B ZONE');
+check(await until(r, /ALL CHANNELS/), 'side B\'s list is up');
+await r.key('DOWN');
+await r.key('DOWN');
+await r.key('DOWN');                       // ALL, ALPHA, BRAVO, CHARLIE
+await r.key('MENU');
+await r.wait(800);
+check((await r.state()).includes('screen MAIN') && await r.mr() === 20,
+  `MENU on CHARLIE leaves side B on its first channel (${await r.mr()})`);
+await r.wait(500);
+await r.save('build/tmp/zones_app_sideb.bin');
+const sideb = readFileSync('build/tmp/zones_app_sideb.bin');
+check(sideb[0xA90E] === 0 && sideb[0xA90F] === 3 && sideb[0xA910] === 0x5A,
+  `zone A is unchanged and zone B is CHARLIE (${sideb[0xA90E]}, ${sideb[0xA90F]}, mark ${sideb[0xA910]})`);
+await r.key('AB');
+check(await r.mr() < 0, `side A is still on VFO (${await r.mr()})`);
 r.end();
 
 console.log(bad ? `FAIL: ${bad}` : 'zones_app_emu: all passed');
