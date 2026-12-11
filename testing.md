@@ -545,6 +545,18 @@ Needs a zone table in the radio (MM9PDY's MMZ1 format, written over the programm
 - [ ] A table written over the old one: the radio offers the new zones; a side that was in a zone keeps its zone number, so check that it is the zone you expect
 - [ ] After a table is cut off while Studio writes it: MENU, SCAN says NO ZONES and both sides are in ALL CHANNELS
 
+## ZONES app
+
+Install ZONES from the Apps page on a system that has the zone table (SYS_FEATURE_ZONE). The radio needs a zone table written over the cable. Try both kinds, NRF and NRFB.
+
+- [ ] ZONES installs, and BUTTON MAP lists it. A key set to ZONES opens the list
+- [ ] The title is SIDE A ZONE or SIDE B ZONE, for the side that was selected on the main screen. No key in the app changes side
+- [ ] MENU on a zone puts that side in the zone and leaves. UP, DOWN and the channel scan stay in the zone
+- [ ] V/M on a zone lists its channels. MENU on one leaves the side on that channel, still in the zone
+- [ ] The zone is still selected after the radio was off
+- [ ] On a VFO, MENU does not set a zone: the screen says that side is on VFO
+- [ ] With no zone table, the screen says NO ZONES
+
 ## CPS (Tools, channels)
 
 - [ ] One connection: connect by cable at the top, then Read radio; with nothing connected the page says to connect there, and a file still opens and edits
