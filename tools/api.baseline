@@ -277,3 +277,4 @@ table SYS_FEATURE_STORE 6 1 2 12 size rev load save
 table SYS_FEATURE_LIGHT 7 1 3 16 size rev flashlight backlight led
 table SYS_FEATURE_LAUNCH 8 1 2 12 size rev open read
 table SYS_FEATURE_MEMORY 9 1 2 12 size rev save remove
+table SYS_FEATURE_ZONE 10 1 2 12 size rev get set

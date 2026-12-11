@@ -261,7 +261,7 @@ round those checks, so don't. You are the one who is on the air.
 
 `SYS_Feature` gives one of these tables, or 0 where the system has not got it: check it, and let the app run without it.
 Each member is called through the pointer, as the examples do. The tables are in `app/input.h`, `app/serial.h`,
-`app/io.h` (IO and PERF), `app/rf.h` (RF), `app/appdata.h` (store) and `app/light.h` (lights); `app/userapp.h` includes
+`app/io.h` (IO and PERF), `app/rf.h` (RF), `app/appdata.h` (store), `app/light.h` (lights) and `app/zone.h` (zones); `app/userapp.h` includes
 all but `app/rf.h`, which an **APP_RF** app includes itself. The examples assume these, each 0 on a system without the table:
 
 ```c
@@ -277,6 +277,7 @@ const StorageFeature_t *st   = (const StorageFeature_t *)SYS_Feature(SYS_FEATURE
 const LightFeature_t   *light = (const LightFeature_t *)SYS_Feature(SYS_FEATURE_LIGHT, LIGHT_FEATURE_REV);
 const LaunchFeature_t  *launch = (const LaunchFeature_t *)SYS_Feature(SYS_FEATURE_LAUNCH, LAUNCH_FEATURE_REV);
 const MemoryFeature_t  *mem   = (const MemoryFeature_t *)SYS_Feature(SYS_FEATURE_MEMORY, MEMORY_FEATURE_REV);
+const ZoneFeature_t    *zone  = (const ZoneFeature_t *)SYS_Feature(SYS_FEATURE_ZONE, ZONE_FEATURE_REV);
 ```
 
 The full behaviour of a table is under [Features an app can do without](#features-an-app-can-do-without).
@@ -314,6 +315,8 @@ The full behaviour of a table is under [Features an app can do without](#feature
 | `light` | `flashlight` | on or off: PB6, the LAMP light | `light->flashlight(true);` |
 | `light` | `backlight` | on or off: PB7, the LCD light; no brightness | `light->backlight(false);` |
 | `light` | `led` | red and green, each on or off (PR0, PB9) | `light->led(true, true);` |
+| `zone` | `get` | the side's zone (0 is A, 1 is B): 0 all channels, 1 to the count; 0 if the side is neither | `unsigned z = zone->get(0);` |
+| `zone` | `set` | the selected side into that zone; false, and nothing changed, when there are no zones, the side shows a VFO, the number is past the count, or the zone has no filled channel | `zone->set(z);` |
 
 ## The interface, and what a system promises
 
@@ -370,6 +373,7 @@ can check for it and do without at run time — but what that takes to *install*
 | 7 | `LightFeature_t` (`app/light.h`) | the flashlight, the LCD backlight and the red/green LEDs, driven directly |
 | 8 | `LaunchFeature_t` (`app/launch.h`) | open another app and hand it a message |
 | 9 | `MemoryFeature_t` (`app/memory.h`) | save and remove memory channels |
+| 10 | `ZoneFeature_t` (`app/zone.h`) | which zone each side is in, and set the selected side's |
 
 Every table starts with its own `size` and `rev` (both `uint16_t`), and members are only ever added at the end: an app
 compares `f->size` with the end of the members it uses (the `offsetof` of the last one plus its size, as
@@ -510,6 +514,18 @@ app. EXIT in that app goes back to the radio, not to the sender. A message is re
 
 Both are false for a frequency that cannot be saved, on a system built without saving, and while the radio transmits
 or is being programmed. Each call erases a flash sector: save when the user asks, not in a loop.
+
+### Zones
+
+`SYS_FEATURE_ZONE` (`ZoneFeature_t`, `app/zone.h`). The app reads the zone names and which channels are in each zone
+from the flash itself. This table does not list them.
+
+- `get(side)` is side 0 (A) or 1 (B). 0 means all channels, and 1 up to the count is that zone. Any other side reads as 0.
+- `set(zone)` sets the selected side only, as MENU, SCAN, ZONE does. It is false, and changes nothing, when the radio
+  has no zones, that side shows a VFO, `zone` is past the count, or the zone has no filled channel. When the side's
+  channel is not in the zone, the side moves to the next filled member. The choice is saved the same way as the menu's.
+
+Switch sides on the main screen before setting the other side.
 
 ### What happens when an app goes
 

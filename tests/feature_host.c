@@ -16,6 +16,7 @@
 #include "app/light.h"
 #include "app/memory.h"
 #include "app/rf.h"
+#include "app/zone.h"
 #include "app/serial.h"
 #include "module/feature.h"
 
@@ -64,6 +65,11 @@ int LAUNCH_Read(void *b, uint8_t m, char *f) { (void)b; (void)m; (void)f; return
 bool APP_MemorySave(uint16_t n, const Channel_t *c) { (void)n; (void)c; return false; }
 bool APP_MemoryRemove(uint16_t n) { (void)n; return false; }
 
+/* app/app.c's: each side's zone. The rules are in app.c, which this harness does not build. */
+static unsigned s_zone_side, s_zone_set;
+unsigned APP_Zone(unsigned side) { s_zone_side = side; return 0; }
+bool APP_ZoneSet(unsigned zone) { s_zone_set = zone; return false; }
+
 /* app/light.c's: this test asks what SYS_Feature hands out, not what the lamps do (tests/feature_host.py builds
  * the table; the drivers are the firmware's) */
 static bool s_lamp, s_back, s_red, s_green;
@@ -88,6 +94,7 @@ int main(void)
 
 	const StorageFeature_t *st = SYS_Feature(SYS_FEATURE_STORE, APPDATA_FEATURE_REV);
 	const LightFeature_t *li = SYS_Feature(SYS_FEATURE_LIGHT, LIGHT_FEATURE_REV);
+	const ZoneFeature_t *zn = SYS_Feature(SYS_FEATURE_ZONE, ZONE_FEATURE_REV);
 
 	ok(SYS_Feature(99, 0) == 0, "an id the system has not got: NULL");
 	ok(SYS_Feature(SYS_FEATURE_INPUT, INPUT_FEATURE_REV + 1) == 0, "a revision newer than this system's: NULL");
@@ -113,6 +120,12 @@ int main(void)
 	ok(li && (li->backlight(false), !s_back), "and off");
 	ok(li && (li->led(true, true), s_red && s_green), "both LEDs through one call");
 	ok(li && (li->led(false, false), !s_red && !s_green), "and both off");
+
+	ok(zn && zn->size == sizeof(ZoneFeature_t) && zn->rev == ZONE_FEATURE_REV,
+	   "the zone feature, at its revision and size");
+	ok(SYS_Feature(SYS_FEATURE_ZONE, ZONE_FEATURE_REV + 1) == 0, "a newer zone revision: NULL");
+	ok(zn && zn->get(1) == 0 && s_zone_side == 1, "the table's get is the system's APP_Zone");
+	ok(zn && zn->set(3) == false && s_zone_set == 3, "and its set is the system's APP_ZoneSet");
 
 	/* the table is the open app's, like the core's own functions */
 	INPUT_Tick(10, KEY_INVALID, 0, 0);
