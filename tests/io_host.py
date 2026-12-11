@@ -79,6 +79,7 @@ def main():
         'table SYS_FEATURE_LIGHT 7 1 3 16 size rev flashlight backlight led',
         'table SYS_FEATURE_LAUNCH 8 1 2 12 size rev open read',
         'table SYS_FEATURE_MEMORY 9 1 2 12 size rev save remove',
+        'table SYS_FEATURE_ZONE 10 1 2 12 size rev get set',
     ], 'api.baseline: every table is recorded, with every field in order')
     ok('sizeof(IoFeature_t) == 32' in read('src', 'module', 'abi.h'),
        'abi.h: the layout an app reads is pinned at build time')
