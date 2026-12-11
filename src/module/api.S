@@ -422,6 +422,8 @@
 	goto APP_TimerGet
 	.balign 4
 	goto BK4819_SetFrequency
+	.balign 4
+	goto RADIO_TxPitch
 /* a function this build leaves out: a module calling it gets 0 back */
 	.section .text.api_none,"ax"
 	.weak APPS_FormatMhz
@@ -842,5 +844,7 @@ SYS_Feature:
 APP_TimerGet:
 	.weak BK4819_SetFrequency
 BK4819_SetFrequency:
+	.weak RADIO_TxPitch
+RADIO_TxPitch:
 	r0 = 0
 	rts

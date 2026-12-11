@@ -28,6 +28,9 @@ typedef struct {
 
 bool LAUNCH_To(const char *name, const void *msg, uint8_t len);
 int  LAUNCH_Read(void *buf, uint8_t max, char *from);
+/* BUTTON MAP's shortcut n (from 1) of the app of that id, which the core opens next: read() gives it the one byte n,
+ * from "". */
+void LAUNCH_Shortcut(uint8_t id, uint8_t n);
 /* The core's side (app.c): an app is opening; and after one has closed, the app to open next, 0 for none. */
 void LAUNCH_Opening(const AppDef_t *a);
 const AppDef_t *LAUNCH_Next(void);

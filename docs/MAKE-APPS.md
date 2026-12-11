@@ -157,12 +157,61 @@ There is no `printf`; `malloc` and `free` are the app's own heap (see [The app i
 | --- | --- | --- |
 | `KEY_Digit(k)` | 0 to 9, or -1 for another key | `int d = KEY_Digit(k); if (d >= 0) ...` |
 
+### The help page
+
+The last text of `USER_APP` is what the flashlight key held shows. The radio draws it as a table that UP and DOWN
+scroll. Write it the same way in every app:
+
+```c
+USER_APP("MYAPP", enter, key, tick, leave,
+         "MENU  START / STOP
+"
+         "UP/DN  TUNE
+"
+         "4 6  TRANSPOSE
+"
+         "HOLD 0  RESET
+"
+         "EXIT  LEAVE
+"
+         "NEEDS THE RX WIRE");
+```
+
+| Rule | Detail |
+| --- | --- |
+| One action a line | the key names, two spaces, what it does |
+| Key names | `0` to `9`, ranges (`1-8`), `*` `#` `=` `F` `A/B` `V/M` `MENU` `EXIT` `UP` `DN` `DOWN` `UP/DN` `LAMP` `PTT`, with `HOLD` or `TAP` before them, `X2` for twice |
+| Length | up to 11 characters of action fit on one row; longer ones wrap |
+| Notes | a line that does not start with a key name goes across the table, up to 20 characters a row |
+| Continuation | a line that starts with a space continues the one before it |
+
+The radio adds `#` (F) and `LAMP` (light) at the end, then the BUTTON MAP buttons that open this app. Do not list them.
+
+### Shortcuts for BUTTON MAP
+
+An app can offer actions of its own to the radio's buttons:
+
+```c
+#define APP_SHORTCUTS "PLAY,STOP"     // up to 4 names in capitals, 1 to 12 characters each
+
+static void enter(void)
+{
+	if (APP_Shortcut() == 1)          // 1: PLAY, 2: STOP, 0: opened another way
+		start_playing();
+}
+```
+
+BUTTON MAP then lists `YOURAPP`, `YOURAPP PLAY` and `YOURAPP STOP`. A button set to a shortcut opens the app, and
+`APP_Shortcut()` says which one; call it once, in `enter()`. An app with `APP_MODE`, `APP_MODES` or `APP_RF` cannot
+have shortcuts. A system from before this opens the app and gives 0.
+
 ### Time and sound
 
 | Call | What it does | Example |
 | --- | --- | --- |
 | `gAppsUptimeMs` | milliseconds since power-on | `if (gAppsUptimeMs >= s_next) { s_next = gAppsUptimeMs + 500; ... }` |
 | `RADIO_Beep(hz, ms)` | a beep | `RADIO_Beep(1200, 60);` |
+| `RADIO_TxPitch(hz1, hz2)` | while the app transmits: two pitches on the channel, microphone out, heard on the speaker; 0 is silence on that one. Stays until `RADIO_EndTx` | `RADIO_TxPitch(440, 554);` |
 | `BATTERY_Percent()` | 0 to 100 | `int pct = BATTERY_Percent();` |
 
 ### The receiver
@@ -181,7 +230,7 @@ Frequencies are in 10 Hz: `14552000` is 145.520 MHz. The level in dBm is `raw / 
 | `RADIO_ProbeRssi(f, 10000)` | borrowed: tunes to `f`, waits 10,000 µs, reads the level | `int raw = RADIO_ProbeRssi(14550000, 10000);` |
 | `RADIO_ProbeListen(f)` | borrowed: plays `f`; 0 is silence | `RADIO_ProbeListen(14550000);` |
 | `RADIO_ProbeLevel()` | the level where `RADIO_ProbeListen` tuned | `int raw = RADIO_ProbeLevel();` |
-| `BK4819_SetFrequency(f)` | for an app that sets the chip itself: writes the frequency to REG_38 and REG_39, the same two writes the system makes (the band and the rest of the tuning are the app's own) | `BK4819_SetFrequency(14550000);` |
+| `BK4819_SetFrequency(f)` | for an app that sets the chip itself: applies the radio's crystal trim (calibration byte `0xF216`, up to 4 parts in a million) to the frequency, then writes it to REG_38 and REG_39, the same two writes the system makes (the band and the rest of the tuning are the app's own) | `BK4819_SetFrequency(14550000);` |
 
 ### Transmitting
 
@@ -641,7 +690,7 @@ The jump table is append-only. To add one:
 ## Frozen calls
 
 These can be used by any app. What they do not have is a promise: their arguments or behaviour may change in a
-later major version of the interface. The 179 names below are frozen; the other 32 exports, named above, are kept
+later major version of the interface. The 179 names below are frozen; the other 33 exports, named above, are kept
 as they are. No function is removed, and API_MAJOR is still 1.
 
 - `APPS_PutInt`, `APP_AprsConf`, `APP_Channel`, `APP_ChannelMode`, `APP_ChannelName`, `APP_CopySave`

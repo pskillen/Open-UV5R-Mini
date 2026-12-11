@@ -22,6 +22,11 @@ A channel name too long for one line goes on two.
 
 ![A long channel name on B](img/main_names_rx.png)
 
+## The LEDs
+
+The green LED is on while a signal is open and the red one while the radio transmits. A sleeping radio
+flashes the red LED every 5 s. With AWAKE LED on, an awake radio flashes the green one every 5 s.
+
 ## The status bar
 
 The bar across the top holds the state of the radio: volume, squelch, dual watch, scan, the lamp, a
@@ -37,6 +42,9 @@ switched on.
 The bottom line is where the radio talks to you. It shows the RX and TX timers (`TX 0:42`, `RX 0:05`),
 DTMF digits heard above the key help, Morse read live during receive (`CW CQ CQ`), and the reason when
 PTT is refused (`NO TX: NOT HAM BAND`, `RX ONLY CHANNEL`, `TX TIME OUT` and so on).
+
+While you transmit, a level bar for the microphone sits to the right of the TX timer. It follows MIC GAIN.
+MIC METER in the TRANSMIT section turns it off.
 
 A side with nothing on it shows how long ago it was last heard: `42S` in green, then minutes and hours.
 The radio keeps the last 48 channels and frequencies heard until it is switched off, and the HEARD app

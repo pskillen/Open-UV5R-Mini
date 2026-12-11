@@ -44,6 +44,17 @@ extern const AppDef_t APP_USER;
 
 /* The app itself, once, at the end of the file: its name in the menu (capitals, 12 characters at most), its four
  * functions, and the help page the flashlight key held shows (lines of up to 21 characters, "\n" between them). */
+/* #define APP_SHORTCUTS "PLAY,STOP" (up to 4 names; not with APP_MODE or APP_RF): BUTTON MAP lists "YOURAPP PLAY" and
+ * a key set to it opens the app. APP_Shortcut(), called once in enter(), says which: 1 the first name, 0 none. */
+static inline int APP_Shortcut(void)
+{
+	const LaunchFeature_t *l = (const LaunchFeature_t *)SYS_Feature(SYS_FEATURE_LAUNCH, LAUNCH_FEATURE_REV);
+	char from[LAUNCH_NAME_LEN];
+	uint8_t n = 0;
+
+	return l && l->read(&n, 1, from) == 1 && !from[0] ? n : 0;
+}
+
 #define USER_APP(name, enter, key, tick, leave, help) \
 	_Static_assert(sizeof(name) >= 2 && sizeof(name) <= 13, "the app's name: 1 to 12 characters"); \
 	const AppDef_t APP_USER = { name, enter, key, tick, leave, false, false, help, 0 }

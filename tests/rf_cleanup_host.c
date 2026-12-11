@@ -57,6 +57,8 @@ const char *RADIO_CwTxRefusalAt(uint32_t f) { (void)f; return "NO CW: CALIB FF";
 bool RADIO_CwPrepare(void) { return false; }
 bool RADIO_CwKeyTx(bool on) { (void)on; return false; }
 bool RADIO_CwActive(void) { return false; }
+bool RADIO_CwCheckPll(void) { return true; }
+bool RADIO_CwPllFault(void) { return false; }
 bool PROGRAM_Busy(void) { return false; }
 bool UPD_Busy(void) { return false; }
 bool REMSET_Busy(void) { return false; }

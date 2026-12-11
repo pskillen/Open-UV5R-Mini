@@ -127,7 +127,14 @@ def main():
     lib = ctypes.CDLL(dll)
     read = ctypes.CFUNCTYPE(None, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint8), ctypes.c_uint32)
     lib.zones_host_read.argtypes = [read]
-    cb = read(lambda a, buf, n: ctypes.memmove(buf, bytes(FLASH[a:a + n]), n) and None)
+    reads = 0
+
+    def read_flash(a, buf, n):
+        nonlocal reads
+        reads += 1
+        ctypes.memmove(buf, bytes(FLASH[a:a + n]), n)
+
+    cb = read(read_flash)
     lib.zones_host_read(cb)
     bad = 0
 
@@ -162,6 +169,13 @@ def main():
     table([])
     check('a table with no zones', lib.ZONES_Check(), 0)
     vectors(lib, check)
+
+    channels([0])
+    table([('DELETED', range(1, 999))])
+    check('zone with deleted members is valid', lib.ZONES_Check(), 1)
+    reads = 0
+    check('zone with only deleted members', lib.ZONES_Next(0, -1, 1), -1)
+    check(f'zone lookup read budget ({reads:,} reads)', reads <= 2 * 999, True)
     print('ALL OK' if not bad else '%d FAILED' % bad)
     sys.exit(1 if bad else 0)
 

@@ -30,12 +30,13 @@
 #define REASON_UNPREPARED 18u
 #define REASON_CW     19u
 #define REASON_SERIAL 20u
+#define REASON_CW_PLL 21u
 
 static const char *const WHY[] = {
 	"OK", "NO APP", "NOT APP_RF", "RADIO HELD", "CORE HAS RADIO", "PIN OR WIRE HELD", "NO SUCH POWER",
 	"MODE UNDECIDED", "TIME UNDECIDED", "BAND REFUSED", "RADIO TAKEN", "TIMEOUT", "TONE UNDECIDED",
 	"OVERLAY UNDECIDED", "BATTERY LOW", "KEYS LOCKED", "CABLE ACTIVE", "CHANNEL BUSY", "NOT PREPARED",
-	"CW NOT ALLOWED", "SERIAL WAIT",
+	"CW NOT ALLOWED", "SERIAL WAIT", "CW PLL UNLOCKED",
 };
 #define WHY_COUNT (sizeof WHY / sizeof WHY[0])
 
@@ -210,6 +211,11 @@ void RF_Tick(void)
 		why_set(REASON_CORE);
 		return;
 	}
+	if (s_rf.mode == RF_MODE_CW && (s_rf.flags & S_KEYED) && !RADIO_CwCheckPll()) {
+		rf_close_apply();
+		why_set(REASON_CW_PLL);
+		return;
+	}
 	if ((int32_t)(gAppsUptimeMs - s_rf.deadline) >= 0) {   /* the app asked for at most this long */
 		rf_close_apply();             /* receive, and the app's frequency back: it must ask again */
 		why_set(REASON_TIMEOUT);
@@ -319,7 +325,7 @@ bool RF_Prepare(uint8_t h)
 		if (!RADIO_CwPrepare()) {
 			gVfo.tx_freq = s_rf.old_tx;
 			s_rf.flags &= (uint8_t)~S_TUNED;
-			why_set(REASON_CW);
+			why_set(RADIO_CwPllFault() ? REASON_CW_PLL : REASON_CW);
 			return false;
 		}
 		s_rf.flags |= S_TUNED;
@@ -366,7 +372,7 @@ bool RF_Key(uint8_t h, bool on)
 			}
 			if (!RADIO_CwKeyTx(false)) {
 				rf_close_apply();     /* it failed closed: the radio is already back in receive */
-				why_set(REASON_CW);
+				why_set(RADIO_CwPllFault() ? REASON_CW_PLL : REASON_CW);
 				return false;
 			}
 			s_rf.flags &= (uint8_t)~(S_KEYED | S_TUNED);
@@ -407,7 +413,7 @@ bool RF_Key(uint8_t h, bool on)
 		}
 		if (!RADIO_CwKeyTx(true)) {
 			rf_close_apply();
-			why_set(REASON_CW);
+			why_set(RADIO_CwPllFault() ? REASON_CW_PLL : REASON_CW);
 			return false;
 		}
 		s_rf.flags |= S_KEYED;

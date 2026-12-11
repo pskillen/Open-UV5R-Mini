@@ -456,6 +456,8 @@ uint16_t     RADIO_ProbeLevel(void);
  * 1000, 1450, 1750 or 2100 Hz. Until RADIO_TxToneOff. monitor: heard locally with the mic left out (stock setting
  * 0x09 bit 0). Does nothing unless transmitting. */
 bool         RADIO_TxTone(uint8_t code, bool monitor);   /* frozen */
+/* Two pitches in Hz on the channel while transmitting (0: that one silent), until RADIO_EndTx. False: not transmitting. */
+bool         RADIO_TxPitch(uint16_t hz1, uint16_t hz2);
 void         RADIO_TxToneOff(void);   /* frozen */
 bool         RADIO_SendAfsk(const uint8_t *frame, unsigned len, unsigned pre_flags);   /* APRS, while transmitting */   /* frozen */
 void         RADIO_TxToneSilence(void);        /* between the codes of a sequence (generator left on) */   /* frozen */
@@ -562,6 +564,17 @@ void *memset(void *to, int v, size_t n);
 
 /* The app itself, once, at the end of the file: its name in the menu (capitals, 12 characters at most), its four
  * functions, and the help page the flashlight key held shows (lines of up to 21 characters, "\n" between them). */
+/* #define APP_SHORTCUTS "PLAY,STOP" (up to 4 names; not with APP_MODE or APP_RF): BUTTON MAP lists "YOURAPP PLAY" and
+ * a key set to it opens the app. APP_Shortcut(), called once in enter(), says which: 1 the first name, 0 none. */
+static inline int APP_Shortcut(void)
+{
+	const LaunchFeature_t *l = (const LaunchFeature_t *)SYS_Feature(SYS_FEATURE_LAUNCH, LAUNCH_FEATURE_REV);
+	char from[LAUNCH_NAME_LEN];
+	uint8_t n = 0;
+
+	return l && l->read(&n, 1, from) == 1 && !from[0] ? n : 0;
+}
+
 #define USER_APP(name, enter, key, tick, leave, help) \
 	_Static_assert(sizeof(name) >= 2 && sizeof(name) <= 13, "the app's name: 1 to 12 characters"); \
 	const AppDef_t APP_USER = { name, enter, key, tick, leave, false, false, help, 0 }

@@ -191,8 +191,10 @@ def run(drv, link):
         back += r[4:]
     pipe.write(b'P' + bytes([0x7F, 0xC0, 0x80]) + bytes(0x80))   # past the picture's end: refused
     late = pipe.read(1)
+    pipe.write(b'PROGRAMCOLORPROU' * 6)   # a hello sent again inside the session must not write the picture
     pipe.write(b'E')
     wait_session(5)
+    pipe.reset_input_buffer()             # the stray hello's replies
     check('picture: every block acked', acks == b'\x06' * (len(pic) // 0x80))
     check('picture: in flash at 0x0C0000', bytes(flash)[0xC0000:0xC8000] == pic)
     check('picture: read back the same', back == pic)

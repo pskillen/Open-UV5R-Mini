@@ -64,6 +64,7 @@ uint16_t     RADIO_Rssi(void);             /* last raw RSSI (dBm = raw / 2 - 160
 bool         RADIO_IsAm(void);
 uint16_t     RADIO_Step(void);              /* gVfo's tuning step, 10 Hz units: a 25th of its step in USB */
 extern bool  gRadioAmFix;                   /* AM FIX: the gain held where the AM demodulator isn't overloaded (app.c) */
+extern uint8_t gRadioMicTrim;                /* MIC GAIN: 0..30, 15 = as calibrated; each notch moves the chip's gain one step, 0.5 dB (radio.c) */
 bool         RADIO_TxAllowed(void);
 const char  *RADIO_TxRefusalAt(uint32_t freq);   /* the same checks for a frequency the app asked for */
 const char  *RADIO_TxRefusal(void);        /* why transmit is refused here (for the screen), or 0 if allowed */
@@ -81,6 +82,8 @@ bool         RADIO_CwKeyTx(bool on);       /* a mark on, or off back to receive 
 bool         RADIO_CwActive(void);         /* a CW session is set up (between marks too) */
 bool         RADIO_CwKeyed(void);
 bool         RADIO_CwReady(void);          /* set up, and the transmitter is on */
+bool         RADIO_CwCheckPll(void);       /* ends NRFB CW transmit if the synthesizer is unlocked */
+bool         RADIO_CwPllFault(void);       /* the last CW prepare or key transition failed on lock */
 void APP_ContactPoll(void);                /* app.c, weak: the contacts inside a bounded CW wait; no bus or radio calls */
 void         RADIO_Beep(uint16_t hz, uint16_t ms);
 void         RADIO_BeepCancel(void);     /* the sidetone off now (the countdown, the beep amp) */
@@ -119,6 +122,8 @@ bool         RADIO_MonitorOn(void);
  * 1000, 1450, 1750 or 2100 Hz. Until RADIO_TxToneOff. monitor: heard locally with the mic left out (stock setting
  * 0x09 bit 0). Does nothing unless transmitting. */
 bool         RADIO_TxTone(uint8_t code, bool monitor);
+/* Two pitches in Hz on the channel while transmitting (0: that one silent), until RADIO_EndTx. False: not transmitting. */
+bool         RADIO_TxPitch(uint16_t hz1, uint16_t hz2);
 void         RADIO_TxToneOff(void);
 bool         RADIO_SendAfsk(const uint8_t *frame, unsigned len, unsigned pre_flags);   /* APRS, while transmitting */
 void         RADIO_TxToneSilence(void);        /* between the codes of a sequence (generator left on) */

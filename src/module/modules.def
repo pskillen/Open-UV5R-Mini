@@ -225,6 +225,9 @@ fn APP_TimerGet
 # the receive frequency as the system tunes it (REG_38/39 only), for apps that tune the chip themselves
 fn BK4819_SetFrequency
 
+# any two pitches on the channel while the app transmits (radio/radio.h)
+fn RADIO_TxPitch
+
 # variables the modules may use, with the room kept for each (bytes)
 var gAppTickMs 4
 var gAppsUptimeMs 4

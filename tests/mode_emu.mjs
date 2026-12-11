@@ -53,7 +53,7 @@ check(await waitMenu(r) === 'go', 'MENU on the radio');
 const restart = async () => { r.say('EXT build/tmp/mode_ext.bin'); await r.cmd('ping'); r.end(); r = new Emu('build/tmp/mode_ext.bin'); have = await radioInfo(r); };
 await restart();
 check(have.ext.map(m => m.name).sort().join() === 'APRS,CALC,NXDN', 'the apps there: ' + have.ext.map(m => m.name));
-for (const x of await r.rows()) if (x.name === 'DUAL WATCH') await putSetting(r, x.id, 0);
+for (const x of await r.rows()) if (x.name === 'WATCH MODE') await putSetting(r, x.id, 1);
 await r.set('LAMP PRESS', 'CALC');
 for (const c of '446006') await r.key(c);   // a UHF frequency (446.00625 MHz, receive only here)
 await r.wait(1700);                         // three decimals finish after a pause (more could follow)
@@ -100,10 +100,10 @@ await r.is('mode APRS', 'it stops for another app', false);
 await r.home();
 await r.wait(4500);
 await r.is('mode APRS', 'and comes back');
-await r.set('DUAL WATCH', 'ON');               // the side with a mode keeps the receiver (Sean: no voice with it on)
+await r.set('WATCH MODE', 'DUAL WATCH');               // the side with a mode keeps the receiver (Sean: no voice with it on)
 await r.wait(4500);
 await r.is('mode APRS', 'with dual watch on, the mode still runs');
-await r.set('DUAL WATCH', 'OFF');
+await r.set('WATCH MODE', 'SINGLE WATCH');
 await r.set('MODULATION', 'FM');
 await r.wait(1500);
 await r.is('mode APRS', 'FM again: APRS stops', false);

@@ -11,6 +11,10 @@
 #define PANEL_H   48u
 #define PANEL_GAP 3u
 #define BOTTOM_Y  116u
+/* one side only: where its rows are, from SINGLE_Y */
+#define SINGLE_Y    20u
+#define SINGLE_BIG  26u
+#define SINGLE_TAGS 52u
 
 static UiMain_t s_shown;
 
@@ -242,12 +246,14 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 	const UiSide_t *s = &v->side[n], *o = &s_shown.side[n];
 	bool active = v->active == n, was = s_shown.active == n;
 	bool typing = active && v->entry[0], typed = was && s_shown.entry[0];
-	uint8_t y = panel_y(n);
+	uint8_t y = v->single ? SINGLE_Y : panel_y(n);
+	uint8_t big = v->single ? SINGLE_BIG : 14u, tags = v->single ? SINGLE_TAGS : 35u;
 	char b[12];
 
 	if (full || active != was) {
 		UI_DrawIcon(n ? &ICON_SIDE_B : &ICON_SIDE_A, 2, (uint8_t)(y + 1), active ? COLOR_ACCENT : COLOR_DIM, COLOR_BG);
-		ST7735S_FillRect(0, (uint8_t)(y + PANEL_H - 1), LCD_WIDTH, 1, active ? COLOR_ACCENT : COLOR_BAR);
+		if (!v->single)
+			ST7735S_FillRect(0, (uint8_t)(y + PANEL_H - 1), LCD_WIDTH, 1, active ? COLOR_ACCENT : COLOR_BAR);
 	}
 	if (full || active != was || differ(s->label, o->label))
 		UI_PrintPadded(s->label[0] ? s->label : "VFO", 14, (uint8_t)(y + 2), active ? COLOR_TEXT : COLOR_DIM, COLOR_BG, 12);
@@ -267,19 +273,19 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 		draw_meter((uint8_t)(y + 1), s->meter, s->state);
 	if (typing) {
 		if (!full && !typed && o->rx_only)
-			ST7735S_FillRect(0, (uint8_t)(y + 14), LCD_WIDTH, 14, COLOR_BG);
+			ST7735S_FillRect(0, (uint8_t)(y + big), LCD_WIDTH, 14, COLOR_BG);
 		if (full || !typed || differ(v->entry, s_shown.entry))
-			UI_PrintString(v->entry, 10, (uint8_t)(y + 14), COLOR_WARN, COLOR_BG, 2);
+			UI_PrintString(v->entry, 10, (uint8_t)(y + big), COLOR_WARN, COLOR_BG, 2);
 	} else if (full || typed || active != was || s->freq != o->freq || differ(s->big, o->big) || s->state != o->state
 	           || s->rx_only != o->rx_only) {
 		uint8_t bx = s->rx_only ? NOTX_X : 10u;
 		const char *t = s->big[0] ? s->big : UI_FormatFreq(b, s->freq);
 		if (!full)                           /* the lowest row of a name that was on two lines */
-			ST7735S_FillRect(0, (uint8_t)(y + 28), LCD_WIDTH, 1, COLOR_BG);
+			ST7735S_FillRect(0, (uint8_t)(y + big + 14), LCD_WIDTH, 1, COLOR_BG);
 		if (!full && s->rx_only != o->rx_only)   /* the big line starts somewhere else: all of it cleared */
-			ST7735S_FillRect(0, (uint8_t)(y + 14), LCD_WIDTH, 14, COLOR_BG);
+			ST7735S_FillRect(0, (uint8_t)(y + big), LCD_WIDTH, 14, COLOR_BG);
 		if (s->rx_only)
-			draw_no_tx((uint8_t)(y + 15));   /* the middle of the 14-pixel line */
+			draw_no_tx((uint8_t)(y + big + 1));   /* the middle of the 14-pixel line */
 		unsigned len = length(t);
 		if (len <= 9) {                         /* large, 9 characters */
 			char p[10];
@@ -289,7 +295,7 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 			for (; i < 9; i++)
 				p[i] = ' ';
 			p[9] = 0;
-			UI_PrintString(p, bx, (uint8_t)(y + 14), freq_color(s, active), COLOR_BG, 2);
+			UI_PrintString(p, bx, (uint8_t)(y + big), freq_color(s, active), COLOR_BG, 2);
 		} else {
 			/* too long for large: two lines of small text, split at the space nearest the middle (dropped), or
 			 * half way through a name with no space */
@@ -305,27 +311,61 @@ static void draw_side(const UiMain_t *v, uint8_t n, bool full)
 			for (i = 0; cut + skip + i < len && i < 12; i++)
 				l2[i] = t[cut + skip + i];
 			l2[i] = 0;
-			ST7735S_FillRect(bx, (uint8_t)(y + 14), 108, 14, COLOR_BG);
-			UI_PrintString(l1, bx, (uint8_t)(y + 14), freq_color(s, active), COLOR_BG, 1);
-			UI_PrintString(l2, bx, (uint8_t)(y + 22), freq_color(s, active), COLOR_BG, 1);
+			ST7735S_FillRect(bx, (uint8_t)(y + big), 108, 14, COLOR_BG);
+			UI_PrintString(l1, bx, (uint8_t)(y + big), freq_color(s, active), COLOR_BG, 1);
+			UI_PrintString(l2, bx, (uint8_t)(y + big + 8), freq_color(s, active), COLOR_BG, 1);
 		}
 	}
 	if (full || active != was || s->am != o->am || s->narrow != o->narrow || s->wfm != o->wfm || s->high_power != o->high_power
 	    || s->squelch != o->squelch
 	    || differ(s->mode, o->mode)
 	    || s->shift != o->shift || s->tone_kind != o->tone_kind || differ(s->tone, o->tone))
-		draw_tags(s, (uint8_t)(y + 35), active);
+		draw_tags(s, (uint8_t)(y + tags), active);
+}
+
+/* The microphone meter: in the empty part of the bottom line, centred between the end of the text and the right edge
+ * (the text is at most 14 characters while it is on). Green, then yellow from two thirds, red from five sixths. */
+#define MIC_SEGS UI_MIC_SEGS
+static uint8_t mic_x(const char *text)
+{
+	unsigned n = 0;
+
+	while (text[n])
+		n++;
+	return (uint8_t)(6u * n + (LCD_WIDTH - 6u * n - MIC_SEGS * 3u) / 2u);
+}
+
+static void draw_mic(int8_t lit, uint8_t x0)
+{
+	for (int i = 0; i < MIC_SEGS; i++) {
+		uint16_t c = i >= lit ? COLOR_FAINT : i * 6 >= MIC_SEGS * 5 ? COLOR_TX : i * 3 >= MIC_SEGS * 2 ? COLOR_WARN : COLOR_RX;
+		ST7735S_FillRect((uint8_t)(x0 + 3 * i), BOTTOM_Y + 2, 2, 7, c);
+	}
 }
 
 /* ------------------------------------------------------------------------------------------- whole screen */
 void UI_MainDraw(const UiMain_t *v, bool full)
 {
+	/* the one side shown has changed, or the layout has: everything again */
+	if (v->single != s_shown.single || (v->single && v->active != s_shown.active))
+		full = true;
 	if (full)
 		ST7735S_FillRect(0, 0, LCD_WIDTH, LCD_HEIGHT, COLOR_BG);
 	draw_status(v, full);
-	draw_side(v, 0, full);
-	draw_side(v, 1, full);
-	if (full || differ(v->bottom, s_shown.bottom) || v->bottom_color != s_shown.bottom_color)
+	if (v->single) {
+		if (full)                            /* the line over the bottom text, where side B's panel ends */
+			ST7735S_FillRect(0, PANEL_Y0 + 2 * PANEL_H + PANEL_GAP - 1, LCD_WIDTH, 1, COLOR_BAR);
+		draw_side(v, v->active, full);
+	} else {
+		draw_side(v, 0, full);
+		draw_side(v, 1, full);
+	}
+	bool text = full || differ(v->bottom, s_shown.bottom) || v->bottom_color != s_shown.bottom_color;
+	if (text)
 		UI_PrintPadded(v->bottom, 0, BOTTOM_Y + 2, v->bottom_color, COLOR_BG, 21);
+	if (v->mic && (text || v->mic != s_shown.mic))
+		draw_mic((int8_t)(v->mic - 1), mic_x(v->bottom));
+	else if (!v->mic && s_shown.mic && !text)
+		ST7735S_FillRect(mic_x(s_shown.bottom), BOTTOM_Y + 2, MIC_SEGS * 3, 7, COLOR_BG);
 	s_shown = *v;
 }

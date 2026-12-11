@@ -87,7 +87,7 @@ int ZONES_Next(unsigned z, int n, int dir)
 		int m = (n + dir * (int)k) % (int)CHANNEL_COUNT;
 		if (m < 0)
 			m += (int)CHANNEL_COUNT;
-		if (ZONES_Has(z, (unsigned)m) && CHANNEL_Next(m - 1, +1) == m)    /* in the zone, and filled */
+		if (ZONES_Has(z, (unsigned)m) && CHANNEL_Filled((uint16_t)m))
 			return m;
 	}
 	return -1;

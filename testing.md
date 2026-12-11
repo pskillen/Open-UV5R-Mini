@@ -252,6 +252,10 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
 - [ ] MORSE with dual watch on: no switching to the other side while sending or hearing; it resumes after 5 s of quiet.
   Paddles plugged in at power-on work.
 - \[x\] NRFB, 2026-12-07: the operator confirmed the paddle response fix on CW3 with MORSE 1.5.
+- [x] NRFB held-dah bench test at a 144.048 MHz dial setting and 15 WPM on system 02AFBC0C with MORSE 1.10.
+  The SDR captured 264 consecutive marks with 320 ms median spacing and no long gaps. The radio keyed 293
+  elements over the full hold, handled ten ramp delays past the old cutoff and logged zero PLL or timing faults.
+- [ ] Repeat held dits and dahs with the port on NRF and NRFB. Check QSK receive recovery with a weak CW signal.
 - [ ] Compare short taps on both paddles in LOCAL and QSK. Hold a paddle through EXIT and check that
   voice PTT waits for the next press.
 - [ ] CW without a permit to transmit: a channel outside the amateur bands, a receive-only channel, an erased
@@ -343,13 +347,14 @@ Apps in the external flash (1.0.8). Keep the last cable-installable file at hand
   - [ ] a call from another radio that opens TEXT (or one while TEXT is open): TEXT may open again by itself. EXIT as often as it takes to reach the main screen, then look: 88.5
   - [ ] power off with TEXT open, then power on: the main screen shows 88.5 and it stays after another power cycle (never 254.1)
 - [ ] TEXT 1.5, squelch 0 (and the monitor key): the speaker of the receiving radio is open then, and a 5RM and a K5 packet are still received (OK counts)
-- [ ] TEXT 1.4, K5 mode: a frame with a bad CRC is not shown (for example one cut short by a weak signal), a good one is
-- [ ] TEXT 1.4 and AES TEXT 2.5, dummy loads: text sent from an NRF radio to an NRFB radio and back, both ways arrive; the microphone stays silent while sending (talk into it and listen on the other radio)
+- [ ] TEXT 1.6, K5 mode: a frame with a bad CRC is not shown (for example one cut short by a weak signal), a good one is
+- [ ] TEXT 1.6 and AES TEXT 2.5, dummy loads: text sent from an NRF radio to an NRFB radio and back, both ways arrive; the microphone stays silent while sending (talk into it and listen on the other radio)
 - [ ] TEXT: ready messages, reading, no answer (8 tries, then `!`), EXIT stops it, PTT talks in it, the receiver is as before after EXIT
 - [ ] Radio name: after the update the radio has one (MENU, SYSTEM, RADIO NAME), another on a second radio; the same after switching off and on
 - [ ] Radio name: changed on the radio and on the web page's Tools tab; kept after switching off; channels, settings and DTMF codes are as before
 - [ ] Radio name: BT SERIAL, BT CHIRP and BT BEACON show up under it on a phone
 - [ ] TEXT: messages start with the name; 3 leaves it out; TEXT still opens after the update (its place in the flash moved)
+- [ ] TEXT 1.4: the list is still there after EXIT and opening it again, and after switching the radio off and on; 0 clears it for good; deleting the app deletes it
 - [ ] AES TEXT: installs from the Apps page, under Digital; an older AES TEXT is replaced
 - [ ] AES TEXT, into dummy loads only: it opens (the AES block passes its test), two radios with the same password read each other, another password shows nothing
 - [ ] AES TEXT, dummy loads: 3 changes the speed on both; which of 150 to 4800 baud get through, and which are the most reliable
@@ -531,6 +536,7 @@ Needs a zone table in the radio (MM9PDY's MMZ1 format, written over the programm
 
 - [ ] MENU, SCAN, ZONE: lists ALL and each zone with a channel; A and B keep their own
 - [ ] UP, DOWN and the channel scan stay in the zone; a channel typed by number still works
+- [ ] Delete some channels from the radio while they still belong to the selected zone. UP, DOWN and scan stay responsive and skip the deleted slots.
 - [ ] The small line shows the number and the zone name
 - [ ] The zones of both sides are still selected after a restart
 - [ ] CHIRP upload and download afterwards: channels and the zone table are as before
@@ -576,6 +582,15 @@ Needs a zone table in the radio (MM9PDY's MMZ1 format, written over the programm
 - [ ] Sorting the channel list and writing: each channel keeps its zones
 - [ ] A phone at 360 px: the zone list and its channel ticks fit, and the page does not scroll sideways
 
+## Microphone meter (main screen)
+
+- [ ] Holding PTT and speaking: a bar of 12 segments (green, yellow, red) moves at the right of the bottom line, beside "TX 0:42" on the left
+- [ ] The bar follows the voice after MIC GAIN: the same speech reads higher at +15 than at -15. Silence is empty and loud speech reaches red. It reads the chip's voice amplitude (REG_64) on a log scale, 6 dB a segment from 8, which is a guess: if it sits low or high, say where
+- [ ] The bar is gone when PTT is released, and there is none on receive
+- [ ] BLUETOOTH ON with no phone connected: transmitting makes no ticking in the audio on a second radio (the radio stops advertising while you transmit); a connected phone still ticks, and the radio is found again after PTT is released
+- [ ] MENU, TRANSMIT, MIC METER OFF: no bar while transmitting, and the quiet pulse in the transmitted audio is gone or not (say which); ON brings the bar back; the setting is still there after a restart; BAT SAVE keeps its value
+- [ ] MENU, SYSTEM, MIC GAIN (under VOLUME): -15 to +15 (one chip step, 0.5 dB, each) moves the transmit audio the other station hears (try it on a second radio); 0 is the calibrated gain; the setting is still there after a restart
+
 ## Layout 4 (bigger firmware)
 
 - [ ] Full cable update from 1.0.22: the radio starts, settings and channels are as before.
@@ -590,6 +605,12 @@ Needs a zone table in the radio (MM9PDY's MMZ1 format, written over the programm
 - [ ] RELAY (`web/examples/launch.c`, built on the make page): MENU reopens it with HOP 1, FROM RELAY; EXIT goes to the radio screen
 - [ ] An RF app asking RF_POWER_LOW with the channel on HIGH transmits at low power, and the channel is HIGH again after
 - [ ] MEMORY 999 (`web/examples/memory.c`): MENU saves channel 999 and it shows in channel mode; MENU again removes it
+- [ ] An app with APP_SHORTCUTS (RICKROLL): BUTTON MAP lists "RICKROLL PLAY"; set it on MENU HOLD, hold MENU: the app opens and transmits at once. The plain "RICKROLL" choice only opens it. Both are kept after a restart.
+- [x] WATCH MODE SINGLE VFO: one side; A/B switches sides; the signal meter at the top right follows a signal; PTT, frequency entry and channel mode look right; kept after a restart.
+- [x] WATCH MODE SINGLE WATCH and DUAL WATCH: as DUAL WATCH off and on before. F then 8 and a BUTTON MAP key step through the three.
+- [ ] Key help (hold the flashlight key) on the main screen, the menu and some apps: a table of keys and actions; UP/DOWN scroll it, EXIT goes back. Buttons set in BUTTON MAP are listed at the top on the main screen, and at the end in the app they open.
+- [ ] RADIO_TxPitch (RICKROLL, on a second radio): the melody and the second voice are heard, notes change cleanly, EXIT ends the transmission, voice PTT works normally afterwards. A DTMF key during it does not leave it silent.
+- [ ] MENU, SYSTEM, AWAKE LED (under CHG SLEEP), off by default. Off: only the sleeping radio shows a LED, a red flash every 5 s. On: the green LED also flashes briefly every 5 s while the radio is awake and listening; it does not flash during a transmission or while a signal is open. The setting is still there after a restart. (Sean on one NRF radio, 2026-12-09: "that works"; which parts of this box were tried was not said.)
 
 ## 10. System room build (`ld -O2`, `-Oz` for `io.c` and `bt_le.c`)
 

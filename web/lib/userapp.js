@@ -60,6 +60,15 @@ export const modesOf = code => {
     throw new Error('APP_MODES: up to 4 names in capitals, 1 to 12 characters each, 18 characters in all with one more for each');
   return n;
 };
+// #define APP_SHORTCUTS "PLAY": what BUTTON MAP offers of the app, the same rules as APP_MODES; in the modes area too
+export const shortcutsOf = code => {
+  const m = /^[ \t]*#[ \t]*define[ \t]+APP_SHORTCUTS[ \t]+"([^"]*)"/m.exec(code);
+  if (!m) return null;
+  const n = m[1].split(',').map(x => x.trim());
+  if (n.length > 4 || n.some(x => !/^[A-Z0-9 +\-./]{1,12}$/.test(x)) || n.reduce((a, x) => a + x.length + 1, 0) > 18)
+    throw new Error('APP_SHORTCUTS: up to 4 names in capitals, 1 to 12 characters each, 18 characters in all with one more for each');
+  return n;
+};
 export const modeOf = code => /^[ \t]*#[ \t]*define[ \t]+APP_MODE[ \t]+1/m.test(code) || !!modesOf(code);
 // #define APP_RF "TX": the RF capability (phase 4). It is not a flags bit (all eight are used), so it goes in the
 // header's modes area, which an app that offers no modes leaves empty; the core's MODULES_RfAllowed reads it.
@@ -190,6 +199,8 @@ export async function buildUser({ files, code, have = null, mods = have?.mods ||
   if (!hasNeeds(files, code)) throw Object.assign(new Error(`${name} needs a newer system than this radio's`), { needs: code });
   if (taken.includes(name)) throw new Error(`there is an app called ${name} already: choose another name`);
   if (!have?.shelf && mods?.some(m => m.name === name && m.id < ID_MIN)) throw new Error(`the radio has an older ${name} of another kind: delete that one first`);
+  const shortcuts = shortcutsOf(code);
+  if (shortcuts && (modeOf(code) || rfOf(code))) throw new Error('APP_SHORTCUTS cannot be used with APP_MODE, APP_MODES or APP_RF: the header has one names area');
   const { jobs, step } = planUser(files, code), objs = {}, modes = modesOf(code), rf = rfOf(code) && !modeOf(code);
   for (const job of jobs) {
     const c = await compile(job);
@@ -207,6 +218,7 @@ export async function buildUser({ files, code, have = null, mods = have?.mods ||
     }
     let bin = modes ? putModes(r.bin, modes) : r.bin;
     if (rf) bin = putRf(bin);
+    if (shortcuts) { bin = putModes(bin, shortcuts); bin[35] = shortcuts.length; }   // ModHead_t shortcuts
     if (anywhere && r.elf) {
       bin = withRelocs(bin, r.elf, at);
       if (bin.length > units * UNIT) { s_tooBig = true; throw new Error('the app could not be put together'); }

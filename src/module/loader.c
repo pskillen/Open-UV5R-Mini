@@ -458,6 +458,26 @@ void MODULES_ModeNames(uint8_t id, char out[20])
 	out[18] = out[19] = 0;
 }
 
+unsigned MODULES_Shortcuts(uint8_t id, char out[20])
+{
+	uint8_t n = 0, flags = 0;
+
+	for (uint8_t k = 0; k < s_n; k++)
+		if (s_app[k].id == id && (s_app[k].shelf || s_app[k].head)) {
+			flags = s_app[k].flags;
+			if (s_app[k].shelf)
+				SHELF_ReadHead(s_app[k].shelf, (uint32_t)__builtin_offsetof(ModHead_t, zero), &n, 1u);
+			else
+				n = s_app[k].head->zero;
+			break;
+		}
+	if ((flags & MOD_F_MODE) || n > 4u)
+		return 0;
+	if (n)
+		MODULES_ModeNames(id, out);
+	return n;
+}
+
 bool MODULES_RowOf(const AppDef_t *def, ModRow_t *r)
 {
 	for (int i = 0; MODULES_Row(i, r); i++)

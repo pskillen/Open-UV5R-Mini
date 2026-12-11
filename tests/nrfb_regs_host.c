@@ -295,7 +295,7 @@ static void check_rxtx(void)
 	CHECK(regs[0x52] == (b ? 0x0000 : 0x028F), "transmit start, DCS normal: REG_52 = %04X", regs[0x52]);
 	BK4819_SetCtcss(885, 0x28);
 	BK4819_SetDcs(0x763813u, true, 0x28);
-	BK4819_TxPrepare();
+	BK4819_TxPrepare(false);
 	CHECK(regs[0x52] == (b ? 0x0000 : 0x028F), "transmit prepare, DCS inverted: REG_52 = %04X", regs[0x52]);
 	BK4819_CssOff();
 	BK4819_TxOn();

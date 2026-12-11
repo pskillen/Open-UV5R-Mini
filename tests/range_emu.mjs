@@ -24,7 +24,7 @@ class Emu extends LineLink {
   async type(t) { for (const c of t) await this.key(c === 'M' ? 'MENU' : c); if (!t.endsWith('M')) await this.wait(1700); return this.freq(); }   // 3 decimals finish after 1.5 s
   async freq() { return /freq (\S+)/.exec(await this.state())[1]; }
   async off() {                          // dual watch: the state is the side being listened to
-    for (const s of (await readConf(this)).sections) for (const x of await readSection(this, s.id)) if (x.name === 'DUAL WATCH') await putSetting(this, x.id, 0);
+    for (const s of (await readConf(this)).sections) for (const x of await readSection(this, s.id)) if (x.name === 'WATCH MODE') await putSetting(this, x.id, 1);
   }
   end() { this.p.stdin.write('QUIT\n'); this.p.kill(); }
 }

@@ -11,6 +11,7 @@ Don't confuse it with the emulated radio in `tools/uv5r_flasher.py`, which knows
 | `emu/boot_chain.py` | our image: core, patch, system, main loop, with keys, Bluetooth stand-ins, internal and external flash. `--patch`, `--held`, `--ext FILE`. The `tests/*_emu.mjs` tests use it. The `FSK hex [bad]` input line puts a packet at the BK4819's modem: it begins once the app has the modem listening, then a 16-bit word comes every `16 / baud` (baud from `REG_72`) into a receive FIFO of 8 words (the chip's real depth is not confirmed; `EMU_FIFO_WORDS` changes it). A word that finds the FIFO full is lost, the chip's CRC fails, and an empty FIFO reads 0. `RX 1` is a strong signal, `RX 0` none: a packet under `RX 1` shows an app that reads only while the squelch is shut |
 | `emu/bt_ours.py` | our Bluetooth start (`--adv --serial`): must reach step 6. There is no radio, so no packets |
 | `emu/uv5r_emu.py` | the stock app (or `--app FILE`) from its entry. Prints registers touched, flash pages read, and the LCD to `build/emu-screen.png` |
+| `emu/ui_sim.py` | our image with its screen and keypad in a browser (below) |
 | `emu/fastcore.py` | the faster core: about 2 million instructions/s. `EMU_CHECK=1` compares each with the model |
 | the others | run one routine and record what it writes: FM, clocks, pins, the loader store |
 
@@ -28,6 +29,19 @@ The whole set of emulator tests takes many minutes: run the slow ones once, side
 - The instruction cache is modelled only where it matters: code written to the flash stays stale until `FLASH_DropCache`.
 - The stock app boots part way (about 8 million instructions, into its display set-up). Its RTOS is replaced by stand-ins that don't
   switch tasks, so it never shows a screen. That is enough to trace single routines, which is what it is for.
+
+## The screen and keys in a browser
+
+`emu/ui_sim.py` runs `boot_chain.py --serve --lcd` on `build/fw` and serves a page on 127.0.0.1:8765 with the 128x128 screen,
+the 20 keys, PTT-A and PTT-B, a switch for a received signal, a line for any serve command (`BATT 540`, `DTMF 123`, bytes for
+the cable) and what the radio prints. The computer's keyboard works too: digits, `*`, `#`, the arrows, Enter (MENU), Escape
+(EXIT), A, V, L, `=`, and the space bar held for PTT-A.
+
+    python emu/ui_sim.py --isa ../pi32v2-isa --tools <pi32v2-llvm>/bin [--speed 1] [--port 8765] [--calib]
+
+`--lcd` draws the display instead of skipping it, and the serve line `LCD` prints the emulated milliseconds and the screen.
+The page holds the emulated clock to the wall clock (`--speed 0`: as fast as it goes). A key is a short press. `--tools`
+defaults to `PI32V2_TOOLS`.
 
 ## Runtime tests and pin events
 

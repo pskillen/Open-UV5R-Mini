@@ -22,6 +22,9 @@ One radio and one person is what "on a radio" means so far. Treat even those as 
 | CTCSS and DCS | [[pc]] | The stock tone tables, tone and code scan |
 | DTMF | [[pc]] | Sending from the keypad, decoding on receive, PTT-ID |
 | Scanning | [[pc]] | VFO range and marked channels, TIME, CARRIER and SEARCH resume, fast scan |
+| Zones | [[pc]] | Groups of channels, set up in the web page's CPS, one chosen per side |
+| MIC GAIN and a microphone meter | [[have]] | What is sent, and a level bar while transmitting |
+| AWAKE LED and the sleep flash | [[have]] | Red flash asleep, optional green flash awake |
 | Dual watch | [[have]] | The second side is checked while the first is quiet |
 | Broadcast FM in the VFO | [[have]] | 87.5 to 108 MHz plays through the radio's own FM receiver, with RDS |
 | Broadcast FM app | [[have]] | Presets, RDS, seek |
@@ -48,7 +51,7 @@ One radio and one person is what "on a radio" means so far. Treat even those as 
 | Feature | State | Notes |
 | --- | --- | --- |
 | BLE scanner, beacon, info | [[have]] | The radio's own Bluetooth controller, run from the main loop |
-| Serial link and pairing | [[have]] | Pairing by code, 60 seconds in BT SERIAL or BT CHIRP |
+| Serial link and pairing | [[have]] | Pairing by code, from the menu, BT SERIAL or BT CPS |
 | Remote control over Bluetooth | [[have]] | With a PC so far, not yet with a phone |
 | CHIRP over Bluetooth | [[pc]] | Through `tools/ble_serial.py` on the PC |
 | FIND HUB | [[exp]] | A tracker signal reported by Android phones nearby, off by default |
@@ -60,6 +63,7 @@ One radio and one person is what "on a radio" means so far. Treat even those as 
 | Cable update mode | [[have]] | PTT-A + `=` at power-on, 9600 baud, ours in and stock back |
 | Web builder and flasher | [[have]] | Builds in the browser, flashes over Web Serial |
 | Apps and system updates into a running radio | [[have]] | Single apps and system patches, by cable or Bluetooth |
+| CPS on the web page | [[have]] | Channels, zones and settings, by cable or Bluetooth |
 | CHIRP over the cable | [[pc]] | CHIRP's own UV-5R Mini driver works against ours |
 | Remote control and screen mirror | [[have]] | Over the cable and, from a PC, over Bluetooth |
 | Settings and the power-on picture from the web page | [[pc]] | The Tools tab |

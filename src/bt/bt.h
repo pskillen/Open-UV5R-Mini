@@ -47,6 +47,7 @@ void BT_WaitMs(uint32_t ms); /* wait while the Bluetooth stack runs (the SDK's O
 typedef enum { BT_PAIR_NONE, BT_PAIR_PAIRING, BT_PAIR_PAIRED, BT_PAIR_FAILED } BT_PairState_t;
 void           BT_SetPairable(bool on);  /* pairing mode on or off */
 bool           BT_Pairable(void);
+void           BT_Quiet(bool on);        /* while transmitting: no advertising from the radio, whose bursts are heard in the audio; a link in use is left alone */
 BT_PairState_t BT_PairState(void);       /* of the link now: PAIRED = encrypted with a paired phone's key */
 int32_t        BT_Passkey(void);         /* the six digits to show while a phone pairs by passkey, or -1 */
 

@@ -5,7 +5,7 @@ has been tried on a radio.
 
 | App | Where | What |
 | --- | --- | --- |
-| TEXT | `ENABLE_APP_TEXT` (on) | 5RM messages and the UV-K5 messenger (`*` changes) |
+| TEXT | an app ([`text/`](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps/tree/main/text)) from the Apps page | 5RM messages and the UV-K5 messenger (`*` changes) |
 | AES TEXT | an app ([`aestext.c`](https://github.com/MegaTheLEGEND/UV-5R-Mini-Apps/blob/main/aestext/aestext.c)) from the Apps page | **Research mode only. Do not use it without a dummy load.** Encrypted, in servers and channels |
 
 Messages start with the radio's name (MENU, SYSTEM, RADIO NAME) and a colon. A radio that has none makes one up at its first start,
@@ -26,8 +26,14 @@ two words and a number such as WILD MOTH 37. Bluetooth and BITCHAT use the same 
 | 4 | TEXT: call the others' radios first, or not (below) |
 
 In the list `<` is received, `>` is sending or sent, `=` was delivered, `!` was not. The bottom line counts sync words found
-and good and bad packets. The seven newest messages are kept while the app is open; there is no RAM to keep them longer. PTT in
-TEXT is voice on the same frequency.
+and good and bad packets. PTT in TEXT is voice on the same frequency.
+
+TEXT keeps its list in the app's 256 bytes of the external flash (app/appdata.c), so it is there when the app is opened
+again, also after the radio was off. That is as many of the seven newest as fit: all seven if they are short, at least four
+of 50 characters. The list is saved when the app is left: EXIT, the power switch, sleep or a call. If the battery is taken
+out or the radio crashes while TEXT is open, what came since it was opened is lost. The system allows one save every 5 s, so
+leaving again within 5 s of the last time keeps nothing new. A message still being sent is kept as not delivered (`!`). 0 clears the list in the flash as well. Deleting the app deletes the list. It needs system 1.0.22
+or newer. AES TEXT keeps its messages only while it is open.
 
 ## Receiving
 
@@ -62,7 +68,7 @@ nothing of it is used. The modem's values are the stock AirCopy's, from egzumer'
 `0x00C1`, REG_72 `0x3065`, the chip's CRC and scrambler on. AirCopy never sets the sync word, so it is the one the BK4819
 starts up with (`85 CF AB 45`).
 
-TEXT 1.4 checks the chip's CRC. With the CRC on (REG_5C bit 6), REG_0B bit 4 is set on RX done when the packet's CRC was good
+TEXT 1.6 checks the chip's CRC. With the CRC on (REG_5C bit 6), REG_0B bit 4 is set on RX done when the packet's CRC was good
 (measured on a `0x4819` receiver). The app finishes the packet on RX done, not at its last word, reads that bit before it starts
 the receiver again, and drops the packet when the bit is clear. REG_5D is the packet's length minus one: `0x4700` is 71 for the
 72 bytes. The 5RM modem keeps the chip's CRC off, as the mod it talks to does, so nothing there is checked this way. AES TEXT
@@ -74,7 +80,7 @@ The apps clear REG_7D bits 0 to 5 for the length of each transmission and put th
 bits 0 to 5 on NRFB and bits 0 to 4 on NRF (`BK4819_SetMicGain`, stock `0x01E507E2` and `0x01E504FE`), so the mask that cleared only
 bits 0 to 4 left an NRFB radio's top gain bit on. An app cannot read which kind it runs on: the system gives it no call or variable for
 that. Bit 5 reads 0 on NRF (the start-up value of REG_7D is `0xE952`, and stock NRF only ever writes bits 0 to 4), so clearing it there changes nothing, and the
-saved register goes back in any case. TEXT 1.4 and AES TEXT 2.5.
+saved register goes back in any case. TEXT 1.6 and AES TEXT 2.5.
 
 ## AES TEXT
 

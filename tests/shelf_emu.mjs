@@ -68,7 +68,7 @@ check(have.ext.find(m => m.name === 'BREAKOUT')?.id === 9, 'BREAKOUT has its num
 await r.set('LAMP PRESS', 'CALC');
 await r.set('A/B HOLD', 'BITCHAT');
 await r.set('V/M HOLD', 'BREAKOUT');
-for (const x of await r.rows()) if (x.name === 'DUAL WATCH') await putSetting(r, x.id, 0);
+for (const x of await r.rows()) if (x.name === 'WATCH MODE') await putSetting(r, x.id, 1);
 for (const c of '145520') await r.key(c);
 await r.wait(1700);                         // three decimals finish after a pause
 await open(r, 'LAMP', 70, 'CALC');

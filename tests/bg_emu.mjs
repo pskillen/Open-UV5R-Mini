@@ -36,7 +36,7 @@ class Emu extends LineLink {
 }
 let r = new Emu(extImage([await buildExtra('bitchat'), await buildExtra('snake'), await buildExtra('btserial'), await buildExtra('subghz'), await buildExtra('text')]));
 await r.cmd('ping');
-for (const x of await r.rows()) if (x.name === 'DUAL WATCH') await putSetting(r, x.id, 0);
+for (const x of await r.rows()) if (x.name === 'WATCH MODE') await putSetting(r, x.id, 1);
 for (const c of '145520') await r.key(c);
 await r.wait(1700);                         // three decimals finish after a pause
 await r.set('A/B HOLD', 'BITCHAT');

@@ -183,7 +183,7 @@ function hasLoader(ufw, files) {
   return false;
 }
 
-// which kind a base is for: its settings area's address, in the app area's directory (tools/mkufw.py base_vm); the two
+// which kind a base is for: its VM area's address, in the app area's directory (tools/mkufw.py base_vm); the two
 // NRFB bases have the same one, so the length of the app.bin entry, which is the stock app's, settles it
 function baseKind(ufw, fr) {
   const dir = appAreaCrypt(ufw.subarray(fr.off + APP_AREA, fr.off + APP_AREA + 0x100), 0);

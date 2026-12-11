@@ -64,7 +64,7 @@ class Emu extends LineLink {
 }
 
 async function tuneFromWaterfall(r) {
-  check(await r.set('DUAL WATCH', 'OFF'), 'read the selected VFO with dual watch off');
+  check(await r.set('WATCH MODE', 'SINGLE WATCH'), 'read the selected VFO with dual watch off');
   await r.key('EQ');
   check((await r.state()).includes('app WATERFALL'), 'standalone WATERFALL opens');
   const start = await r.freq();

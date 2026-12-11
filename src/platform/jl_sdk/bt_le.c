@@ -117,6 +117,7 @@ static uint8_t s_air[2][6];              /* the addresses of the two, least sign
 #define AIR_MS (15u * 60000u)
 static uint32_t s_air_ms;
 static volatile uint8_t s_conn;          /* a phone is connected */
+static volatile uint8_t s_quiet;         /* transmitting: advertise nothing while no phone is connected (BT_Quiet) */
 static volatile uint8_t s_credits;       /* ACL packets the controller can still take */
 static uint16_t s_handle;
 static uint32_t s_credit_ms;             /* when the last packet went out without a credit back */
@@ -723,6 +724,8 @@ static void adv_tick(void)
 
 	if (s_adv)                               /* a beacon has it */
 		return;
+	if (s_quiet && !s_conn)
+		want = 0;                            /* the advertising bursts are heard in the transmitted audio (Sean, 2026-12-09) */
 	if (want == 3)
 		want = (uint8_t)(1u + (now >> 11 & 1u));
 	if (now - s_air_ms >= AIR_MS) {
@@ -832,6 +835,7 @@ void BTLE_Tick(void)
 
 /* ------------------------------------------------------------------ pairing (bt/bt.h) */
 void BT_SetPairable(bool on) { SMP_SetPairable(on); }
+void BT_Quiet(bool on) { s_quiet = on; }
 bool BT_Pairable(void) { return SMP_Pairable(); }
 
 BT_PairState_t BT_PairState(void)

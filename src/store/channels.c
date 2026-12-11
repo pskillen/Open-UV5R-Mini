@@ -71,17 +71,25 @@ bool CHANNEL_Load(uint16_t n, Channel_t *ch)
 	return CHANNEL_Decode(rec, ch);
 }
 
-/* Only the RX frequency is read while searching: an empty or invalid slot shows in its first four bytes. */
+bool CHANNEL_Filled(uint16_t n)
+{
+	uint8_t freq[4];
+	uint32_t rx;
+
+	if (n >= CHANNEL_COUNT)
+		return false;
+	EXTFLASH_Read((uint32_t)n * CHANNEL_SIZE, freq, sizeof freq);
+	return freq[0] != 0xFF && bcd32(freq, &rx) && rx != 0;
+}
+
 int CHANNEL_Next(int n, int dir)
 {
 	for (unsigned k = 1; k <= CHANNEL_COUNT; k++) {
 		int m = (n + dir * (int)k) % (int)CHANNEL_COUNT;
-		uint8_t f[4];
-		uint32_t v;
+
 		if (m < 0)
 			m += (int)CHANNEL_COUNT;
-		EXTFLASH_Read((uint32_t)m * CHANNEL_SIZE, f, sizeof f);
-		if (f[0] != 0xFF && bcd32(f, &v) && v)
+		if (CHANNEL_Filled((uint16_t)m))
 			return m;
 	}
 	return -1;

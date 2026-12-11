@@ -39,6 +39,15 @@ bool LAUNCH_To(const char *name, const void *msg, uint8_t len)
 	return false;
 }
 
+void LAUNCH_Shortcut(uint8_t id, uint8_t n)
+{
+	s.to = id;
+	s.from = 0xFF;                       /* no app's id: an empty name */
+	s.msg[0] = n;
+	s.len = 1;
+	s.state = GOING;
+}
+
 const AppDef_t *LAUNCH_Next(void)
 {
 	const AppDef_t *a;
