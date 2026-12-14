@@ -268,6 +268,7 @@ check:
 	$(PYTHON) tests/serialguard_host.py
 	$(PYTHON) tests/cw_keyer_host.py
 	$(PYTHON) tests/cw_app_host.py
+	$(PYTHON) tests/txtdecode_host.py
 	node tests/rf_example_host.mjs
 	node tests/pin_example_host.mjs
 	node tests/cps_host.mjs

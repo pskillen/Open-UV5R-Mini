@@ -36,3 +36,7 @@ copyright line not filled in); its README says the sources "must be combined wit
 used and redistributed under Apache-2.0 (keep `LICENSE`, state changes). We link the ones in the table, unchanged; from the rest only register facts (RE-NOTES). `tools/sdk/`
 builds the SDK itself from a clone outside this repo; `tools/sdk/libc/` is our own code. The libraries are closed binaries, so an image that contains
 them is not fully open source, and Bluetooth products may need qualification where they are sold.
+
+**FIPS-197 and RFC 4493** (checked 2026-12-14): the AES and AES-CMAC specifications, and their published test vectors (NIST, US
+government work; IETF Trust). The AES in `tools/txtdecode.py` and the vectors in `tests/txt_host.c` and `tests/txtdecode_host.py`
+follow them; no code of anyone else is copied.
