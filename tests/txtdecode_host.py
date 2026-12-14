@@ -370,8 +370,19 @@ def test_cli():
     check(rc == 2 and 'not hex' in err, 'cli: not hex exits 2')
     rc, out, err = run_cli(['bytes'])
     check(rc == 2, 'cli: no input exits 2')
-    rc, out, err = run_cli(['bytes', h, '--passphrase', 'secret'])
-    check(rc == 2, 'cli: there is no passphrase option on the command line')
+    import tempfile
+    with tempfile.TemporaryDirectory() as d0:
+        # a name that is also an existing file: an abbreviation of --passphrase-file would read it
+        pf0 = os.path.join(d0, 'secret')
+        with open(pf0, 'w') as fh:
+            fh.write('x\n')
+        rc, out, err = run_cli(['bytes', h, '--passphrase', pf0])
+        check(rc == 2 and 'unrecognized arguments' in err and 'cannot read' not in err and pf0 not in err.replace('--passphrase ' + pf0, ''),
+              'cli: --passphrase is not read as an abbreviation of --passphrase-file')
+        rc, out, err = run_cli(['bytes', '--pass', pf0, h])
+        check(rc == 2 and 'cannot read' not in err, 'cli: --pass is not an abbreviation either')
+    rc, out, err = run_cli(['bytes', 'Quartz-secret-9' + 'z' * 30])
+    check(rc == 2 and 'Quartz-secret-9z' not in err, 'cli: a passphrase typed for hex is not echoed back')
     rc, out, err = run_cli([])
     check(rc == 2, 'cli: no command exits 2')
     rc, out, err = run_cli(['bytes', '--passphrase-file', '/nonexistent/x', h])
@@ -384,8 +395,9 @@ def test_cli():
     check(rc == 3, 'cli: a K5 packet that checks and one that cannot: 3')
     rc, out, _ = run_cli(['bytes', (b'Hi' + bytes(70)).hex(), h[:-2] + '00', (b'\x01' * 76).hex()])
     check(rc == 1, 'cli: a failure outranks "not checked"')
+    rc, out, _ = run_cli(['bytes', VECTOR_TABLE['aes-part'][0]])
+    check(rc == 0 and 'result: OK (CMAC not checked)' in out, 'cli: AES without a passphrase: result says the CMAC was not checked')
     # the AES passphrase from a file, at the real 20000 rounds
-    import tempfile
     with tempfile.TemporaryDirectory() as d:
         pf = os.path.join(d, 'phrase')
         with open(pf, 'w') as fh:
@@ -395,6 +407,13 @@ def test_cli():
         dt = time.time() - t0
         check(rc == 0 and 'text "SEVENTEEN LETTERS"' in out and 'room 0' in out, 'cli: AES with --passphrase-file, 20000 rounds')
         print('      key derivation and decode, 20000 rounds, pure Python: %.2f s' % dt)
+        pf2 = os.path.join(d, 'phrase1000')
+        with open(pf2, 'w') as fh:
+            fh.write('CORRECT HORSE\n')
+        rc, out, _ = run_cli(['bytes', VECTOR_TABLE['aes-sync'][0], '--passphrase-file', pf2, '--rounds', '1000'])
+        check('sync request, has: 0x01/0x02, 0x03/0x04' in out and 'wants' not in out, 'cli: sync request text says "has", not "wants"')
+        rc, out, _ = run_cli(['bytes', VECTOR_TABLE['aes-part'][0], '--passphrase-file', pf])
+        check('result: OK\n' in out + '\n' and 'CMAC not checked' not in out, 'cli: AES with the passphrase: plain OK')
         lf = os.path.join(d, 'list')
         with open(lf, 'w') as fh:
             fh.write('# two packets\n%s\n\n%s  # reply\n' % (VECTOR_TABLE['5rm-two-1'][0], VECTOR_TABLE['5rm-two-2'][0]))

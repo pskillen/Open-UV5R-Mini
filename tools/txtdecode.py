@@ -41,10 +41,17 @@ The passphrase never goes on the command line: --ask-passphrase (hidden prompt) 
       "notes": ["..."]
     }
 
+    Types: sender, number, answers_sender, answers_number, room, length, parts and each of pairs' two numbers are integers
+    (not hex strings); part is an integer, 0-based here (the text output shows it 1-based); parts is the count (0 for a
+    reply or sync); text, text_radio, name and the *_hex keys are strings; reply, relay are booleans.
+
     fields, 5rm:    sender, number, part, parts, reply (bool), text, text_radio; for a reply answers_sender, answers_number
     fields, aes:    sender, number, part, parts, relay, nonce_hex, ciphertext_hex, tag_hex; with a passphrase also
-                    room, kind ("message" | "reply" | "sync"), text / text_radio, or answers_sender, answers_number, name,
+                    room, kind ("message" | "reply" | "sync" | "unknown", unknown: a kind byte that is neither 0 nor 1,
+                    with a note), text / text_radio, or for a reply answers_sender, answers_number, name,
                     or pairs [[sender, number], ...]
+                    (for a sync request, the messages the asker already holds; the others are wanted; none means
+                    "send me everything")
     fields, k5:     text, text_radio, length
     fields, k5-air: raw_hex, length
 
@@ -524,10 +531,10 @@ def _plain_aes(res, plain, enc, parts):
         f["kind"] = "message"
         f["text"], f["text_radio"] = show_text(text), radio_text(text)
         return
-    f["answers_sender"], f["answers_number"] = p[0], p[1]
     kind = p[2]
     if kind == 0:
         f["kind"] = "reply"
+        f["answers_sender"], f["answers_number"] = p[0], p[1]
         name = _until_zero(p[3:17])
         f["name"] = show_text(name)
     elif kind == 1:
@@ -732,7 +739,10 @@ def _field_lines(res):
         if f.get("kind") == "reply":
             out.append("answers sender 0x%02x, number 0x%02x  name \"%s\"" % (f["answers_sender"], f["answers_number"], f["name"]))
         if f.get("kind") == "sync":
-            out.append("sync request, wants: " + (", ".join("0x%02x/0x%02x" % tuple(p) for p in f["pairs"]) or "nothing"))
+            if f["pairs"]:
+                out.append("sync request, has: " + ", ".join("0x%02x/0x%02x" % tuple(p) for p in f["pairs"]) + " (sender/number; the rest are wanted)")
+            else:
+                out.append("sync request, has nothing (everything is wanted)")
     if "text" in f:
         out.append("text \"%s\"" % f["text"])
         if f["text"] != f["text_radio"]:
@@ -761,7 +771,10 @@ def render_text(res, prefix=""):
             for c in t["checks"]:
                 if c["status"] in ("fail", "skipped"):
                     lines.append("    %s: %s  %s" % (c["name"], _LABEL[c["status"]], c["detail"]))
-    lines.append("  result: " + _VERDICT[res["status"]])
+    verdict = _VERDICT[res["status"]]
+    if res["status"] == "ok" and any(c["name"] == "cmac" and c["status"] == "skipped" and "no passphrase" in c["detail"] for c in res["checks"]):
+        verdict += " (CMAC not checked)"
+    lines.append("  result: " + verdict)
     return "\n".join(lines)
 
 
@@ -779,7 +792,7 @@ def parse_hex(text):
     for ch in " \t\r\n:,-_":
         t = t.replace(ch, "")
     if len(t) % 2 or any(c not in "0123456789abcdef" for c in t):
-        raise UsageError("not hex (an even number of hex digits is needed): %r" % text[:40])
+        raise UsageError("not hex (an even number of hex digits is needed; %d characters, starts %r)" % (len(text), text[:8]))
     return bytes.fromhex(t)
 
 
@@ -847,10 +860,11 @@ def cmd_bytes(args):
 
 
 def build_parser():
-    ap = argparse.ArgumentParser(prog="txtdecode.py", description="Decode Open UV5R Mini TEXT packets (receive only).")
+    ap = argparse.ArgumentParser(prog="txtdecode.py", allow_abbrev=False,
+                                 description="Decode Open UV5R Mini TEXT packets (receive only).")
     ap.add_argument("--version", action="version", version="txtdecode " + VERSION)
     sub = ap.add_subparsers(dest="cmd")
-    b = sub.add_parser("bytes", help="bytes of one or more packets to fields")
+    b = sub.add_parser("bytes", allow_abbrev=False, help="bytes of one or more packets to fields")
     b.add_argument("hex", nargs="*", help="one packet as hex (spaces, colons and 0x are ignored)")
     b.add_argument("--file", help="a file of hex, one packet a line; # starts a comment")
     b.add_argument("--format", choices=FORMATS, default="auto")
