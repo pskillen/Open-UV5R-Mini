@@ -118,9 +118,40 @@ What it does not do: hide that you are sending, or the sender's byte and the mes
 old packet again (it shows twice if sixteen messages came in between); protect against a short password being guessed. Nobody
 has reviewed it.
 
+## Decoding on the PC
+
+`tools/txtdecode.py bytes` turns the bytes of a packet into fields and says which check failed and at which byte. It reads hex,
+needs only Python 3.10 or newer, and never touches a radio. Stage 1 starts from bytes. Getting the bytes from a recording is not
+there yet.
+
+```
+python tools/txtdecode.py bytes 10459a40ca5c7e28878d070e1c3870e0dda753a651a259b279f2f9efc3517e03
+python tools/txtdecode.py bytes --file packets.txt --json
+python tools/txtdecode.py bytes HEX --passphrase-file phrase.txt
+```
+
+| Format | Bytes | What is shown and checked |
+| --- | --- | --- |
+| 5RM | 32 | whitening (byte 0 is `0xB5`), checksum at byte 29, trailer `55 55`, header; sender, number, part, text, or a reply's answered sender and number |
+| AES | 32 | whitening (byte 0 is `0xC5`), header, nonce, ciphertext and tag. With a passphrase: the CMAC in all ten rooms, then the room, the text, or a reply's name, or a sync request's pairs |
+| K5 | 72 | text up to the first 0, a missing terminator, a non-printable byte, more than 50 characters, a non-zero byte after the terminator |
+| K5 on air | 74 to 80 | printed as received and marked not checked: the chip's scrambler and CRC are not known |
+
+- The bytes are taken in FIFO order, as `TXT_Seal` leaves them. A 33rd byte is noted and ignored. The format is taken from the
+  length and, for 32 bytes, from byte 0 after the whitening is undone; `--format` overrides it.
+- When the whitening check fails, the decoder tries the bytes with pairs swapped, bits reversed, both, all bits inverted, and the
+  other LFSR starts. The first that gives a valid packet is printed as a finding ("valid after: pairs swapped"). The result
+  stays FAIL: nothing is applied silently. Without a passphrase an AES packet can only be called plausible this way.
+- The passphrase is read from `--ask-passphrase` (a hidden prompt) or the first line of `--passphrase-file`, never from the
+  command line. Only the first 16 bytes count, as in the radio. The 20,000 rounds of key derivation take about a quarter of a
+  second in the Python AES. `--rounds` sets another number, for test vectors only.
+- `--json` prints one result for each packet; the shape is in the docstring at the top of the script.
+- Exit status: 0 every check that could run passed (an AES packet without a passphrase passes with its CMAC "skipped"), 1 a check
+  failed, 2 usage, 3 nothing could be checked (K5 on air).
+
 ## Tests
 
-`python tests/txt_host.py` (packets, AES-CMAC against RFC 4493) and `node tests/text_emu.mjs` (both apps in the built image in
+`python tests/txt_host.py` (packets, AES-CMAC against RFC 4493), `python tests/txtdecode_host.py` (the PC decoder against packets made by the firmware's own encoder and corrupted copies of them; a gcc rebuilds the vectors as a drift guard) and `node tests/text_emu.mjs` (both apps in the built image in
 the emulator, AES TEXT built as the Apps page does it, which needs `build/site`), which reads and makes the packets with code of its own and node's AES.
 The emulator's modem takes `FSK <hex>` for a packet and `FSK <hex> bad` for one whose CRC failed (REG_0B bit 4 clear on RX done); a K5 packet with
 a failed CRC must not show.
